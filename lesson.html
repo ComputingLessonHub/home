@@ -2892,7 +2892,7 @@ function playArrival(){
 
 /* ---------- saving as they leave a page ----------
    Continue sends whatever the autosave below is still waiting to send, so
-   the half minute it gives a student to stop typing is not lost on the one
+   the minute it gives a student to stop typing is not lost on the one
    press most likely to end a lesson. Nothing waiting, nothing sent: a
    student clicking through pages they have not touched costs no writes,
    which is what the old per-page setting was trying to protect.
@@ -2927,7 +2927,13 @@ function lingerFlush(){
 
    Nothing waits on any of this and nothing interrupts: the button in the
    corner says what is happening, which is where a student looks for it. */
-const LINGER_IDLE_MS        = 30000;    // after they stop typing
+/* A minute, not the half minute it was. Autosave is about half of every
+   request a lesson makes, and the Function App's free allowance is counted
+   in requests: a student who pauses often sent one every thirty seconds.
+   The cost is up to a minute of typing lost if the computer is switched off
+   in the middle of it, which the ceiling below still bounds for anyone who
+   never stops. */
+const LINGER_IDLE_MS        = 60000;    // after they stop typing
 const LINGER_CEILING_MS     = 180000;   // at most, while they keep going
 const LINGER_HEAVY_MS       = 300000;   // and for a page carrying a picture
 const LINGER_HEAVY_BYTES    = 250000;
@@ -3586,9 +3592,15 @@ async function submitWork(){
   /* Writes to the database only when something actually changed since the
      last successful write, pressing Save work twice costs nothing. */
   if (!token || !apiReady) return "offline";
-  const payload = JSON.stringify(snapshot());
+  const snap = snapshot();
+  const payload = JSON.stringify(snap);
+  /* Compared without __saved. It is the time the snapshot was taken, so it
+     differs on every call, and with it left in no two snapshots were ever
+     the same: every press of Save work went to the server, and to the
+     database, even with nothing typed since the last one. */
+  const sameAs = JSON.stringify(Object.assign({}, snap, { __saved: "" }));
   const mark = typedAt;             // what they had typed when this one left
-  if (payload === lastSubmittedPayload){ unsavedTyping = false; return "done"; }
+  if (sameAs === lastSubmittedPayload){ unsavedTyping = false; return "done"; }
   try{
     const r = await fetch(API + "/api/submit", {
       method: "POST",
@@ -3612,7 +3624,7 @@ async function submitWork(){
       try{ console.warn("Saving was refused (" + r.status + "):", (await r.json()).error || ""); }catch(e){}
       return "failed";
     }
-    lastSubmittedPayload = payload;
+    lastSubmittedPayload = sameAs;
     if (typedAt === mark) unsavedTyping = false;   // it has reached the teacher
     sendExamMarks();
     return "done";
@@ -11281,8 +11293,14 @@ function saveButton(statusEl){
   saveButtons.push(entry);
   paintOneSave(entry, saveState);      // say what the one in the corner says
   btn.addEventListener("click", async () => {
+    /* One send at a time, shared with the button in the corner. Without it
+       every press while a save was still on its way sent another. */
+    if (savingNow) return;
+    savingNow = true;
     paintSaveButtons("saving");
-    const st = await submitWork();
+    let st;
+    try{ st = await submitWork(); }
+    finally{ savingNow = false; }
     if (st === "done") noteSaved(false);
     paintStatus(statusEl, st);
     paintSaveButtons(st === "done" ? "saved" : "idle");

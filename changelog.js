@@ -9,6 +9,8 @@
    wants to know whether the thing they noticed is meant to be there, not a
    full account of the work. */
 window.CHANGES = [
+  { v:"14.9.2", text:"Lessons save themselves a minute after a student stops typing, rather than half a minute." },
+  { v:"14.9.1", text:"Pressing Save work again with nothing new typed no longer sends the work a second time." },
   { v:"14.9", text:"What and why: in Lesson options, say once what a lesson teaches, why it matters and where it can lead. Students see it at the start of the lesson, from Today's lesson in the top bar, and as a recap when they finish." },
   { v:"14.8", text:"Results in the console: marks and grades from assessments and practicals across a year group, picked by year, class and unit, with grade boundaries shared by every teacher." },
   { v:"14.7.4", text:"A marked practical always opens on its summary, and the teacher's dot is on a practical's summary too." },
