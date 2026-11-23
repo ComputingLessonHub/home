@@ -38,29 +38,32 @@
     <h1 id="headline">Sign in</h1>
   </div>
 
-  <!-- Username and password together, always. There used to be a Continue
-       step that sent the username alone, and an account with no password
-       yet was signed in by that, so anyone who could guess a username could
-       take it. A first sign-in now uses the class starting password, which
-       the teacher gives out and the site never shows. -->
+  <!-- Username first, then Continue, then the password underneath. Continue
+       sends nothing: it only opens the password box. An earlier Continue sent
+       the username alone and signed in an account with no password yet, so
+       anyone who could guess a username could take it. Now every sign-in
+       needs a password, and a first one the class starting password, which
+       the teacher gives out and the site never shows. Both boxes are in the
+       one form from the start, the password folded away rather than missing,
+       so a password manager still sees them together and fills them. -->
   <section class="station signin" id="loginCard">
     <form id="loginForm" class="signin-form" autocomplete="on" novalidate>
       <div class="signin-field">
         <label for="u">Username</label>
         <input type="text" id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false">
       </div>
-      <div class="signin-pass open" id="passWrap">
+      <div class="signin-pass" id="passWrap">
         <div class="signin-pass-inner">
           <div class="signin-field">
             <label for="p">Password</label>
-            <input type="password" id="p" name="password" autocomplete="current-password">
+            <input type="password" id="p" name="password" autocomplete="current-password" tabindex="-1">
           </div>
         </div>
       </div>
       <div class="signin-acts">
-        <button class="btn-primary" id="loginBtn" type="submit">Sign in</button>
+        <button class="btn-primary" id="loginBtn" type="submit">Continue</button>
         <button class="crumb" id="forgotUserBtn" type="button">Forgot username?</button>
-        <button class="crumb" id="forgotBtn" type="button">Forgot password?</button>
+        <button class="crumb" id="forgotBtn" type="button" hidden>Forgot password?</button>
       </div>
       <p class="err" id="loginErr" role="alert"></p>
     </form>
@@ -104,7 +107,7 @@
            heading instead of centred the way a one line pop-up message is. -->
       <div class="set-group" style="text-align:left">
         <span class="set-label">How to sign in</span>
-        <p class="modal-text">Type in your computer username and your password, then press Sign in.</p>
+        <p class="modal-text">Type in your computer username and press Continue, then type your password underneath and press Sign in.</p>
         <p class="modal-text">If this is your first time, use the starting password your teacher gives you.
           You will then be asked to pick a password of your own.</p>
         <p class="modal-text">If you have forgotten your password, press Forgot password and put your
@@ -434,17 +437,49 @@ if (!OFFLINE && window.hubSignIn) window.hubSignIn.renew().then(r => {
   if (r === "refused"){ signInRanOut(true); renderAuth(); }
 });
 
-/* ---- signing in ----
-   Username and password together. Nothing is sent until both are there and
-   the password is a length a stored password can be, because anything else is
-   certainly wrong and every request is paid for. Too short or too long gets
-   the same words as a wrong password, so the rule is not given away. */
+/* ---- signing in, a box at a time ----
+   Username, then Continue, then the password slides open underneath.
+   Continue sends nothing: it opens the box, and the sign-in itself is the
+   one request, with username and password together. Nothing is sent until
+   both are there and the password is a length a stored password can be,
+   because anything else is certainly wrong and every request is paid for.
+   Too short or too long gets the same words as a wrong password, so the rule
+   is not given away. */
 const WRONG_SIGN_IN = "That username or password isn't right.";
+var passOpen = false;      // var: renderAuth runs above this line and resets it
+function openPassword(focus){
+  if (!passOpen){
+    passOpen = true;
+    $("passWrap").classList.add("open");
+    $("p").tabIndex = 0;
+    $("forgotBtn").hidden = false;
+    $("loginBtn").textContent = "Sign in";
+  }
+  if (focus) setTimeout(() => { try{ $("p").focus(); }catch(e){} }, 120);
+}
+function closePassword(){
+  passOpen = false;
+  $("passWrap").classList.remove("open");
+  $("p").tabIndex = -1;
+  $("forgotBtn").hidden = true;
+  $("loginBtn").textContent = "Continue";
+}
 /* Back to the start, for the next student on a shared computer. */
 function resetSignIn(){
   try{ $("p").value = ""; }catch(e){}
+  closePassword();
   $("loginErr").textContent = "";
 }
+/* A password manager that fills both boxes, as the page loads or when a
+   name is picked from its list, has answered what Continue asks: the box
+   opens to show what it put there. */
+function noticeFilled(){ if ($("p").value) openPassword(false); }
+[300, 1000, 2500].forEach(ms => setTimeout(noticeFilled, ms));
+on("p", "input", noticeFilled);
+on("p", "change", noticeFilled);
+/* A different username while the box is still empty starts again; one the
+   password manager changed together with the password keeps both. */
+on("u", "input", () => { if (passOpen && !$("p").value){ closePassword(); $("loginErr").textContent = ""; } });
 
 on("loginForm", "submit", (e) => { e.preventDefault(); signIn(); });
 let signingIn = false;
@@ -455,6 +490,8 @@ async function signIn(){
   const username = $("u").value.trim();
   const password = $("p").value;
   if (!username){ $("loginErr").textContent = "Type your username first."; $("u").focus(); return; }
+  /* Continue: the password box, and nothing sent. */
+  if (!passOpen){ openPassword(true); return; }
   if (!password){ $("loginErr").textContent = "Type your password."; $("p").focus(); return; }
   /* 4, not 12: a teacher can give a student a password that short, and the
      server checks the same. */
