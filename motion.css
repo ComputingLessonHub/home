@@ -1,0 +1,153 @@
+/* =====================================================================
+   motion.css: movement that runs at school.
+
+   style.css stops every animation and transition when the browser reports
+   prefers-reduced-motion, and every machine in the school does, because
+   Windows Animation effects is off across the estate. So a hover never
+   faded, a pop-up never arrived, and the grey placeholders and the help
+   chat's typing dots stood still and read as empty.
+
+   Everything in this file is let through anyway, with !important and a
+   class or two of specificity, which is what beats the blanket `*` rule.
+   It is kept to what that Windows setting is not there to spare anyone:
+   colour fading, opacity, a few pixels, a slight scale, and indicators
+   that something is still busy. Nothing sweeps across the screen, spins
+   or runs on by itself for more than a moment, apart from the busy ones.
+
+   Every rule starts html:not([data-motion=less]), which is Settings >
+   Reduce animation. A student who needs the movement gone switches that
+   and all of this goes with it. Loaded after style.css and look.css.
+   ===================================================================== */
+
+/* ---------- buttons react to the pointer ----------
+   Colour and border only fade; the press is a 3% squeeze for a tenth of a
+   second, which is the whole of the feedback that a click landed. */
+html:not([data-motion=less]) :is(.btn-primary, .btn-ghost, .iconbtn, .swatch, .chip, .pagechip, .modechip){
+  transition:background-color .15s ease, border-color .15s ease, color .15s ease,
+             box-shadow .15s ease, filter .15s ease, transform .1s ease, opacity .15s ease !important;
+}
+/* ...but not the main button's background. The New look paints it with a
+   gradient through the background shorthand, which leaves its colour
+   transparent underneath, and the hover rules swap the gradient for a flat
+   colour. Faded, the gradient went at once and the colour came up from
+   nothing: white words on a white button for the first moment of every
+   hover. Giving it a colour underneath instead would have had to out-rank
+   every coloured state of the button (Saved, red delete buttons), so its
+   background simply changes, as it always did. */
+html:not([data-motion=less]) .btn-primary{
+  transition:border-color .15s ease, color .15s ease, box-shadow .15s ease,
+             filter .15s ease, transform .1s ease, opacity .15s ease !important;
+}
+html:not([data-motion=less]) :is(.btn-primary, .btn-ghost, .iconbtn):active:not(:disabled){
+  transform:scale(.97) !important;
+}
+
+/* ---------- a busy button (hubMotion.busy) ----------
+   The dots are moved by motion.js, not by CSS, so nothing here has to get
+   past the blanket rule for them. */
+.mo-busy{position:relative; cursor:progress}
+.mo-busy:disabled{opacity:1}
+.mo-busy.mo-dotted .mo-word{visibility:hidden}
+.mo-dots{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:5px; pointer-events:none}
+.mo-dots i{width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.45}
+.mo-done{display:inline-flex; align-items:center; justify-content:center; gap:6px}
+.mo-tick{width:1.15em; height:1.15em; flex:none}
+
+/* ---------- pop-ups arrive ----------
+   They leave through motion.js, which fades a copy of them out. */
+@keyframes moBackIn{from{opacity:0}}
+@keyframes moBoxIn{from{opacity:0; transform:scale(.97) translateY(6px)}}
+html:not([data-motion=less]) .modal-back:not([hidden]):not(.mo-ghost){animation:moBackIn .16s ease-out !important}
+html:not([data-motion=less]) .modal-back:not([hidden]):not(.mo-ghost) > .modal{animation:moBoxIn .22s cubic-bezier(.16,1,.3,1) !important}
+html:not([data-motion=less]) body.console .entry-pop:not([hidden]):not(.mo-ghost){animation:moBackIn .2s ease-out !important}
+/* Signing in: the card rises into place over the console, and the step after
+   the key (Who is teaching?) arrives the same way when it takes over. */
+html:not([data-motion=less]) body.console .entry-pop:not([hidden]):not(.mo-ghost) > .station{
+  animation:moBoxIn .28s cubic-bezier(.16,1,.3,1) !important}
+/* The code box, when a second factor is asked for. */
+html:not([data-motion=less]) #codeField:not([hidden]){animation:moOpenIn .22s cubic-bezier(.16,1,.3,1) !important}
+
+/* ---------- the side menu's current screen ----------
+   hubMotion.glide lays a pill over the item that was current and slides it
+   to the new one. The items sit above it, and the new item keeps its own
+   background back until the pill has arrived. */
+.rail .rail-item{position:relative; z-index:1}
+.rail .mo-pill{position:absolute; z-index:0; border-radius:var(--rad-md); background:var(--panel-2); pointer-events:none}
+.rail .rail-item.on.mo-gliding{background:transparent}
+
+/* ---------- a class's tabs keep the top of the page still ----------
+   Each tab has its own row of buttons beside the shared title, and a tab
+   with none (Progress) made the row shorter, so the tabs under it jumped up
+   as it opened. One height for the row on all four. */
+:is(#classView, #studentsView, #progressView, #coverView) > .viewhead{min-height:50px; align-items:center}
+
+/* ---------- tabs: the same, along a tab strip ----------
+   The pill looks like the selected tab; the tab itself drops its own
+   background and shadow until the pill lands under it. */
+.subtabs{position:relative}
+.subtabs > button{position:relative; z-index:1}
+.subtabs > .mo-pill{position:absolute; z-index:0; border-radius:var(--rad-pill); background:var(--panel);
+  box-shadow:0 1px 3px rgba(0,0,0,.10); pointer-events:none}
+html[data-look="new"] .subtabs > .mo-pill{box-shadow:var(--look-shadow-1)}
+.subtabs > button.on.mo-gliding{background:transparent !important; box-shadow:none !important}
+
+/* ---------- menus drop into place ---------- */
+@keyframes moMenuIn{from{opacity:0; transform:translateY(-4px)}}
+html:not([data-motion=less]) .menu:not([hidden]){animation:moMenuIn .15s cubic-bezier(.16,1,.3,1) !important;
+  transform-origin:top right}
+/* ...and its choices follow it in, a moment apart, so the list unrolls. */
+@keyframes moItemIn{from{opacity:0; transform:translateY(-3px)}}
+html:not([data-motion=less]) .menu:not([hidden]) > :is(button, a){animation:moItemIn .18s cubic-bezier(.16,1,.3,1) backwards !important}
+html:not([data-motion=less]) .menu:not([hidden]) > :is(button, a):nth-child(2){animation-delay:.025s !important}
+html:not([data-motion=less]) .menu:not([hidden]) > :is(button, a):nth-child(3){animation-delay:.05s !important}
+html:not([data-motion=less]) .menu:not([hidden]) > :is(button, a):nth-child(4){animation-delay:.075s !important}
+html:not([data-motion=less]) .menu:not([hidden]) > :is(button, a):nth-child(5){animation-delay:.1s !important}
+html:not([data-motion=less]) .menu:not([hidden]) > :is(button, a):nth-child(n+6){animation-delay:.12s !important}
+/* The console's search list drops open the same way. */
+html:not([data-motion=less]) #jumpList:not([hidden]){animation:moMenuIn .15s cubic-bezier(.16,1,.3,1) !important}
+
+/* ---------- toasts come and go ---------- */
+html:not([data-motion=less]) .toast{animation:toastIn .18s ease-out !important}
+html:not([data-motion=less]) .toast.going{transition:opacity .2s, transform .2s !important}
+
+/* ---------- the console's side menu on a narrow screen ----------
+   The one slide on the site: it shows where the menu came from and where
+   it goes back to, and it is 264px, not the width of the screen. */
+@media (max-width:900px){
+  html:not([data-motion=less]) body.has-rail .rail{
+    transition:transform .24s cubic-bezier(.16,1,.3,1), visibility 0s linear .24s !important}
+  html:not([data-motion=less]) body.has-rail.rail-open .rail{
+    transition:transform .24s cubic-bezier(.16,1,.3,1) !important}
+  html:not([data-motion=less]) body.has-rail.rail-open .rail-scrim{animation:moBackIn .2s ease-out !important}
+}
+
+/* ---------- opening an answer ---------- */
+@keyframes moOpenIn{from{opacity:0; transform:translateY(-4px)}}
+html:not([data-motion=less]) details[open] > :not(summary){animation:moOpenIn .2s cubic-bezier(.16,1,.3,1) !important}
+
+/* ---------- things that say "still busy" ----------
+   Stopped at school until now, so they looked like lists that had come back
+   empty and a helper that was not answering: the same fault the waiting
+   dots had, and the same answer. */
+html:not([data-motion=less]) .skel-bar{animation:skelPulse 1.4s ease-in-out infinite !important}
+html:not([data-motion=less]) .hp-typing span{animation:hpDot 1.1s ease-in-out infinite !important}
+html:not([data-motion=less]) .hp-typing span:nth-child(2){animation-delay:.15s !important}
+html:not([data-motion=less]) .hp-typing span:nth-child(3){animation-delay:.3s !important}
+html:not([data-motion=less]) .online-pill .odot{animation:opulse 1.3s ease-in-out infinite !important}
+
+/* ---------- being taken to something ----------
+   Each of these is the only thing saying which task, line or result was
+   just jumped to. jump-found keeps the outline style.css gives it instead,
+   for anyone with Reduce animation on. */
+html:not([data-motion=less]) :is(.pg-item, .pg-pair, .extension).justopened{animation:taskflash 1.4s ease-out !important}
+html:not([data-motion=less]) .assess-questions > .pg-item.justopened{animation:qcardflash 1.6s ease-out !important}
+html:not([data-motion=less]) .ide-hl .hl-line.flash{animation:ideFlash 1.6s ease-out !important}
+html:not([data-motion=less]) .jump-found{animation:jumpfound 2.2s ease-out !important; outline:none !important}
+
+/* ---------- slides changing ----------
+   With Windows effects off, slides.js marks the change sl-fade and they
+   cross over without moving sideways. */
+@keyframes moSlideIn{from{opacity:0}}
+@keyframes moSlideOut{to{opacity:0}}
+html:not([data-motion=less]) .sl-glide.sl-fade.sl-in{animation:moSlideIn .22s ease both !important}
+html:not([data-motion=less]) .sl-glide.sl-fade.sl-out{animation:moSlideOut .22s ease both !important}

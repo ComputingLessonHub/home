@@ -306,6 +306,11 @@ function editTask(b, body, ctx){
   const k = editorKit(b, body, ctx);
   const edit = EDITORS[b.type];
   if (edit) edit(b, k);
+  /* Written here rather than in each editor, because in a Cover lesson every
+     task can have one. */
+  if (lesson.cover && b.type !== "page" && b.type !== "extension")
+    k.F("Another way to explain it (optional)", "confused", { area:true, rows:3,
+      help:"Shown when a student presses I am confused. Say the same idea differently, without giving the answer. Left empty, the button is not shown." });
   k.finish();
 }
 
@@ -383,14 +388,24 @@ const TASK_ICONS = {
   table:     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
   label:     '<path d="M3 12V4h8l10 10-7 7z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   hotspot:   '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="14" cy="11" r="3.5"/><path d="M14 11h.01M7 16l2.5-2.5"/>',
+  boardgame: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>',
+  swipe:     '<rect x="6" y="4" width="11" height="15" rx="2" transform="rotate(10 12 12)"/><path d="M3 20h5M16 20h5"/>',
+  quest:     '<path d="M3 20c4-6 14-6 18 0"/><path d="M12 15V4l6 3-6 3"/>',
+  pixels:    '<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
   picture:   '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 8"/>',
   embed:     '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
+  video:     '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M10.5 10.3l3.5 1.7-3.5 1.7z"/>',
   frame:     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01"/>',
+  pdfview:   '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 9h2M9 13h6M9 17h4"/>',
   link:      '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   notes:     '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/>',
   helper:    '<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.2a2 2 0 1 1 2.8 1.8c-.5.2-.8.6-.8 1.1"/><path d="M12 14h.01"/>',
   mindmap:   '<circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="5.5" r="1.8"/><circle cx="19.5" cy="5.5" r="1.8"/><circle cx="4.5" cy="18.5" r="1.8"/><circle cx="19.5" cy="18.5" r="1.8"/><path d="M9.8 9.8 5.8 6.8M14.2 9.8l4-3M9.8 14.2l-4 3M14.2 14.2l4 3"/>',
+  revise:    '<rect x="3" y="7" width="13" height="10" rx="1.5"/><path d="M8 4.5h11.5a1.5 1.5 0 0 1 1.5 1.5v8M6.5 12h6"/>',
   board:     '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 13c2-4 3 1 5-2s3 1 5-1M9 21l3-4 3 4"/>',
+  storyboard:'<rect x="2.5" y="7" width="5.6" height="10" rx="1"/><rect x="9.2" y="7" width="5.6" height="10" rx="1"/><rect x="15.9" y="7" width="5.6" height="10" rx="1"/>',
+  poster:    '<rect x="5" y="2.5" width="14" height="19" rx="1.5"/><path d="M8 6.5h8M7.5 18l3.2-4 2.3 2.6 1.7-1.9 2.3 3.3z"/>',
+  boss:      '<path d="M3.5 18.5h17l1-11-5.5 4.5L12 5l-4 7-5.5-4.5zM3.5 21h17"/>',
   code:      '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
   ide:       '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
   web:       '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 13l-2 2 2 2M14 13l2 2-2 2"/>',
@@ -405,6 +420,8 @@ const TASK_ICONS = {
   image:     '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>',
   /* a stack of layers: a Photoshop file is read for its layers */
   photoshop: '<path d="M12 3.5l8.5 4.5L12 12.5 3.5 8z"/><path d="M3.5 12L12 16.5 20.5 12"/><path d="M3.5 16L12 20.5 20.5 16"/>',
+  /* a cube: a Blender file is read for the models in it */
+  blender:   '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
   pastelink: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4V3h5v1M10 13.5a2 2 0 0 0 2.8 0l1.5-1.5a2 2 0 0 0-2.8-2.8M14 13.5"/><path d="M12.5 12.3a2 2 0 0 0-2.8 0l-1 1a2 2 0 0 0 2.8 2.8"/>',
   exam:      '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 15l1.5-4.5L12 15M9.5 13.5h2M15.5 11.5v3M14 13h3"/>',
   paste:     '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4V3h5v1M9 11h6M9 15h4"/>',
@@ -805,7 +822,7 @@ EDITORS.picture = function(b, k){
   pick.addEventListener("click", () => file.click());
   file.addEventListener("change", () => {
     if (!file.files || !file.files[0]) return;
-    said.textContent = "Shrinking and uploading\u2026";
+    said.textContent = b.full === true ? "Uploading at full quality\u2026" : "Shrinking and uploading\u2026";
     said.classList.remove("warn");
     uploadPicture(file.files[0], b.alt || "", (made, why) => {
       file.value = "";
@@ -813,9 +830,18 @@ EDITORS.picture = function(b, k){
       b.imgId = made.id;
       b.url = "";                 // the upload is the picture now
       redraw(); schedulePreview();
-    });
+    }, b.full === true);
   });
   upRow.appendChild(pick);
+  /* A picture already uploaded, for this lesson or another, used again
+     rather than uploaded a second time. */
+  if (!OFFLINE && window.pictureLibrary){
+    const reuse = el("button","btn-ghost bmini2","Choose an uploaded picture");
+    reuse.addEventListener("click", () => window.pictureLibrary.open({ pick: (id) => {
+      b.imgId = id; b.url = ""; redraw(); schedulePreview();
+    } }));
+    upRow.appendChild(reuse);
+  }
   if (b.imgId){
     const drop = el("button","btn-ghost bmini2","Remove it");
     drop.addEventListener("click", () => { b.imgId = ""; redraw(); schedulePreview(); });
@@ -825,6 +851,12 @@ EDITORS.picture = function(b, k){
   up.appendChild(upRow);
   up.appendChild(file);
   add(up);
+  /* Asked before the upload, because it decides what is uploaded: turning
+     it on afterwards cannot bring back what shrinking threw away. */
+  toggleRow([["full","Full quality", false]], "Uploading",
+    "On: the picture is kept exactly as it was chosen, up to 3MB, so a student who copies it gets the original. "
+    + "Use it for pictures students copy into Photoshop. Off: it is shrunk so it loads quickly. "
+    + "This changes the next upload, so upload the picture again after turning it on.");
   if (!b.imgId)
     F("Or the address of one", "url",
       { help:"Right-click a picture on the web and choose \u201cCopy image address\u201d. A picture in the "
@@ -859,6 +891,124 @@ EDITORS.picture = function(b, k){
        either side of it. Full width has nowhere to go, and standing beside a
        task the row has already decided which side it is on. */
     if (!b.beside && b.size && b.size !== "full")
+      pickRow("Where it sits", "align", [["left","Left"],["centre","Middle"],["right","Right"]]);
+    toggleRow([["frame","Border", true]], "Style");
+  });
+};
+
+/* A PDF shown on the page, a knowledge organiser most often. The PDF itself
+   is never kept: author-pdf.js reads each page into a picture as it is
+   chosen, because a picture is what every phone and iPad can show and a
+   PDF is not. So the task is a list of pictures, and choosing again
+   replaces the lot. */
+EDITORS.pdfview = function(b, k){
+  const { F, add, redraw, settings } = k;
+  F("Heading (optional)", "heading");
+  F("Instruction above it (optional)", "task", { area:true, rows:2 });
+  const pages = Array.isArray(b.pages) ? b.pages : [];
+  const up = el("div","bfield");
+  up.appendChild(el("label","","The PDF"));
+  const row = el("div","brow");
+  const pick = el("button","btn-ghost bmini2", pages.length ? "Choose a different PDF" : "Choose a PDF");
+  const file = el("input","sb-picker");
+  file.type = "file"; file.accept = "application/pdf,.pdf";
+  const said = el("span","bhelp","");
+  pick.addEventListener("click", () => file.click());
+  file.addEventListener("change", async () => {
+    const f = file.files && file.files[0];
+    file.value = "";
+    if (!f) return;
+    if (!window.readPdfPages){ said.textContent = "The PDF reader is missing from this page. Reload and try again."; said.classList.add("warn"); return; }
+    pick.disabled = true;
+    said.classList.remove("warn");
+    said.textContent = "Opening the PDF…";
+    try{
+      const got = await window.readPdfPages(f, (n, of) => {
+        said.textContent = "Saving page " + n + " of " + of + "…";
+      });
+      b.pages = got.pages;
+      b.name = f.name;
+      b.cut = got.total > got.kept ? got.total : undefined;
+      redraw(); schedulePreview();
+    }catch(e){
+      pick.disabled = false;
+      said.textContent = e.message || "That PDF could not be read.";
+      said.classList.add("warn");
+    }
+  });
+  row.appendChild(pick);
+  if (pages.length){
+    const drop = el("button","btn-ghost bmini2","Remove it");
+    drop.addEventListener("click", () => { b.pages = []; b.name = ""; b.cut = undefined; redraw(); schedulePreview(); });
+    row.appendChild(drop);
+  }
+  row.appendChild(said);
+  up.appendChild(row);
+  up.appendChild(file);
+  add(up);
+  if (pages.length){
+    const prev = el("div","bfield");
+    const strip = el("div","pdf-thumbs");
+    pages.forEach((p, i) => {
+      const img = el("img","pdf-thumb");
+      img.src = p.imgId ? pictureSrc({ imgId: p.imgId }) : (p.src || "");
+      img.alt = "Page " + (i + 1);
+      strip.appendChild(img);
+    });
+    prev.appendChild(strip);
+    const n = pages.length === 1 ? "1 page" : pages.length + " pages";
+    prev.appendChild(el("p","bhelp",
+      (b.name ? b.name + ", " : "") + n + ", kept as pictures so it shows on phones and iPads too."
+      + (b.cut ? " It had " + b.cut + " pages, and only the first " + pages.length + " were kept." : "")));
+    add(prev);
+  } else {
+    add(el("p","bhelp","Up to " + (window.PDF_MAX_PAGES || 10) + " pages. Each page becomes a picture, which takes a moment."));
+  }
+  settings(() => {
+    F("Where to download it (optional)", "url",
+      { help:"Adds a Download button, for printing it at home. A file in the site's files folder is written "
+           + "as files/Year 9/whatever.pdf; a OneDrive link works too." });
+    F("Words for a screen reader (optional)", "alt",
+      { help:"What the PDF is about, read out to anyone who cannot see the pages." });
+  });
+};
+
+/* A video file played on the page, placed the way a picture is. There is no
+   upload: a video is too big for the database, so it is always an address,
+   which can be the site's own files folder. */
+EDITORS.video = function(b, k){
+  const { F, toggleRow, pickRow, add, settings } = k;
+  F("The address of the video", "url",
+    { help:"An .mp4 or .webm file. One in the site's files folder is written as files/whatever.mp4. "
+         + "For YouTube use Video instead. A OneDrive or Teams link will not play here." });
+  const src = String(b.url || "").trim();
+  if (src){
+    const prev = el("div","bfield");
+    const v = document.createElement("video");
+    v.className = "bpreview"; v.src = src; v.controls = true; v.muted = true; v.preload = "metadata";
+    v.addEventListener("error", () => {
+      v.hidden = true;
+      prev.appendChild(el("p","bhelp warn",
+        "That address did not load a video this browser can play. An .avi, .wmv or .mov needs saving as .mp4 first."));
+    });
+    prev.appendChild(v);
+    add(prev);
+  }
+  F("Caption underneath (optional)", "caption");
+  F("Instruction above it (optional)", "note");
+  settings(() => {
+    pickRow("Sound", "sound", [["on","On"],["muted","Starts muted"],["off","Always muted"]],
+      "Starts muted: they can turn it up with the speaker on the play bar. Always muted: it stays silent even if they try.");
+    toggleRow([["autoplay","Plays by itself", false], ["loop","Loops", false], ["controls","Play bar", true]], "Playing",
+      "A video that plays by itself starts silent, because browsers will not start one with sound; it pauses when it is "
+      + "out of sight and carries on when it is back. With no play bar, clicking the video plays and pauses it.");
+    F("Start at (seconds, optional)", "start", { placeholder:"0" });
+    F("Stop at (seconds, optional)", "end", { help:"Leave empty to play to the end." });
+    pickRow("How big", "size",
+      [["full","Full width"],["large","Large"],["medium","Medium"],["small","Small"],["custom","Exact"]]);
+    if (b.size === "custom")
+      F("How wide", "width", { help:"A number of pixels, such as 320, or a share of the width, such as 60%." });
+    if (b.size && b.size !== "full")
       pickRow("Where it sits", "align", [["left","Left"],["centre","Middle"],["right","Right"]]);
     toggleRow([["frame","Border", true]], "Style");
   });
@@ -950,6 +1100,9 @@ EDITORS.scratch = function(b, k){
   const { F, R, add, redraw } = k;
   F("Heading (optional)", "title");
   R("Subheading (optional)", "task", { rows:2 });
+  R("Instructions (optional)", "instructions", { rows:8,
+    placeholder: "What to make, step by step. Start with the fun part: a sprite and something to draw.",
+    help: "Shown in an Instructions tab beside the editor. Students see it first, and the Scratch tab pulses until they open it." });
   const w = el("div","bfield");
   w.appendChild(el("label","","Starter project"));
   const has = !!(b.project && typeof b.project === "object");
@@ -1399,14 +1552,27 @@ EDITORS.choice = function(b, k){
   const another = el("button","btn-ghost bmini2","+ Another choice");
   another.addEventListener("click", () => { b.options.push({ label:"", blocks:[] }); redraw(); schedulePreview(); });
   add(another);
+  k.settings(() => k.toggleRow([["swap", "Continue moves to a choice not tried yet", false]], "Options",
+    "With this on, pressing Continue after one choice opens the other instead of the next page, if they have not touched it. It does this once for each choice."));
 };
 
 EDITORS.image = function(b, k){
-  const { F, toggleRow, settings } = k;
+  const { F, toggleRow, pickRow, settings } = k;
+  /* A Screenshot task takes a picture, a Photoshop file or a Blender file,
+     never two at once. The choice is saved as the psd and blend flags the
+     lesson page reads, so `handin` only lives between a press and the
+     redraw it causes. */
+  if (b.handin !== undefined){
+    if (b.handin === "psd") b.psd = true; else delete b.psd;
+    if (b.handin === "blend") b.blend = true; else delete b.blend;
+    delete b.handin;
+  }
+  if (b.psd === true) delete b.blend;
+  const fromFile = b.psd === true ? "psd" : b.blend === true ? "blend" : "";
   F("Heading (optional)", "title"); F("Instruction (optional)", "task", { area:true, rows:2 });
   /* A checklist only means something on a task that takes a file: a
      plain screenshot has nothing in it to tick a line off. */
-  if (b.psd === true) checklistField(b, k, true);
+  if (fromFile) checklistField(b, k, fromFile);
   /* For a screenshot taken again, after feedback: Original and Updated
      tabs over the new picture, the original being the first other
      screenshot in the lesson the student has one for. Off unless asked. */
@@ -1416,10 +1582,14 @@ EDITORS.image = function(b, k){
       "Nothing changes for a student who has no earlier screenshot.");
     /* The file stays on their computer: only the picture read from it, and
        a short account of its layers, are saved. */
-    toggleRow([["psd","Photoshop file", false]], "What they hand in",
-      "The student chooses their .psd file instead of pasting. The picture is read from it on their computer and " +
-      "only that is saved, never the file. In View Work and Mark work, Photoshop details lists its layers, " +
-      "layer styles, masks, text and history.");
+    b.handin = fromFile || "picture";
+    pickRow("What they hand in", "handin",
+      [["picture","A screenshot"], ["psd","Photoshop file"], ["blend","Blender file"]],
+      "With a file, the student chooses it instead of pasting. It is read on their computer and never saved: " +
+      "only a picture and a short account of what is in it are. For Photoshop that is its layers, layer styles, " +
+      "masks, text and history. For Blender it is the objects, modifiers, materials, lights, camera and animation, " +
+      "and the student can add their render as the picture.");
+    delete b.handin;
   });
 };
 
@@ -1528,8 +1698,9 @@ EDITORS.order = function(b, k){
 };
 
 /* The checklist is the same button on both kinds of coding task, and on a
-   Photoshop task, whose lines are ticked from the file it is handed. */
-function checklistField(b, k, psd){
+   Photoshop or Blender task, whose lines are ticked from the file it is
+   handed. `fromFile` says which of those two it is, empty for code. */
+function checklistField(b, k, fromFile){
   const { add, toggleRow } = k;
   // once Python or web has been chosen
   const isWeb = b.type === "web";
@@ -1539,10 +1710,13 @@ function checklistField(b, k, psd){
   const n = b.checks.length;
   const open2 = el("button","btn-ghost bmini2",
     n ? "Edit the checklist (" + n + ")" : "+ Add a checklist");
-  open2.addEventListener("click", () => checklistPopup(b, isWeb, psd));
+  open2.addEventListener("click", () => checklistPopup(b, isWeb, fromFile));
   const checkRow = el("div","brow");
   checkRow.appendChild(open2);
-  checkRow.appendChild(helpDot(psd
+  checkRow.appendChild(helpDot(fromFile === "blend"
+    ? "Ticked from the Blender file they choose: how many models, materials, modifiers, lights, keyframes and so on. " +
+      "A line can be yours to tick instead, for anything the file cannot show, like whether the scene suits the brief."
+    : fromFile
     ? "Ticked from the Photoshop file they choose: how many text layers, shapes, layer styles and so on. " +
       "A line can be yours to tick instead, for anything the file cannot show, like whether the design suits the brief."
     : "Students see these above the editor and press Check my work. Leave empty for no checklist."));
@@ -1653,129 +1827,14 @@ EDITORS.notes = function(b, k){
    task above it changes that id, so narrowing to this one task only
    happens where the lesson has more than one help task to tell apart. */
 EDITORS.helper = function(b, k){
-  const { F, add } = k;
+  const { F, toggleRow } = k;
   F("Heading (optional)", "title");
   F("Instruction (optional)", "task", { area:true, rows:2 });
-  const w = el("div", "bfield hq-box");
-  w.appendChild(el("label", "", "Questions it could not answer"));
-  const note = el("p", "hint", "");
-  const tools = el("div", "hq-tools");
-  const allBtn = el("button", "btn-ghost toggle", "Show dealt with");
-  const clearBtn = el("button", "btn-ghost", "Clear dealt with");
-  const refresh = el("button", "btn-ghost", "Refresh");
-  [allBtn, clearBtn, refresh].forEach(x => { x.type = "button"; tools.appendChild(x); });
-  const list = el("div", "hq-list");
-  w.appendChild(note); w.appendChild(tools); w.appendChild(list);
-  add(w);
-
-  const API = (window.HUB && window.HUB.API) || "";
-  let showAll = false, rows = [];
-  const lessonId = lesson && lesson.savedAs;
-  if (OFFLINE || !API){
-    note.textContent = "Questions are collected by the server, so there are none to show in offline mode.";
-    tools.hidden = true;
-    return;
-  }
-  if (!lessonId){
-    note.textContent = "Save the lesson and give it to a class. What students ask this task that it cannot answer appears here.";
-    tools.hidden = true;
-    return;
-  }
-  const helpers = [];
-  (function walk(arr){ (arr || []).forEach(x => {
-    if (!x) return;
-    if (x.type === "helper") helpers.push(x);
-    walk(x.blocks);
-    (x.options || []).forEach(o => walk(o.blocks));
-  }); })(lesson.blocks);
-  const myId = () => {
-    let id = (typeof compiledIds !== "undefined" && compiledIds.get(b)) || "";
-    if (!id){ try{ compile(); id = compiledIds.get(b) || ""; }catch(e){} }
-    return id;
-  };
-  /* the answers' titles, for saying what it gave instead; only fetched
-     for this screen */
-  const titles = () => {
-    const out = {};
-    ((window.HELP_PHOTOSHOP || {}).entries || []).forEach(e => { out[e.id] = e.title; });
-    return out;
-  };
-  const loadTitles = () => window.HELP_PHOTOSHOP ? Promise.resolve() : new Promise(ok => {
-    const s = document.createElement("script");
-    s.src = "help-photoshop.js"; s.onload = ok; s.onerror = ok;
-    document.head.appendChild(s);
-  });
-  const HOW = { "unsure": "It did not understand", "not-quite": "The answer did not help",
-                "still-stuck": "Still stuck after the fixes" };
-
-  async function load(){
-    note.textContent = "Loading…";
-    list.innerHTML = "";
-    try{
-      const [r] = await Promise.all([
-        fetch(API + "/api/teacher/help-questions?lesson=" + encodeURIComponent(lessonId) + (showAll ? "&done=1" : ""),
-              { headers: window.teacherAuth.headers(), cache: "no-store" }),
-        loadTitles()]);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || "Could not read the questions.");
-      rows = d.rows || [];
-      if (helpers.length > 1){ const id = myId(); rows = rows.filter(q => q.task === id); }
-    }catch(e){ note.textContent = e.message; return; }
-    paint();
-  }
-  function paint(){
-    list.innerHTML = "";
-    const names = titles();
-    const open = rows.filter(q => !q.done).length;
-    allBtn.classList.toggle("on", showAll);
-    allBtn.textContent = showAll ? "Hide dealt with" : "Show dealt with";
-    clearBtn.hidden = !showAll || !rows.some(q => q.done);
-    if (!rows.length){
-      note.textContent = showAll ? "Nothing yet." : "Nothing waiting. Questions appear here when students ask this task something it cannot answer.";
-      return;
-    }
-    note.textContent = open + " waiting" + (showAll ? ", " + (rows.length - open) + " dealt with" : "") +
-      ". Each one is wording to add to the helper's answers, in help-photoshop.js.";
-    rows.forEach(q => {
-      const row = el("div", "hq-row" + (q.done ? " done" : ""));
-      const words = el("div", "hq-words");
-      words.appendChild(el("div", "hq-q", "“" + q.question + "”"));
-      const at = new Date(String(q.at || "").replace(" ", "T") + "Z");
-      const bits = [HOW[q.how] || "Not answered"];
-      if (q.matched) bits.push("it gave: " + (names[q.matched] || q.matched));
-      if (q.group) bits.push(q.group);
-      bits.push(isNaN(at) ? String(q.at || "") : at.toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }));
-      words.appendChild(el("div", "hq-meta", bits.join(" · ")));
-      row.appendChild(words);
-      const mark = el("button", "btn-ghost", q.done ? "Not dealt with" : "Dealt with");
-      mark.type = "button";
-      mark.addEventListener("click", async () => {
-        mark.disabled = true;
-        try{
-          const r = await fetch(API + "/api/teacher/help-questions", { method:"POST", headers: window.teacherAuth.json(),
-            body: JSON.stringify({ op: q.done ? "open" : "done", id: q.id }) });
-          if (!r.ok) throw new Error();
-          q.done = !q.done;
-          if (!showAll && q.done) rows = rows.filter(x => x !== q);
-          paint();
-        }catch(e){ mark.disabled = false; mark.textContent = "Try again"; }
-      });
-      row.appendChild(mark);
-      list.appendChild(row);
-    });
-  }
-  allBtn.addEventListener("click", () => { showAll = !showAll; load(); });
-  refresh.addEventListener("click", load);
-  clearBtn.addEventListener("click", async () => {
-    if (!confirm("Remove every question marked dealt with for this lesson? This cannot be undone.")) return;
-    try{
-      const r = await fetch(API + "/api/teacher/help-questions", { method:"POST", headers: window.teacherAuth.json(),
-        body: JSON.stringify({ op: "clear", lesson: lessonId }) });
-      if (!r.ok) throw new Error();
-    }catch(e){ note.textContent = "Could not clear them. Try again in a moment."; return; }
-    load();
-  });
-  load();
+  /* On the page it is a task like any other; floating, it is a Help button
+     in the corner of every page of the lesson that opens the same chat, so
+     it is to hand on whichever task somebody is stuck on. */
+  toggleRow([["floating","Floating button", false]], "Where it goes",
+    "On: a Help button in the corner of every page, which opens the chat. Off: the chat sits on this page like any other task.");
 };
 
 EDITORS.mindmap = function(b, k){
@@ -1788,6 +1847,35 @@ EDITORS.mindmap = function(b, k){
   });
 };
 
+/* A revision resource. The teacher only says which kinds are on offer:
+   what goes in it comes from the student and their Knowledge Organiser,
+   which is attached to the lesson as a document in the usual way. */
+EDITORS.revise = function(b, k){
+  const { F, add, redraw } = k;
+  F("Heading (optional)", "title", { help:"Also the idea in the middle of a mind map, so the unit name works well here." });
+  F("Instruction", "task", { area:true, rows:2 });
+  const ALL = [["cards","Flashcards"],["mindmap","Mind map"],["poster","Poster"],["quiz","Quiz questions"],["photo","Photo of paper work"]];
+  if (!Array.isArray(b.kinds) || !b.kinds.length) b.kinds = ALL.map(x => x[0]);
+  const w = el("div","bfield");
+  w.dataset.toggles = "1";
+  w.appendChild(el("label","", "What students can choose"));
+  const row = el("div","brow");
+  ALL.forEach(([key, name]) => {
+    const on = b.kinds.indexOf(key) >= 0;
+    const btn = el("button","btn-ghost bmini2" + (on ? " right" : ""), name + ": " + (on ? "on" : "off"));
+    btn.addEventListener("click", () => {
+      /* the last one stays on: with nothing to choose there is no task */
+      if (on && b.kinds.length === 1) return;
+      b.kinds = on ? b.kinds.filter(x => x !== key) : ALL.map(x => x[0]).filter(x => x === key || b.kinds.indexOf(x) >= 0);
+      saveDraft(); redraw(); schedulePreview();
+    });
+    row.appendChild(btn);
+  });
+  row.appendChild(helpDot("A photo is up to two pictures of work done on paper. Flashcards and quiz questions get a Test me button, and every go at it is counted for you in Mark work."));
+  w.appendChild(row);
+  add(w);
+};
+
 EDITORS.board = function(b, k){
   const { F, settings } = k;
   F("Heading (optional)", "title");
@@ -1795,6 +1883,280 @@ EDITORS.board = function(b, k){
   settings(() => {
     F("How tall, in pixels", "height", { num:true,
       help:"What they draw is kept as the strokes themselves, not a picture, so it takes very little room." });
+  });
+};
+
+/* A poster made in the lesson's own photo editor. The finished poster is
+   saved as one compressed picture, so there is nothing more to set. */
+EDITORS.poster = function(b, k){
+  const { F } = k;
+  F("Heading", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2,
+    help:"What the poster is about, for example: make a poster that explains how to convert binary to denary." });
+  F("Words already on the poster (optional)", "heading",
+    { help:"The title the poster starts with, ready for them to change. Leave empty for Your title here." });
+};
+
+/* The quiz's own question editor, with the boss on top. */
+EDITORS.boss = function(b, k){
+  const { F, pickRow } = k;
+  F("Boss name", "boss", { help:"Shown above the boss's health bar, for example The Pixel Goblin." });
+  EDITORS.quiz(b, k);
+  F("Hits to win", "hits", { num:true, help:"How many right answers beat the boss. Questions come round again if there are fewer." });
+  F("Student hearts", "hearts", { num:true, help:"How many wrong answers before the boss wins. They can always try again." });
+  F("How the boss looks", "look", { help:"goblin, dragon, robot or ghost." });
+};
+
+/* Pixel studio. The grid in the builder is the student's own grid, so what
+   is drawn here is exactly what they will see; what it is for (a picture
+   to copy, binary to decode, or the frames they start from) is chosen above. */
+EDITORS.pixels = function(b, k){
+  const { F, add, redraw, toggleRow, settings } = k;
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+
+  const pick = (label, help, list, now, set) => {
+    const w = el("div","bfield");
+    const head = el("div","brow");
+    head.appendChild(el("label","",label));
+    if (help) head.appendChild(helpDot(help));
+    w.appendChild(head);
+    const row = el("div","brow");
+    list.forEach(pair => {
+      const btn = el("button","btn-ghost bmini2" + (now() === pair[0] ? " right" : ""), pair[1]);
+      btn.type = "button";
+      btn.addEventListener("click", () => { set(pair[0]); saveDraft(); redraw(); schedulePreview(); });
+      row.appendChild(btn);
+    });
+    w.appendChild(row);
+    add(w);
+  };
+  const size = () => (Number(b.w) || 8) + "x" + (Number(b.h) || 8);
+  pick("Size of the grid", "Squares across by squares down. Changing it clears the drawing below.",
+    [["8x8","8 \u00d7 8"],["10x10","10 \u00d7 10"],["12x12","12 \u00d7 12"],["16x16","16 \u00d7 16"],["16x12","16 \u00d7 12"],["24x24","24 \u00d7 24"]],
+    size, (v) => {
+      if (v === size()) return;
+      const two = v.split("x").map(Number);
+      b.w = two[0]; b.h = two[1];
+      delete b.target; delete b.start;
+    });
+  pick("Colours", "Bits for each pixel. 1 bit gives black and white, 2 bits four colours, 4 bits all sixteen.",
+    [["1","2 colours (1 bit)"],["2","4 colours (2 bits)"],["3","8 colours (3 bits)"],["4","16 colours (4 bits)"]],
+    () => String(Number(b.depth) || 1), (v) => { b.depth = Number(v); });
+  /* what the drawing is for, worked out from what the task holds, so a
+     lesson written by hand opens on the right one */
+  const mode = () => b.target ? (b.clue === "binary" ? "decode" : "copy")
+                   : (Array.isArray(b.start) && b.start.length ? "start" : (b.drawFor || "none"));
+  const want = mode();
+  pick("The drawing below is", "A picture to copy is checked square by square. Binary to decode shows the same picture as rows of bits instead. Where they start is a picture or animation they open with and change.",
+    [["none","Not used"],["copy","A picture to copy"],["decode","Binary to decode"],["start","Where they start"]],
+    mode, (v) => {
+      b.drawFor = v;
+      const frames = Array.isArray(b.start) && b.start.length ? b.start : (b.target ? [b.target] : []);
+      delete b.target; delete b.start; delete b.clue;
+      if ((v === "copy" || v === "decode") && frames.length) b.target = frames[0];
+      if (v === "decode") b.clue = "binary";
+      if (v === "start" && frames.length) b.start = frames;
+    });
+
+  if (want !== "none" && window.rPixels){
+    const w = el("div","bfield");
+    w.appendChild(el("label","", want === "start" ? "Draw where they start" : "Draw the picture"));
+    /* the student's grid, with nothing to copy and no binary, holding what
+       has been drawn so far */
+    const drawing = { type:"pixels", w: b.w, h: b.h, depth: 4, binary: false,
+      frames: want === "start" && b.frames === true, maxFrames: b.maxFrames, fps: b.fps,
+      start: want === "start" ? b.start : (b.target ? [b.target] : undefined) };
+    let made = null;
+    made = window.rPixels(drawing, { changed: () => {
+      const v = made && made.get();
+      if (!v) return;
+      if (want === "start") b.start = v.frames;
+      else b.target = v.frames[0];
+      if (want === "decode") b.clue = "binary";
+      /* the student's colours have to be able to make the picture */
+      const most = Math.max.apply(null, v.frames.join("").split("").map(c => parseInt(c, 16) || 0));
+      let d = Number(b.depth) || 1;
+      while ((1 << d) <= most && d < 4) d++;
+      if (d !== (Number(b.depth) || 1)) b.depth = d;
+      saveDraft(); schedulePreview();
+    }});
+    w.appendChild(made.section);
+    add(w);
+  }
+
+  settings(() => {
+    toggleRow([["depthChoice", "They choose how many colours", false],
+               ["frames", "Frames and Play", false],
+               ["binary", "Show the binary button", true]]);
+    if (b.frames === true){
+      /* An animation to watch: drawn here under Where they start, played
+         there, with nothing for them to change and nothing saved. */
+      toggleRow([["viewOnly", "Watch only, no drawing", false]]);
+      F("Most frames", "maxFrames", { num:true, help:"Up to 24." });
+      F("Frames a second to start at", "fps", { num:true, help:"1 to 24. They can change it with the slider." });
+    }
+  });
+};
+
+/* Board game: the board is made from the number of squares, so all a
+   teacher writes is the questions, in the quiz's own editor. */
+EDITORS.boardgame = function(b, k){
+  const { F } = k;
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  F("Squares on the board", "squares", { num:true, help:"20 to 48. About 36 makes a game of five minutes or so. Shortcuts, sharks and treasure are put in for you." });
+  F("Coins to bank (optional)", "goal", { num:true, help:"Coins to collect across as many games as it takes, so they play more than once. A game earns about 10 to 15. Answering this many questions also counts, so nobody is stuck." });
+  EDITORS.quiz(b, k);           // its own Heading box comes first in here
+};
+
+/* Quest: a look, a coin bank, and worlds, each a name and its own
+   questions. One answer is right, picked with the round button beside it. */
+EDITORS.quest = function(b, k){
+  const { F, add, redraw } = k;
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  const tw = el("div","bfield");
+  const th = el("div","brow");
+  th.appendChild(el("label","","How it looks"));
+  th.appendChild(helpDot("Changes the sky, the ground, the hazards and the finish. It plays the same whichever you pick."));
+  tw.appendChild(th);
+  const tr = el("div","brow");
+  [["islands","Floating islands"],["space","Outer space"],["city","City rooftops"],["snow","Snowy peaks"]].forEach(pair => {
+    const btn = el("button","btn-ghost bmini2" + ((b.theme || "islands") === pair[0] ? " right" : ""), pair[1]);
+    btn.type = "button";
+    btn.addEventListener("click", () => { b.theme = pair[0]; saveDraft(); redraw(); schedulePreview(); });
+    tr.appendChild(btn);
+  });
+  tw.appendChild(tr);
+  add(tw);
+  F("Coins to bank (optional)", "goal", { num:true, help:"Coins to collect across levels, so they keep playing. One level earns about 50 to 70, so 150 is roughly three levels. Answering a question for every 12 coins also counts, so nobody is stuck." });
+  F("What a hazard says (optional)", "hazard", { help:"Shown when a hazard knocks them back, for example: A phishing hook! Do not take the bait." });
+
+  if (!Array.isArray(b.worlds) || !b.worlds.length) b.worlds = [{ name:"", questions: Array.isArray(b.questions) ? b.questions : [] }];
+  const changed = () => { saveDraft(); schedulePreview(); };
+  const input = (value, ph, set) => {
+    const i = el("input"); i.type = "text"; i.value = value || ""; i.placeholder = ph;
+    i.addEventListener("input", () => { set(i.value); changed(); });
+    return i;
+  };
+  b.worlds.forEach((w, wi) => {
+    if (!Array.isArray(w.questions)) w.questions = [];
+    const box = el("div","quest-world");
+    const head = el("div","brow");
+    head.appendChild(el("b","", "World " + (wi + 1)));
+    head.appendChild(input(w.name, "Its name, for example Password Peak", v => { w.name = v; }));
+    if (b.worlds.length > 1){
+      const rm = el("button","btn-ghost bmini2","Remove world");
+      rm.type = "button";
+      rm.addEventListener("click", () => askDelete("World " + (wi + 1), () => { b.worlds.splice(wi, 1); changed(); redraw(); }));
+      head.appendChild(rm);
+    }
+    box.appendChild(head);
+    w.questions.forEach((q, qi) => {
+      if (!Array.isArray(q.options)) q.options = ["", ""];
+      if (!Array.isArray(q.answers)) q.answers = [0];
+      const qb = el("div","quest-q");
+      const qh = el("div","brow");
+      qh.appendChild(input(q.q, "Question " + (qi + 1), v => { q.q = v; }));
+      const rm = el("button","btn-ghost bmini","\u2715"); rm.type = "button"; rm.title = "Remove this question";
+      rm.addEventListener("click", () => { w.questions.splice(qi, 1); changed(); redraw(); });
+      qh.appendChild(rm);
+      qb.appendChild(qh);
+      const group = "qw" + wi + "_" + qi + "_" + Math.random().toString(36).slice(2, 7);
+      q.options.forEach((o, oi) => {
+        const row = el("label","quest-opt");
+        const radio = el("input"); radio.type = "radio"; radio.name = group; radio.checked = Number(q.answers[0]) === oi;
+        radio.title = "The right answer";
+        radio.addEventListener("change", () => { q.answers = [oi]; changed(); });
+        row.appendChild(radio);
+        row.appendChild(input(o, "Answer " + (oi + 1), v => { q.options[oi] = v; }));
+        if (q.options.length > 2){
+          const x = el("button","btn-ghost bmini","\u2715"); x.type = "button"; x.title = "Remove this answer";
+          x.addEventListener("click", (ev) => { ev.preventDefault(); q.options.splice(oi, 1);
+            if (Number(q.answers[0]) >= q.options.length) q.answers = [0]; changed(); redraw(); });
+          row.appendChild(x);
+        }
+        qb.appendChild(row);
+      });
+      const qr = el("div","brow");
+      if (q.options.length < 4){
+        const more = el("button","btn-ghost bmini2","+ Answer"); more.type = "button";
+        more.addEventListener("click", () => { q.options.push(""); changed(); redraw(); });
+        qr.appendChild(more);
+      }
+      const tf = el("button","btn-ghost bmini2","True / False"); tf.type = "button";
+      tf.title = "Make the answers True and False";
+      tf.addEventListener("click", () => { q.options = ["True", "False"]; q.answers = [0]; changed(); redraw(); });
+      qr.appendChild(tf);
+      qb.appendChild(qr);
+      qb.appendChild(input(q.why, "Why (optional), shown after they answer", v => { q.why = v; }));
+      box.appendChild(qb);
+    });
+    const addQ = el("button","btn-ghost bmini2","+ Question"); addQ.type = "button";
+    addQ.addEventListener("click", () => { w.questions.push({ q:"", options:["",""], answers:[0], why:"" }); changed(); redraw(); });
+    box.appendChild(addQ);
+    add(box);
+  });
+  const addW = el("button","btn-ghost bmini2","+ Another world"); addW.type = "button";
+  addW.addEventListener("click", () => { b.worlds.push({ name:"", questions:[{ q:"", options:["",""], answers:[0], why:"" }] }); changed(); redraw(); });
+  add(addW);
+};
+
+/* Swipe: two answers, and a pile of cards each belonging to one of them. */
+EDITORS.swipe = function(b, k){
+  const { F, add, redraw } = k;
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  F("Left answer", "left", { help:"What swiping left means, for example Scam or Not safe." });
+  F("Right answer", "right", { help:"What swiping right means, for example Real or Safe." });
+  if (!Array.isArray(b.cards)) b.cards = [];
+  const w = el("div","bfield");
+  const head = el("div","brow");
+  head.appendChild(el("label","","Cards (" + b.cards.length + ")"));
+  head.appendChild(helpDot("Each card goes to one side. The reason shows after they choose, so a wrong answer still teaches something."));
+  w.appendChild(head);
+  b.cards.forEach((c, i) => {
+    const row = el("div","swipe-edit");
+    const words = el("input"); words.type = "text"; words.value = c.text || ""; words.placeholder = "Card " + (i + 1);
+    words.addEventListener("input", () => { c.text = words.value; saveDraft(); schedulePreview(); });
+    const sides = el("div","brow");
+    [["left", b.left || "Left"], ["right", b.right || "Right"]].forEach(pair => {
+      const btn = el("button","btn-ghost bmini2" + ((c.side === "left" ? "left" : "right") === pair[0] ? " right" : ""), pair[1]);
+      btn.type = "button";
+      btn.addEventListener("click", () => { c.side = pair[0]; saveDraft(); redraw(); schedulePreview(); });
+      sides.appendChild(btn);
+    });
+    const rm = el("button","btn-ghost bmini2","Remove");
+    rm.type = "button";
+    rm.addEventListener("click", () => { b.cards.splice(i, 1); saveDraft(); redraw(); schedulePreview(); });
+    sides.appendChild(rm);
+    const why = el("input"); why.type = "text"; why.value = c.why || ""; why.placeholder = "Why (optional)";
+    why.addEventListener("input", () => { c.why = why.value; saveDraft(); schedulePreview(); });
+    row.appendChild(words); row.appendChild(sides); row.appendChild(why);
+    w.appendChild(row);
+  });
+  const more = el("button","btn-ghost bmini2","+ Add a card");
+  more.type = "button";
+  more.addEventListener("click", () => { b.cards.push({ text:"", side:"right", why:"" }); saveDraft(); redraw(); });
+  w.appendChild(more);
+  add(w);
+};
+
+EDITORS.storyboard = function(b, k){
+  const { F, toggleRow, settings } = k;
+  if (b.namesText === undefined) b.namesText = (b.names || []).join("\n");
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  F("How many panels", "panels", { num:true, help:"Between 2 and 12, or up to 24 for a flip book." });
+  F("Panel headings (optional)", "namesText", { area:true, rows:4,
+    help:"One line for each panel, in order. A panel with no line is only numbered." });
+  settings(() => {
+    toggleRow([["timing","Students say how long each panel lasts", true],
+               ["flip","Flip book: pictures only, played on a loop", false]]);
+    F("Shortest it should be, in seconds", "minSecs", { num:true,
+      help:"Only ever a suggestion under the panels. Leave at 0 for none." });
+    F("Longest it should be, in seconds", "maxSecs", { num:true,
+      help:"Only ever a suggestion under the panels. Leave at 0 for none." });
   });
 };
 
@@ -1815,7 +2177,7 @@ EDITORS.hotspot = function(b, k){
   const w = el("div","bfield");
   const head = el("div","brow");
   head.appendChild(el("label","","The right spot"));
-  head.appendChild(helpDot("Drag across the picture to draw the right spot, or click to move it there. Drag the shape to move it and the dot on its edge to change its size. Anywhere inside counts as right."));
+  head.appendChild(helpDot("Drag across the picture to draw the right spot, or click to move it there. Drag the shape to move it. Drag a corner dot to make it bigger or smaller, a side bar to stretch it, and the dot above it to turn it. Anywhere inside counts as right."));
   w.appendChild(head);
 
   const shapes = el("div","brow");
@@ -1857,42 +2219,67 @@ EDITORS.hotspot = function(b, k){
     holder.appendChild(img);
     const area = el("div","hotspot-ring");
     const dot = el("div","hotspot-pin");
-    const grip = el("div","hotspot-grip");
-    grip.title = "Drag to change the size";
-    holder.appendChild(area); holder.appendChild(dot); holder.appendChild(grip);
+    holder.appendChild(area); holder.appendChild(dot);
     const missing = el("p","hint","There is no picture at that address yet.");
     missing.hidden = true;
     picBox.appendChild(holder);
     picBox.appendChild(missing);
 
-    const size = el("div","brow");
-    size.appendChild(el("span","bhelp","How big the ring is"));
-    const range = el("input");
-    range.type = "range"; range.min = "1"; range.max = "50"; range.step = "0.5";
-    range.addEventListener("input", () => { b.r = Number(range.value); paintArea(); saveDraft(); schedulePreview(); });
-    size.appendChild(range);
-    picBox.appendChild(size);
+    /* The spot is kept in per cent of the picture, but turned and stretched
+       in pixels: a per cent across is not a per cent down on a picture that
+       is not square, and a turned shape would come out squashed. These two
+       go between them. A circle's r and ry are both shares of the width. */
+    const tenth = (n) => Math.round(n * 10) / 10;
+    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+    function spotPx(){
+      const W = img.clientWidth, H = img.clientHeight;
+      if (!W || !H) return null;
+      const x = (Number(b.x) || 0) / 100 * W + img.offsetLeft, y = (Number(b.y) || 0) / 100 * H + img.offsetTop;
+      const rot = Number(b.rot) || 0;
+      if (hotspotShape(b) === "rect")
+        return { x, y, rot, w: (Number(b.w) || 16) / 100 * W, h: (Number(b.h) || 16) / 100 * H };
+      const r = Number(b.r) || 8, ry = Number(b.ry) > 0 ? Number(b.ry) : r;
+      return { x, y, rot, w: 2 * r / 100 * W, h: 2 * ry / 100 * W };
+    }
+    function spotFromPx(bx){
+      const W = img.clientWidth, H = img.clientHeight;
+      b.x = tenth(clamp((bx.x - img.offsetLeft) / W * 100, 0, 100));
+      b.y = tenth(clamp((bx.y - img.offsetTop) / H * 100, 0, 100));
+      if (bx.rot) b.rot = tenth(bx.rot); else delete b.rot;
+      if (hotspotShape(b) === "rect"){
+        b.w = tenth(clamp(bx.w / W * 100, 1, 100)); b.h = tenth(clamp(bx.h / H * 100, 1, 100));
+      } else {
+        b.r = tenth(clamp(bx.w / 2 / W * 100, 1, 50));
+        const ry = tenth(clamp(bx.h / 2 / W * 100, 1, 100));
+        /* still round, so it stays a plain circle in the saved lesson */
+        if (Math.abs(ry - b.r) < 0.15) delete b.ry; else b.ry = ry;
+      }
+    }
 
     paintArea = () => {
       const rect = hotspotShape(b) === "rect";
       shapeBtns.forEach(s => s.btn.classList.toggle("right", s.shape === hotspotShape(b)));
       const x = Number(b.x) || 0, y = Number(b.y) || 0;
-      area.dataset.shape = rect ? "rect" : "circle";
+      area.dataset.shape = rect ? "rect" : Number(b.ry) > 0 ? "oval" : "circle";
       area.style.left = dot.style.left = x + "%";
       area.style.top = dot.style.top = y + "%";
       if (rect){
-        const half = { w: (Number(b.w) || 16) / 2, h: (Number(b.h) || 16) / 2 };
-        area.style.width = 2 * half.w + "%"; area.style.height = 2 * half.h + "%";
-        grip.style.left = (x + half.w) + "%"; grip.style.top = (y + half.h) + "%";
+        area.style.width = (Number(b.w) || 16) + "%"; area.style.height = (Number(b.h) || 16) + "%";
       } else {
         const r = Number(b.r) || 8;
-        area.style.width = 2 * r + "%"; area.style.height = "";
-        grip.style.left = (x + r) + "%"; grip.style.top = y + "%";
-        range.value = String(r);
+        area.style.width = 2 * r + "%";
+        area.style.height = Number(b.ry) > 0 ? 2 * Number(b.ry) / hotspotRatio(b) + "%" : "";
       }
-      size.hidden = rect;
-      grip.style.cursor = rect ? "nwse-resize" : "ew-resize";
+      area.style.transform = "translate(-50%,-50%) rotate(" + (Number(b.rot) || 0) + "deg)";
+      if (handles) handles.place();
     };
+    /* corners, sides and a turning dot, the same as everywhere else */
+    const handles = window.boxKit ? window.boxKit.overlay(holder, {
+      get: spotPx,
+      set: (bx) => { spotFromPx(bx); paintArea(); },
+      done: () => { saveDraft(); schedulePreview(); },
+      min: 8
+    }) : null;
 
     /* The circle is a share of the picture's width, so how tall it is on
        the picture depends on the picture's shape, measured here. */
@@ -1902,15 +2289,16 @@ EDITORS.hotspot = function(b, k){
         const ratio = Math.round(img.naturalHeight / img.naturalWidth * 10000) / 10000;
         if (ratio !== b.ratio){ b.ratio = ratio; saveDraft(); }
       }
+      paintArea();
     });
-    img.addEventListener("error", () => { missing.hidden = false; holder.hidden = true; size.hidden = true; });
+    img.addEventListener("error", () => { missing.hidden = false; holder.hidden = true; });
+    /* the handles are in pixels, so they follow the picture when the card is resized */
+    if (window.ResizeObserver){ try{ new ResizeObserver(() => paintArea()).observe(img); }catch(e){} }
 
-    /* One press does one of three things, decided by what it lands on:
-       the dot on the edge resizes, the shape itself moves, and the bare
-       picture draws a new spot from where the press started (or, if the
-       pointer barely moved, puts the spot there at the size it was). */
-    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-    const tenth = (n) => Math.round(n * 10) / 10;
+    /* A press on a handle is the handles' own. Otherwise it does one of two
+       things, decided by what it lands on: the shape itself moves, and the
+       bare picture draws a new spot from where the press started (or, if
+       the pointer barely moved, puts the spot there at the size it was). */
     const at = (e) => {
       const r = img.getBoundingClientRect();
       return { x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100,
@@ -1922,11 +2310,8 @@ EDITORS.hotspot = function(b, k){
       e.preventDefault();
       holder.setPointerCapture(e.pointerId);
       const p = at(e);
-      const kind = e.target === grip ? "size" : e.target === area ? "move" : "draw";
-      press = { kind, from: p, moved: false,
-                off: { x: p.x - (Number(b.x) || 0), y: p.y - (Number(b.y) || 0) },
-                corner: { x: (Number(b.x) || 0) - (Number(b.w) || 16) / 2,
-                          y: (Number(b.y) || 0) - (Number(b.h) || 16) / 2 } };
+      press = { kind: e.target === area ? "move" : "draw", from: p, moved: false,
+                off: { x: p.x - (Number(b.x) || 0), y: p.y - (Number(b.y) || 0) } };
     });
     holder.addEventListener("pointermove", (e) => {
       if (!press) return;
@@ -1940,19 +2325,15 @@ EDITORS.hotspot = function(b, k){
       if (press.kind === "move"){
         b.x = tenth(clamp(p.x - press.off.x, 0, 100));
         b.y = tenth(clamp(p.y - press.off.y, 0, 100));
-      } else if (press.kind === "size" && rect){
-        /* the top left corner stays put and the dot drags the other */
-        const wide = clamp(p.x - press.corner.x, 2, 100), tall = clamp(p.y - press.corner.y, 2, 100);
-        b.w = tenth(wide); b.h = tenth(tall);
-        b.x = tenth(press.corner.x + wide / 2); b.y = tenth(press.corner.y + tall / 2);
-      } else if (press.kind === "size"){
-        b.r = tenth(clamp(reach({ x: Number(b.x) || 0, y: Number(b.y) || 0 }), 1, 50));
       } else if (rect){
+        /* a new spot is drawn upright; the dot above turns it afterwards */
+        delete b.rot;
         const left = clamp(Math.min(press.from.x, p.x), 0, 100), right = clamp(Math.max(press.from.x, p.x), 0, 100);
         const top = clamp(Math.min(press.from.y, p.y), 0, 100), bottom = clamp(Math.max(press.from.y, p.y), 0, 100);
         b.w = tenth(Math.max(2, right - left)); b.h = tenth(Math.max(2, bottom - top));
         b.x = tenth((left + right) / 2); b.y = tenth((top + bottom) / 2);
       } else {
+        delete b.rot; delete b.ry;
         b.x = tenth(clamp(press.from.x, 0, 100)); b.y = tenth(clamp(press.from.y, 0, 100));
         b.r = tenth(clamp(reach(press.from), 1, 50));
       }
@@ -1960,7 +2341,7 @@ EDITORS.hotspot = function(b, k){
     });
     const letGo = (e) => {
       if (!press) return;
-      if (!press.moved && press.kind !== "size"){
+      if (!press.moved){
         const p = at(e);
         b.x = tenth(clamp(p.x, 0, 100)); b.y = tenth(clamp(p.y, 0, 100));
         paintArea();
@@ -1991,7 +2372,7 @@ EDITORS.label = function(b, k){
   const w = el("div","bfield");
   const labHead = el("div","brow");
   labHead.appendChild(el("label","","The picture, and where the labels go"));
-  labHead.appendChild(helpDot("Drag on the picture to draw a box, then type the word for it below."));
+  labHead.appendChild(helpDot("Drag on the picture to draw a box, then type the word for it below. Click a box to move it, or drag its corner dots and side bars to change its size."));
   w.appendChild(labHead);
 
   /* With no picture there is nothing to draw boxes on, so only the hint
@@ -2019,15 +2400,75 @@ EDITORS.label = function(b, k){
     const list = el("div","label-list");
     labelBox.appendChild(list);
 
+    /* The box that has been clicked, which has the handles. A label box
+       has no turning dot: the word dropped into it would be on its side. */
+    let chosen = -1;
+    const marks = [];
+    const tenth = (n) => Math.round(n * 10) / 10;
+    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+    function placeMark(i){
+      const sp = b.spots[i], mark = marks[i];
+      if (!sp || !mark) return;
+      mark.style.left = sp.x + "%"; mark.style.top = sp.y + "%";
+      mark.style.width = sp.w + "%"; mark.style.height = sp.h + "%";
+      mark.classList.toggle("chosen", i === chosen);
+    }
+    const handles = window.boxKit ? window.boxKit.overlay(holder, {
+      rotate: false, min: 12,
+      /* the boxes are kept in per cent of the picture, from their top left */
+      get: () => {
+        const sp = b.spots[chosen], W = holder.clientWidth, H = holder.clientHeight;
+        if (!sp || !W || !H) return null;
+        return { x: (sp.x + sp.w / 2) / 100 * W, y: (sp.y + sp.h / 2) / 100 * H,
+                 w: sp.w / 100 * W, h: sp.h / 100 * H, rot: 0 };
+      },
+      set: (bx) => {
+        const sp = b.spots[chosen], W = holder.clientWidth, H = holder.clientHeight;
+        if (!sp) return;
+        sp.w = tenth(clamp(bx.w / W * 100, 2, 100)); sp.h = tenth(clamp(bx.h / H * 100, 2, 100));
+        sp.x = tenth(clamp((bx.x - bx.w / 2) / W * 100, 0, 100 - sp.w));
+        sp.y = tenth(clamp((bx.y - bx.h / 2) / H * 100, 0, 100 - sp.h));
+        placeMark(chosen);
+      },
+      done: () => { saveDraft(); schedulePreview(); }
+    }) : null;
+    function choose(i){
+      chosen = i;
+      marks.forEach((m, k) => m.classList.toggle("chosen", k === i));
+      if (handles) handles.place();
+    }
+    if (window.ResizeObserver){ try{ new ResizeObserver(() => { if (handles) handles.place(); }).observe(holder); }catch(e){} }
+
     function paintSpots(){
       holder.querySelectorAll(".label-spot").forEach(n => n.remove());
+      marks.length = 0;
       list.innerHTML = "";
+      if (chosen >= b.spots.length) chosen = -1;
       b.spots.forEach((sp, i) => {
         const mark = el("div","label-spot");
-        mark.style.left = sp.x + "%"; mark.style.top = sp.y + "%";
-        mark.style.width = sp.w + "%"; mark.style.height = sp.h + "%";
         mark.textContent = sp.answer || String(i + 1);
         holder.appendChild(mark);
+        marks[i] = mark;
+        placeMark(i);
+        /* pressed to pick it, and dragged to move it */
+        let grab = null;
+        mark.addEventListener("pointerdown", (e) => {
+          e.preventDefault(); e.stopPropagation();
+          choose(i);
+          try{ mark.setPointerCapture(e.pointerId); }catch(err){}
+          const r = holder.getBoundingClientRect();
+          grab = { r, x: e.clientX, y: e.clientY, sx: sp.x, sy: sp.y };
+        });
+        mark.addEventListener("pointermove", (e) => {
+          if (!grab) return;
+          sp.x = tenth(clamp(grab.sx + (e.clientX - grab.x) / grab.r.width * 100, 0, 100 - sp.w));
+          sp.y = tenth(clamp(grab.sy + (e.clientY - grab.y) / grab.r.height * 100, 0, 100 - sp.h));
+          placeMark(i);
+          if (handles) handles.place();
+        });
+        const drop = () => { if (!grab) return; grab = null; saveDraft(); schedulePreview(); };
+        mark.addEventListener("pointerup", drop);
+        mark.addEventListener("pointercancel", drop);
 
         /* the word for this box, typed underneath rather than in a list
            of commas somewhere else */
@@ -2043,11 +2484,12 @@ EDITORS.label = function(b, k){
         });
         const rm = el("button","btn-ghost bmini","\u2715");
         rm.title = "Remove this box";
-        rm.addEventListener("click", () => { b.spots.splice(i, 1); saveDraft(); paintSpots(); schedulePreview(); });
+        rm.addEventListener("click", () => { b.spots.splice(i, 1); chosen = -1; saveDraft(); paintSpots(); schedulePreview(); });
         row.appendChild(word); row.appendChild(rm);
         list.appendChild(row);
       });
       if (!b.spots.length) list.appendChild(el("p","hint","No boxes yet. Drag on the picture to draw one."));
+      if (handles) handles.place();
     }
 
     let from = null;
@@ -2059,6 +2501,7 @@ EDITORS.label = function(b, k){
     holder.addEventListener("pointerdown", (e) => {
       if (e.target.classList.contains("label-spot")) return;
       e.preventDefault();
+      choose(-1);           // the bare picture puts the handles away and starts a new box
       holder.setPointerCapture(e.pointerId);
       from = pct(e);
       ghost.hidden = false;
@@ -2082,6 +2525,7 @@ EDITORS.label = function(b, k){
       ghost.hidden = true;
       if (spot.w < 3 || spot.h < 3) return;      // a stray click, not a box
       b.spots.push(spot);
+      chosen = b.spots.length - 1;               // ready to be nudged into place
       saveDraft(); paintSpots(); schedulePreview();
     });
 
@@ -2200,6 +2644,18 @@ EDITORS.short = function(b, k){
   });
 };
 
+/* The table, edited as the table it will be. Every cell is typed into
+   where it sits, and everything that is about one cell (is it words or a
+   box, a picture, its column's width, its row's height, taking its row or
+   column away) lives in one bar above the grid that acts on the cell last
+   clicked. It used to be a button, a drop-down and a cross beside every
+   cell, row and column, which on a ten row table was sixty controls and
+   a teacher could not see the table for them.
+
+   Which cell is picked survives a redraw, which every change here does,
+   so it is kept beside the block rather than in it: nothing about it is
+   saved. */
+const ttPicked = new WeakMap();
 EDITORS.table = function(b, k){
   const { F, R, add, redraw } = k;
   F("Heading (optional)", "title");
@@ -2207,19 +2663,237 @@ EDITORS.table = function(b, k){
     placeholder:"Complete the table for the algorithm above." });
   if (!Array.isArray(b.head)) b.head = [];
   if (!Array.isArray(b.rows)) b.rows = [];
-  const cols = Math.max(b.head.length, ...b.rows.map(r => (r || []).length), 1);
-  /* Every row the same width, whatever editing has left behind. */
-  while (b.head.length < cols) b.head.push("");
-  b.rows.forEach(r => { while (r.length < cols) r.push({ t:"", fill:true }); });
-  /* Widths and heights are kept one per column and one per row, so every
-     add and remove below has to keep them lined up with the grid. */
-  if (!Array.isArray(b.widths)) b.widths = [];
-  if (!Array.isArray(b.lines)) b.lines = [];
-  while (b.widths.length < cols) b.widths.push("");
-  b.widths.length = cols;
-  while (b.lines.length < b.rows.length) b.lines.push(1);
-  b.lines.length = b.rows.length;
-  const picker = (choices, value, title, set) => {
+  if (!b.rows.length) b.rows.push([{ t:"", fill:true }]);
+  const cols = () => Math.max(b.head.length, ...b.rows.map(r => (r || []).length), 1);
+  /* Every row the same width, whatever editing has left behind, and every
+     cell an object, so the bar has something to change. */
+  const square = () => {
+    const n = cols();
+    while (b.head.length < n) b.head.push("");
+    b.rows.forEach((r, i) => {
+      if (!Array.isArray(r)) b.rows[i] = r = [];
+      for (let c = 0; c < n; c++){
+        if (!r[c] || typeof r[c] !== "object") r[c] = r[c] == null ? { t:"", fill:true } : { t: String(r[c]) };
+      }
+    });
+    /* Widths and heights are kept one per column and one per row, so every
+       add and remove has to keep them lined up with the grid. */
+    if (!Array.isArray(b.widths)) b.widths = [];
+    if (!Array.isArray(b.lines)) b.lines = [];
+    while (b.widths.length < n) b.widths.push("");
+    b.widths.length = n;
+    while (b.lines.length < b.rows.length) b.lines.push(1);
+    b.lines.length = b.rows.length;
+  };
+  square();
+  const changed = () => { saveDraft(); schedulePreview(); };
+  /* r is -1 for the heading row. */
+  let pick = ttPicked.get(b) || null;
+  if (pick && (pick.r >= b.rows.length || pick.c >= cols())) pick = null;
+  const choose = (r, c, focus) => { ttPicked.set(b, { r, c, focus: !!focus }); redraw(); };
+
+  const addRow = (at) => {
+    const fresh = [];
+    for (let c = 0; c < cols(); c++) fresh.push({ t:"", fill:true });
+    b.rows.splice(at, 0, fresh);
+    /* A new row is as tall as the one above it: a table of explanations
+       is usually explanations all the way down. */
+    b.lines.splice(at, 0, b.lines[at - 1] || 1);
+  };
+  const addCol = (at) => {
+    b.head.splice(at, 0, "");
+    b.widths.splice(at, 0, "");
+    b.rows.forEach(r => r.splice(at, 0, { t:"", fill:true }));
+  };
+  const dropRow = (at) => { if (b.rows.length > 1){ b.rows.splice(at, 1); b.lines.splice(at, 1); } };
+  const dropCol = (at) => {
+    if (cols() <= 1) return;
+    b.head.splice(at, 1); b.widths.splice(at, 1);
+    b.rows.forEach(r => r.splice(at, 1));
+  };
+
+  const w = el("div","bfield tt-ed");
+  w.appendChild(el("label","","The table"));
+
+  /* ---- its size, and whether the first column names the rows ---- */
+  const size = el("div","tt-ed-size");
+  const stepper = (label, n, less, more) => {
+    const box = el("div","tt-ed-step");
+    box.appendChild(el("span","", label));
+    const down = el("button","btn-ghost iconbtn","−");
+    down.type = "button"; down.title = "One fewer"; down.disabled = n <= 1;
+    down.addEventListener("click", () => { less(); square(); redraw(); schedulePreview(); });
+    const up = el("button","btn-ghost iconbtn","+");
+    up.type = "button"; up.title = "One more";
+    up.addEventListener("click", () => { more(); square(); redraw(); schedulePreview(); });
+    box.appendChild(down); box.appendChild(el("b","", String(n))); box.appendChild(up);
+    return box;
+  };
+  size.appendChild(stepper("Rows", b.rows.length, () => dropRow(b.rows.length - 1), () => addRow(b.rows.length)));
+  size.appendChild(stepper("Columns", cols(), () => dropCol(cols() - 1), () => addCol(cols())));
+  /* For a trace table or a comparison, where the left column names each
+     row rather than being part of the answer. */
+  const side = el("button","btn-ghost bmini2 toggle", "First column is headings");
+  side.type = "button";
+  side.setAttribute("aria-pressed", b.sideHead ? "true" : "false");
+  side.addEventListener("click", () => { b.sideHead = !b.sideHead; redraw(); schedulePreview(); });
+  size.appendChild(side);
+  w.appendChild(size);
+
+  /* ---- the bar for the picked cell ---- */
+  const bar = el("div","tt-ed-bar");
+  const file = el("input","sb-picker");
+  file.type = "file"; file.accept = "image/*";
+  const said = el("span","bhelp","");
+  const putPicture = (cell, source) => {
+    said.textContent = cell.full === true ? "Uploading at full quality…" : "Shrinking and uploading…";
+    said.classList.remove("warn");
+    uploadPicture(source, "", (made, why) => {
+      if (!made){ said.textContent = why; said.classList.add("warn"); return; }
+      cell.imgId = made.id; cell.url = "";
+      redraw(); schedulePreview();
+    }, cell.full === true);
+  };
+  if (!pick){
+    bar.appendChild(el("span","tt-ed-hint","Click a cell to make it a box, add a picture, or change its row or column."));
+  } else if (pick.r < 0){
+    bar.appendChild(el("b","tt-ed-where","Heading, column " + (pick.c + 1)));
+    bar.appendChild(el("span","tt-ed-hint","Leave every heading empty for a table with no heading row."));
+    const colGroup = el("div","tt-ed-group");
+    colGroup.appendChild(widthPicker(pick.c));
+    colGroup.appendChild(gridMenu([
+      ["Insert a column to the right", () => { addCol(pick.c + 1); choose(-1, pick.c + 1, true); }],
+      cols() > 1 && ["Delete this column", () => { dropCol(pick.c); ttPicked.delete(b); redraw(); }]
+    ]));
+    bar.appendChild(colGroup);
+  } else {
+    const cell = b.rows[pick.r][pick.c];
+    bar.appendChild(el("b","tt-ed-where","Row " + (pick.r + 1) + ", column " + (pick.c + 1)));
+    /* The one choice every cell has to make, said in words on both
+       buttons, because the difference decides what a student can do. */
+    const kind = el("div","tt-ed-group");
+    [[false, "Words they read"], [true, "A box they fill in"]].forEach(([fill, text]) => {
+      const btn = el("button","btn-ghost bmini2" + (!!cell.fill === fill ? " right" : ""), text);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", !!cell.fill === fill ? "true" : "false");
+      btn.addEventListener("click", () => { cell.fill = fill; choose(pick.r, pick.c, true); schedulePreview(); });
+      kind.appendChild(btn);
+    });
+    const whole = el("button","btn-ghost bmini2","Whole column");
+    whole.type = "button";
+    whole.title = "Make every cell in this column " + (cell.fill ? "a box" : "words they read");
+    whole.addEventListener("click", () => {
+      b.rows.forEach(r => { r[pick.c].fill = !!cell.fill; });
+      redraw(); schedulePreview();
+    });
+    kind.appendChild(whole);
+    bar.appendChild(kind);
+
+    const picGroup = el("div","tt-ed-group");
+    const has = !!(cell.imgId || cell.url);
+    picGroup.appendChild(actionBtn(has ? "Change the picture" : "Add a picture", () => {
+      file.onchange = () => {
+        const f = file.files && file.files[0];
+        file.value = "";
+        if (f) putPicture(cell, f);
+      };
+      file.click();
+    }));
+    if (!OFFLINE && window.pictureLibrary)
+      picGroup.appendChild(actionBtn("Use an uploaded one", () => window.pictureLibrary.open({ pick: (id) => {
+        cell.imgId = id; cell.url = ""; redraw(); schedulePreview();
+      } })));
+    if (has) picGroup.appendChild(actionBtn("Remove the picture", () => {
+      delete cell.imgId; delete cell.url; redraw(); schedulePreview();
+    }));
+    /* The same choice a picture task has, per cell: a table of pictures for
+       students to copy wants the originals, a table of icons does not. It
+       decides the next upload, so it sits beside the button that does it. */
+    const fullBtn = el("button","btn-ghost bmini2" + (cell.full === true ? " right" : ""),
+                       "Full quality: " + (cell.full === true ? "on" : "off"));
+    fullBtn.type = "button";
+    fullBtn.title = "On: the next picture is kept exactly as chosen, up to 3MB, so copying it gives the original.";
+    fullBtn.addEventListener("click", () => {
+      if (cell.full === true) delete cell.full; else cell.full = true;
+      redraw(); schedulePreview();
+    });
+    picGroup.appendChild(fullBtn);
+    picGroup.appendChild(said);
+    bar.appendChild(picGroup);
+    /* Offline nothing can be uploaded, so a picture is an address, which
+       is how a picture task works offline too. */
+    if (OFFLINE && !cell.imgId){
+      const addr = el("input","tt-ed-addr");
+      addr.placeholder = "Or the address of a picture";
+      addr.value = cell.url || "";
+      addr.addEventListener("change", () => { cell.url = addr.value.trim(); redraw(); schedulePreview(); });
+      bar.appendChild(addr);
+    }
+
+    /* A box marks against its own text; these are the other answers it
+       takes, for a word with two spellings or a name with a short form. */
+    if (cell.fill){
+      const also = el("label","tt-ed-also");
+      also.appendChild(el("span","","Also accept"));
+      const inp = el("input");
+      inp.placeholder = cell.t ? "Other answers, split with /" : "Type the answer in the cell first";
+      inp.disabled = !String(cell.t || "").trim();
+      inp.value = (cell.also || []).join(" / ");
+      inp.addEventListener("input", () => {
+        const list = inp.value.split("/").map(x => x.trim()).filter(Boolean);
+        if (list.length) cell.also = list; else delete cell.also;
+        changed();
+      });
+      also.appendChild(inp);
+      bar.appendChild(also);
+    }
+
+    const rowGroup = el("div","tt-ed-group");
+    rowGroup.appendChild(widthPicker(pick.c));
+    const LINE_CHOICES = [1,2,3,4,5,6].map(n => [String(n), n === 1 ? "Row: 1 line" : "Row: " + n + " lines"]);
+    rowGroup.appendChild(picker(LINE_CHOICES, b.lines[pick.r] || 1, "How tall this row's boxes are",
+      v => { b.lines[pick.r] = parseInt(v, 10) || 1; }));
+    rowGroup.appendChild(gridMenu([
+      ["Insert a row below", () => { addRow(pick.r + 1); choose(pick.r + 1, pick.c, true); }],
+      ["Insert a column to the right", () => { addCol(pick.c + 1); choose(pick.r, pick.c + 1, true); }],
+      b.rows.length > 1 && ["Delete this row", () => { dropRow(pick.r); ttPicked.delete(b); redraw(); }],
+      cols() > 1 && ["Delete this column", () => { dropCol(pick.c); ttPicked.delete(b); redraw(); }]
+    ]));
+    bar.appendChild(rowGroup);
+  }
+  bar.appendChild(file);
+
+  /* Adding and taking away rows and columns, as one drop-down that acts
+     the moment something is picked from it and then goes back to its
+     label, so four rarely wanted buttons take the room of one. */
+  function gridMenu(items){
+    const sel = document.createElement("select");
+    sel.className = "tt-size tt-ed-menu";
+    sel.title = "Add or take away rows and columns";
+    const label = document.createElement("option");
+    label.value = ""; label.textContent = "Rows and columns…";
+    sel.appendChild(label);
+    const acts = items.filter(Boolean);
+    acts.forEach(([text], i) => {
+      const o = document.createElement("option");
+      o.value = String(i); o.textContent = text;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", () => {
+      const act = acts[parseInt(sel.value, 10)];
+      sel.value = "";
+      if (act){ act[1](); square(); schedulePreview(); }
+    });
+    return sel;
+  }
+  function actionBtn(text, go, off){
+    const btn = el("button","btn-ghost bmini2", text);
+    btn.type = "button";
+    btn.disabled = !!off;
+    btn.addEventListener("click", () => { go(); schedulePreview(); });
+    return btn;
+  }
+  function picker(choices, value, title, set){
     const sel = document.createElement("select");
     sel.className = "tt-size";
     sel.title = title;
@@ -2229,116 +2903,144 @@ EDITORS.table = function(b, k){
       sel.appendChild(o);
     });
     sel.value = String(value);
-    sel.addEventListener("change", () => { set(sel.value); saveDraft(); schedulePreview(); });
+    sel.addEventListener("change", () => { set(sel.value); changed(); });
     return sel;
-  };
-  const WIDTH_CHOICES = [["","Auto width"],["narrow","Narrow"],["medium","Medium"],["wide","Wide"],["wider","Extra wide"]];
-  const LINE_CHOICES = [1,2,3,4,5,6].map(n => [String(n), n === 1 ? "1 line" : n + " lines"]);
+  }
+  function widthPicker(c){
+    const WIDTH_CHOICES = [["","Column: auto width"],["narrow","Column: narrow"],["medium","Column: medium"],
+                           ["wide","Column: wide"],["wider","Column: extra wide"]];
+    return picker(WIDTH_CHOICES, b.widths[c] || "", "How wide this column is", v => { b.widths[c] = v; });
+  }
 
-  const w = el("div","bfield");
-  w.appendChild(el("label","","The table"));
-  w.appendChild(el("p","bhelp",
-    "Type what a student should see. A cell with the box turned on is one "
-    + "they fill in, and whatever you type in it is the answer it is marked "
-    + "against. Leave that empty and the cell is still theirs to fill in, "
-    + "but nothing marks it."));
+  /* ---- the grid ---- */
   const scroll = el("div","tt-edit-scroll");
   const grid = el("table","tt-edit");
+  const inputs = [];          // [r + 1][c], the heading row first, for moving about
+
+  /* A table copied out of Word or Excel arrives as lines of tab-separated
+     cells. It is spread out from the cell it was pasted into, growing the
+     table to fit. What it brings is words to read, and the cells it left
+     empty become boxes, which is what a worksheet's blank cells were for. */
+  const spread = (r, c, text) => {
+    const lines = text.replace(/\r/g, "").replace(/\n+$/, "").split("\n").map(l => l.split("\t"));
+    lines.forEach((parts, i) => {
+      const rr = r + i;
+      parts.forEach((value, j) => {
+        const cc = c + j;
+        while (cols() <= cc) addCol(cols());
+        if (rr < 0){ b.head[cc] = value.trim(); return; }
+        while (b.rows.length <= rr) addRow(b.rows.length);
+        const cell = b.rows[rr][cc];
+        cell.t = value.trim();
+        cell.fill = !cell.t;
+      });
+    });
+    square();
+    ttPicked.set(b, { r: r, c: c, focus: true });
+    redraw(); schedulePreview();
+  };
+
+  const cellInput = (r, c, value, place) => {
+    const inp = el("input");
+    inp.value = value;
+    inp.placeholder = place;
+    const picked = () => {
+      const was = ttPicked.get(b);
+      if (was && was.r === r && was.c === c) return;
+      /* The bar is drawn for one cell, so a new cell redraws it. The cell
+         is focused again afterwards, at the same place in its words. */
+      ttPicked.set(b, { r, c, focus: true, caret: inp.selectionStart });
+      redraw();
+    };
+    /* Focus covers Tab; a click as well, because a browser whose window is
+       not the one in front moves the caret without saying so. */
+    inp.addEventListener("focus", picked);
+    inp.addEventListener("click", picked);
+    inp.addEventListener("paste", (e) => {
+      const data = e.clipboardData;
+      if (!data) return;
+      const img = Array.from(data.files || []).find(f => /^image\//.test(f.type));
+      if (img && r >= 0){ e.preventDefault(); putPicture(b.rows[r][c], img); return; }
+      const text = data.getData("text/plain") || "";
+      if (/[\t\n]/.test(text.replace(/\r?\n$/, ""))){ e.preventDefault(); spread(r, c, text); }
+    });
+    /* Enter goes down a row, the way it does in a spreadsheet, and off the
+       bottom of the table it makes a new one. */
+    inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      if (r + 1 >= b.rows.length){ addRow(b.rows.length); schedulePreview(); }
+      choose(r + 1, c, true);
+    });
+    (inputs[r + 1] = inputs[r + 1] || [])[c] = inp;
+    return inp;
+  };
 
   const headRow = el("tr");
   b.head.forEach((h, c) => {
     const th = el("th");
-    const inp = el("input");
-    inp.value = h || "";
-    inp.placeholder = "Heading";
-    inp.addEventListener("input", () => { b.head[c] = inp.value; saveDraft(); schedulePreview(); });
+    if (pick && pick.r === -1 && pick.c === c) th.classList.add("tt-ed-on");
+    const inp = cellInput(-1, c, h || "", "Heading (optional)");
+    inp.addEventListener("input", () => { b.head[c] = inp.value; changed(); });
     th.appendChild(inp);
-    const drop = el("button","btn-ghost bmini","✕");
-    drop.title = "Remove this column";
-    drop.addEventListener("click", () => {
-      if (cols <= 1) return;
-      b.head.splice(c, 1);
-      b.widths.splice(c, 1);
-      b.rows.forEach(r => r.splice(c, 1));
-      redraw(); schedulePreview();
-    });
-    th.appendChild(drop);
-    th.appendChild(picker(WIDTH_CHOICES, b.widths[c] || "", "How wide this column is",
-      v => { b.widths[c] = v; }));
     headRow.appendChild(th);
   });
-  headRow.appendChild(el("th","tt-edit-corner",""));
   grid.appendChild(headRow);
 
   b.rows.forEach((row, r) => {
     const tr = el("tr");
     row.forEach((cell, c) => {
-      if (!cell || typeof cell !== "object") row[c] = cell = { t: String(cell == null ? "" : cell) };
-      const td = el("td");
-      const inp = el("input");
-      inp.value = cell.t || "";
-      inp.placeholder = cell.fill ? "Answer (optional)" : "What they see";
-      inp.addEventListener("input", () => { cell.t = inp.value; saveDraft(); schedulePreview(); });
+      const td = el(b.sideHead && c === 0 && !cell.fill ? "th" : "td");
+      if (cell.fill) td.classList.add("tt-ed-box");
+      if (pick && pick.r === r && pick.c === c) td.classList.add("tt-ed-on");
+      const src = (cell.imgId || cell.url) ? pictureSrc(cell) : "";
+      if (src){
+        const img = el("img","tt-ed-pic"); img.src = src; img.alt = "";
+        td.appendChild(img);
+        td.classList.add("tt-ed-withpic");
+      }
+      const inp = cellInput(r, c, cell.t || "",
+        cell.fill ? "Answer (optional)" : (src ? "Caption (optional)" : "Words they read"));
+      inp.addEventListener("input", () => {
+        cell.t = inp.value; changed();
+      });
       td.appendChild(inp);
-      /* One button a cell, and it says which of the two the cell is. */
-      const flip = el("button","btn-ghost bmini tt-flip" + (cell.fill ? " on" : ""),
-                      cell.fill ? "▢" : "T");
-      flip.title = cell.fill ? "They fill this in. Click to show it instead."
-                             : "They see this. Click to make it a box they fill in.";
-      flip.addEventListener("click", () => { cell.fill = !cell.fill; redraw(); schedulePreview(); });
-      td.appendChild(flip);
       tr.appendChild(td);
     });
-    const end = el("td","tt-edit-corner");
-    const drop = el("button","btn-ghost bmini","✕");
-    drop.title = "Remove this row";
-    drop.addEventListener("click", () => {
-      b.rows.splice(r, 1); b.lines.splice(r, 1);
-      redraw(); schedulePreview();
-    });
-    end.appendChild(picker(LINE_CHOICES, b.lines[r] || 1, "How tall this row is",
-      v => { b.lines[r] = parseInt(v, 10) || 1; }));
-    end.appendChild(drop);
-    tr.appendChild(end);
     grid.appendChild(tr);
   });
   scroll.appendChild(grid);
   w.appendChild(scroll);
+  /* Under the grid rather than over it: over it, picking the first cell
+     grew the bar and slid the whole table down from under the pointer. */
+  w.appendChild(bar);
 
-  const foot = el("div","brow");
-  const addRow = el("button","btn-ghost bmini2","+ Row");
-  addRow.addEventListener("click", () => {
-    const fresh = [];
-    for (let c = 0; c < cols; c++) fresh.push({ t:"", fill:true });
-    b.rows.push(fresh);
-    /* A new row is as tall as the one above it: a table of explanations
-       is usually explanations all the way down. */
-    b.lines.push(b.lines[b.lines.length - 1] || 1);
-    redraw(); schedulePreview();
-  });
-  const addCol = el("button","btn-ghost bmini2","+ Column");
-  addCol.addEventListener("click", () => {
-    b.head.push("");
-    b.widths.push("");
-    b.rows.forEach(r => r.push({ t:"", fill:true }));
-    redraw(); schedulePreview();
-  });
-  /* For a trace table or a comparison, where the left column names each
-     row rather than being part of the answer. */
-  const side = el("button","btn-ghost bmini2 toggle", "First column is headings");
-  side.type = "button";
-  side.setAttribute("aria-pressed", b.sideHead ? "true" : "false");
-  side.addEventListener("click", () => { b.sideHead = !b.sideHead; redraw(); schedulePreview(); });
-  foot.appendChild(addRow); foot.appendChild(addCol); foot.appendChild(side);
   /* Said once, under the grid, rather than left to be discovered when a
      class has already done it. */
+  const foot = el("div","tt-ed-foot");
   const marked = b.rows.reduce((n, r) => n + r.filter(c => c && c.fill && String(c.t || "").trim()).length, 0);
   const blanks = b.rows.reduce((n, r) => n + r.filter(c => c && c.fill).length, 0);
-  foot.appendChild(el("span","bhelp", blanks
-    ? blanks + (blanks === 1 ? " box, " : " boxes, ") + (marked || "none") + " with an answer to mark against"
+  foot.appendChild(el("span","", blanks
+    ? blanks + (blanks === 1 ? " box, " : " boxes, ") + (marked || "none") + " with an answer to mark against."
     : "No boxes yet, so there is nothing for them to fill in."));
+  foot.appendChild(el("span","", "Shaded cells are boxes they fill in; what you type in one is the answer it is marked against. "
+    + "A table copied from Word or Excel can be pasted into any cell."));
   w.appendChild(foot);
   add(w);
+
+  /* Put the caret back in the cell that was being typed in, once the
+     redrawn card is on the page. */
+  if (pick && pick.focus){
+    const at = pick.caret;
+    ttPicked.set(b, { r: pick.r, c: pick.c });
+    setTimeout(() => {
+      const inp = inputs[pick.r + 1] && inputs[pick.r + 1][pick.c];
+      if (!inp || !inp.isConnected) return;
+      inp.focus({ preventScroll: true });
+      const end = at == null ? inp.value.length : at;
+      try{ inp.setSelectionRange(end, end); }catch(e){}
+    }, 0);
+  }
   /* Each box with an answer is a mark in an assessment. */
   if (topicTags()) F("Topic tag", "topic");
   if (specLevel()) specPicker(k.here(), b);

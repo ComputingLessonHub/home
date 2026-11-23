@@ -174,13 +174,20 @@ function words(slide){
 function swapInto(holder, next, dir){
   const old = holder.firstElementChild;
   holder.appendChild(next);
-  if (!old || !dir || matchMedia("(prefers-reduced-motion: reduce)").matches){ if (old) old.remove(); return; }
+  /* Settings > Reduce animation: the slide simply changes. With only
+     Windows' Animation effects off, which is every machine in the school,
+     it crosses over without moving sideways (sl-fade, in motion.css), so a
+     class can still see that it has changed. */
+  const less = document.documentElement.dataset.motion === "less";
+  if (!old || !dir || less){ if (old) old.remove(); return; }
+  const fade = matchMedia("(prefers-reduced-motion: reduce)").matches;
   holder.classList.add("sl-moving");
   old.classList.add("sl-out", "sl-glide", dir > 0 ? "sl-fwd" : "sl-back");
   next.classList.add("sl-in", "sl-glide", dir > 0 ? "sl-fwd" : "sl-back");
+  if (fade){ old.classList.add("sl-fade"); next.classList.add("sl-fade"); }
   setTimeout(() => {
     old.remove();
-    next.classList.remove("sl-in", "sl-glide", "sl-fwd", "sl-back");
+    next.classList.remove("sl-in", "sl-glide", "sl-fwd", "sl-back", "sl-fade");
     holder.classList.remove("sl-moving");
   }, 300);
 }
@@ -338,7 +345,13 @@ function viewer(o){
       const w = Math.min(Math.max(260, view.w || 440), innerWidth - 16);
       win.style.width = w + "px";
       const h = win.offsetHeight || w / ratioOf(deck) + 90;
-      const x = view.x === null ? innerWidth - w - 20 : view.x;
+      /* With nowhere saved, it starts against the right of the room the
+         lesson has. A document docked on the right takes that edge, and
+         starting against the window's own edge put the slides under the
+         document, out of sight. */
+      const docked = document.body.classList.contains("dc-pin-right")
+        ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dc-side")) || 0 : 0;
+      const x = view.x === null ? innerWidth - docked - w - 20 : view.x;
       const y = view.y === null ? 70 : view.y;
       win.style.left = Math.min(Math.max(4, x), innerWidth - Math.min(w, 120)) + "px";
       win.style.top = Math.min(Math.max(4, y), innerHeight - Math.min(h, 60)) + "px";

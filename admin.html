@@ -9,10 +9,13 @@
 <title>Computing Lesson Hub</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="motion.css">
+<script src="motion.js"></script>
 <script src="icons.js"></script>
 <script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
 <script src="config.js"></script>
 <script src="lessonfile.js"></script>
+<script src="covertopics.js"></script>
 <script src="lessonorder.js"></script>
 <script src="shortmatch.js"></script>
 <script src="ordermarks.js"></script>
@@ -191,7 +194,6 @@ setTimeout(function(){
        against the whole year group. resultsbook.js draws everything under
        the heading. -->
   <div id="resultsView" hidden>
-    <button class="crumb" id="backHome3">&larr; Home</button>
     <button class="btn-ghost iconbtn refresh" id="refResults" title="Refresh">&#8635;</button>
     <h2 style="margin:14px 0 4px">Results</h2>
     <div class="resfilters" id="resFilters"></div>
@@ -204,7 +206,6 @@ setTimeout(function(){
        will be. A username is what a teacher has in front of them when a child
        asks them to look at something, so that is what this asks for. -->
   <div id="practiceView" hidden>
-    <button class="crumb" id="backHome2">&larr; Home</button>
     <h2 style="margin:14px 0 4px">Practice</h2>
     <!-- A sandbox of the teacher's own, for trying something before showing a
          class. Five programs, the same as a student, kept under the initials
@@ -231,12 +232,11 @@ setTimeout(function(){
   </div>
 
   <div id="hubView" hidden>
-    <button class="crumb" id="hubHome">&larr; Home</button>
     <button class="btn-ghost iconbtn refresh" id="refHub" title="Refresh">&#8635;</button>
     <h2 style="margin:14px 0 4px">Lessons</h2>
     <div class="toolrow">
       <button class="btn-ghost" id="hubNewYear">+ New year group</button>
-      <button class="btn-primary" id="hubNewLesson">+ Build a new lesson</button>
+      <button class="btn-primary" id="hubNewLesson">+ Build new</button>
     </div>
     <div class="classgrid" id="hubYears"></div>
     <div id="hubSearchResults"></div>
@@ -255,7 +255,7 @@ setTimeout(function(){
       <button class="btn-ghost" id="hubNewUnit">+ New unit</button>
       <button class="btn-ghost" id="specBtn" hidden>Specification</button>
       <button class="btn-ghost" id="yearVoiceBtn" hidden title="What this year group said in Student Voice">Student Voice</button>
-      <button class="btn-primary" id="hubNewLesson2">+ Build a new lesson</button>
+      <button class="btn-primary" id="hubNewLesson2">+ Build new</button>
     </div>
     <div class="classgrid" id="hubUnits"></div>
     <div id="unitSearchResults"></div>
@@ -303,8 +303,9 @@ setTimeout(function(){
     </div>
     <div class="toolrow">
       <button class="btn-ghost iconbtn refresh" id="refPoint" title="Refresh">&#8635;</button>
-      <button class="btn-primary" id="hubNewLesson4">+ Build a new lesson</button>
+      <button class="btn-primary" id="hubNewLesson4">+ Build new</button>
     </div>
+    <div class="subtabs kindtabs" id="pointKinds" role="tablist" aria-label="Kind of lesson"></div>
     <div id="hubPointList"></div>
   </div>
 
@@ -317,13 +318,14 @@ setTimeout(function(){
     </div>
     <div class="toolrow">
       <button class="btn-ghost iconbtn refresh" id="refUnitPage" title="Refresh">&#8635;</button>
-      <button class="btn-primary" id="hubNewLesson3">+ Build a new lesson</button>
+      <button class="btn-ghost" id="manageTopicsBtn" hidden>Manage topics</button>
+      <button class="btn-primary" id="hubNewLesson3">+ Build new</button>
     </div>
+    <div class="subtabs kindtabs" id="hubKinds" role="tablist" aria-label="Kind of lesson"></div>
     <div id="hubList"></div>
   </div>
 
   <div id="classesView" hidden>
-    <button class="crumb" id="backHome">&larr; Home</button>
     <h2 style="margin:14px 0 4px">Your classes</h2>
     <div class="toolrow">
       <button class="btn-ghost" id="timetableBtn"><span data-icon="calendar" data-size="16"></span> Timetable</button>
@@ -345,16 +347,25 @@ setTimeout(function(){
   <!-- ============ one class ============ -->
   <div id="classView" hidden>
     <button class="crumb" id="backClasses">&larr; All classes</button>
+    <button class="btn-ghost iconbtn refresh" id="refUnits" title="Refresh">&#8635;</button>
     <div class="classhead">
       <h2 id="clsName"></h2>
       <button class="btn-ghost iconbtn" id="renameBtn" title="Rename class">&#9998;</button>
     </div>
-    <div class="bigcards">
-      <button class="classtile" id="openLessons"><b><span data-icon="lessons" data-size="22"></span> Units &amp; lessons</b><span>Publish, lock, watch progress, view work</span></button>
-      <button class="classtile" id="openStudents"><b><span data-icon="classes" data-size="22"></span> Students</b><span>Add, edit and reset logins</span></button>
-      <button class="classtile" id="openProgress"><b><span data-icon="progress" data-size="22"></span> Progress</b><span>How a unit is going, lesson by lesson</span></button>
-      <button class="classtile" id="openCover" hidden><b><span data-icon="coverage" data-size="22"></span> Specification coverage</b><span>How the class is doing, point by point</span></button>
+    <div class="toolrow">
+      <button class="btn-primary" id="addUnitBtn">+ Add an existing unit</button>
+      <button class="btn-ghost" id="newUnitBtn2">+ New unit</button>
     </div>
+    <!-- One bar for a class's four screens, not one per screen: paintClassTabs
+         moves it under the heading of whichever of them is up, so these ids
+         stay unique and the search box can press them from anywhere. -->
+    <div class="subtabs classtabs" id="classTabs" role="tablist" aria-label="This class">
+      <button id="openLessons" type="button" role="tab">Units</button>
+      <button id="openStudents" type="button" role="tab">Students</button>
+      <button id="openProgress" type="button" role="tab">Progress</button>
+      <button id="openCover" type="button" role="tab" hidden>Specification coverage</button>
+    </div>
+    <div class="classgrid" id="unitGrid"></div>
   </div>
 
   <!-- ============ specification coverage ============ -->
@@ -463,23 +474,12 @@ setTimeout(function(){
     <div id="pwList"></div>
   </div>
 
-  <div id="unitsView" hidden>
-    <button class="crumb" id="backClass2">&larr; <span class="bk"></span></button>
-    <button class="btn-ghost iconbtn refresh" id="refUnits" title="Refresh">&#8635;</button>
-    <h2 style="margin:14px 0 4px">Units</h2>
-    <div class="toolrow">
-      <button class="btn-primary" id="addUnitBtn">+ Add an existing unit</button>
-      <button class="btn-ghost" id="newUnitBtn2">+ New unit</button>
-    </div>
-    <div class="classgrid" id="unitGrid"></div>
-  </div>
-
   <!-- A GCSE or A Level unit is one point of the specification, so a class's
        lessons are divided the way the hub divides them: 2.2, then 2.2.1, then
        the lessons. A KS3 unit has no sub-points and this screen is stepped
        over entirely, so nothing about a KS3 class changes. -->
   <div id="partsView" hidden>
-    <button class="crumb" id="backUnits2">&larr; Units</button>
+    <button class="crumb" id="backUnits2">&larr; <span class="bk"></span></button>
     <div class="classhead">
       <h2 id="partsUnitName"></h2>
     </div>
@@ -494,16 +494,17 @@ setTimeout(function(){
   </div>
 
   <div id="lessonsView" hidden>
-    <button class="crumb" id="backUnits">&larr; <span class="bkpart">Units</span></button>
+    <button class="crumb" id="backUnits">&larr; <span class="bkpart"></span></button>
     <button class="btn-ghost iconbtn refresh" id="refLessons" title="Refresh">&#8635;</button>
     <div class="classhead">
       <h2 id="unitName"></h2>
 
     </div>
     <div class="toolrow">
-      <button class="btn-primary" id="addLessonBtn">+ Add an existing lesson</button>
-      <button class="btn-ghost" id="newLessonBtn">+ Build a new lesson</button>
+      <button class="btn-primary" id="addLessonBtn">+ Add existing</button>
+      <button class="btn-ghost" id="newLessonBtn">+ Build new</button>
     </div>
+    <div class="subtabs kindtabs" id="classKinds" role="tablist" aria-label="Kind of lesson"></div>
     <!-- The grids themselves are made inside this, one per sub-point of the
          unit, so a heading can sit between them. -->
     <div id="lessonGrid"></div>
@@ -590,6 +591,30 @@ function crumbs(trail){
   const bar = $("crumbBar");
   if (!trail || !trail.length){ bar.hidden = true; return; }
   bar.hidden = false; bar.innerHTML = "";
+  /* Refresh is always here, at the start of the trail, on every screen, so
+     it is in the same place wherever a teacher is: a screen with nothing to
+     fetch still has one, and it draws the screen again. */
+  /* Back and Forward sit before it, and are the console's only way back:
+     each screen's own "← All classes" line has gone, which gave every
+     screen its top row back. They are the browser's own history, which
+     the console already keeps a step in for every screen it opens. */
+  [["back", "Back", "←"], ["forward", "Forward", "→"]].forEach(([dir, name, arrow]) => {
+    const b = el("button","btn-ghost iconbtn crumb-refresh crumb-nav", arrow);
+    b.type = "button";
+    b.id = "nav" + name;
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    b.addEventListener("click", () => navStep(dir));
+    bar.appendChild(b);
+  });
+  paintNavButtons();
+  const ref = el("button","btn-ghost iconbtn crumb-refresh","");
+  ref.type = "button";
+  ref.title = "Refresh";
+  ref.setAttribute("aria-label", "Refresh");
+  ref.innerHTML = window.hubUI ? window.hubUI.icon("refresh", 16) : "↻";
+  ref.addEventListener("click", refreshHere);
+  bar.appendChild(ref);
   trail.forEach((step, i) => {
     if (i) bar.appendChild(el("span","crumb-sep","\u203A"));
     if (step.go){
@@ -601,10 +626,43 @@ function crumbs(trail){
     }
   });
 }
+/* Where the browser knows (the Navigation API), a step with nowhere to go
+   is shown as unavailable; elsewhere both are always pressable and a step
+   with nowhere to go simply does nothing. */
+function paintNavButtons(){
+  const nav = window.navigation;
+  if (!nav || !("canGoBack" in nav)) return;
+  const back = $("navBack"), fwd = $("navForward");
+  if (back) back.disabled = !nav.canGoBack;
+  if (fwd) fwd.disabled = !nav.canGoForward;
+}
+/* A closed pop-up leaves its history entry ahead of the screen, with no
+   screen of its own in it, so Forward would land on nothing and look broken.
+   Forward steps over such entries until it reaches a screen. */
+let goingForward = 0;
+function navStep(dir){
+  if (dir === "back") history.back();
+  else { goingForward = Date.now(); history.forward(); }
+}
+/* What the Refresh in the trail does: the screen's own refresh where it has
+   one, which knows what to fetch again, and otherwise the screen drawn again
+   from where the console says it is. The screens' own buttons are kept
+   (they are what this presses) but not shown, so there is only ever one. */
+function refreshHere(){
+  const v = VIEWS.find(x => $(x) && !$(x).hidden);
+  const own = v && $(v).querySelector("button.refresh");
+  if (own){ own.click(); return; }
+  /* Home was already up, so putting it up again changed nothing, and the
+     catalogue Live now reads was never asked for again. */
+  if (v === "homeView"){
+    loadCatalogue(true).catch(() => {}).then(() => { if (window.timetable) window.timetable.paintHome(); });
+    return;
+  }
+  restoreSpot(lastSpot()).catch(() => {});
+}
 const toHome    = () => { show("homeView"); };
 const toClasses = () => { refreshGroups(); show("classesView"); paintCrumbs(); };
 const toClass   = () => openClass(cls);
-const toUnits   = () => { show("unitsView"); paintClassUnits(); };
 const toHub     = () => { show("hubView"); paintYears(); };
 const toHubYear = () => openYear(hubYear);
 function paintCrumbs(){
@@ -636,19 +694,19 @@ function paintCrumbs(){
   if (v === "pwView") return crumbs([{ name:"Passwords" }]);
   if (v === "keepView") return crumbs([{ name:"Backups" }]);
   if (v === "classView") return crumbs([home, { name: cls }]);
-  if (v === "studentsView") return crumbs([home, { name: cls, go: toClass }, { name:"Students" }]);
+  /* A class's tabs are the class: the tab bar says which pane is open, so
+     the crumb does not say it again, and does not change as tabs do. */
+  if (v === "studentsView") return crumbs([home, { name: cls }]);
   if (v === "studentView") return crumbs([home, { name: cls, go: toClass },
                                           { name:"Students", go: () => { show("studentsView"); loadStudents(); } },
                                           { name: (window.studentProfile && window.studentProfile.name()) || "Student" }]);
-  if (v === "coverView") return crumbs([home, { name: cls, go: toClass }, { name:"Specification coverage" }]);
-  if (v === "progressView") return crumbs([home, { name: cls, go: toClass }, { name:"Progress" }]);
-  if (v === "unitsView") return crumbs([home, { name: cls, go: toClass }, { name:"Units" }]);
-  if (v === "partsView") return crumbs([home, { name: cls, go: toClass }, { name:"Units", go: toUnits },
-                                        { name: unit || "Not in a unit" }]);
+  if (v === "coverView") return crumbs([home, { name: cls }]);
+  if (v === "progressView") return crumbs([home, { name: cls }]);
+  if (v === "partsView") return crumbs([home, { name: cls, go: toClass }, { name: unit || "Not in a unit" }]);
   /* One crumb longer when the unit was divided, so the trail says which part
      of 2.2 this is and leads back to the rest of them. A KS3 unit has no
      parts screen to go back to, so it keeps the trail it always had. */
-  if (v === "lessonsView") return crumbs([home, { name: cls, go: toClass }, { name:"Units", go: toUnits }]
+  if (v === "lessonsView") return crumbs([home, { name: cls, go: toClass }]
       .concat(partsOfUnit().length
         ? [{ name: unit || "Not in a unit", go: () => openUnit(unit) },
            { name: subunit || "All of " + unitCode() }]
@@ -664,13 +722,41 @@ function crumbName(id){
 }
 
 /* ---------- view switching ---------- */
-const VIEWS = ["keyView","whoView","homeView","hubView","hubUnitsView","hubCompView","hubPointView","hubPointLessonsView","hubLessonsView","classesView","classView","studentsView","coverView","unitsView","partsView","lessonsView","keepView","pwView","practiceView","progressView","timetableView","studentView","resultsView"];
+const VIEWS = ["keyView","whoView","homeView","hubView","hubUnitsView","hubCompView","hubPointView","hubPointLessonsView","hubLessonsView","classesView","classView","studentsView","coverView","partsView","lessonsView","keepView","pwView","practiceView","progressView","timetableView","studentView","resultsView"];
 let goingBack = false;          // set while the browser's Back is driving
 function show(view, quiet){
   /* Signing in and choosing who is teaching are pop-ups over Home, so Home
      stays up behind them, dimmed, blurred and out of reach until they go. */
   const entry = view === "keyView" || view === "whoView";
+  const before = VIEWS.find(v => { const e = $(v); return e && !e.hidden; });
+  const fromEntry = before === "keyView" || before === "whoView";
+  /* A class's tabs (Units, Students, Progress, Specification coverage) are
+     four screens, but to a teacher they are one class with a pane that
+     changes. Moving between them keeps the heading and the tabs exactly
+     where they were, slides only what is under the tabs across, adds no
+     crumb and no step for Back. Spelled out here rather than read from
+     CLASS_TABS, which is declared further down and may not exist yet the
+     first time this runs. */
+  const TAB_VIEWS = ["classView", "studentsView", "progressView", "coverView"];
+  const tabMove = before !== view && TAB_VIEWS.includes(before) && TAB_VIEWS.includes(view);
+  const tabDir = tabMove ? Math.sign(TAB_VIEWS.indexOf(view) - TAB_VIEWS.indexOf(before)) : 0;
+  /* The sign-in card fades away over the console as it opens, rather than
+     vanishing; taken before it is hidden, while there is still something to
+     copy. */
+  if (window.hubMotion && fromEntry && before !== view) window.hubMotion.leave($(before));
   VIEWS.forEach(v => { const e = $(v); if (e) e.hidden = v !== view && !(entry && v === "homeView"); });
+  /* One screen of the console looks a lot like the next, so it fades in
+     rather than simply being there, and its cards follow it in one after
+     another. Not behind the sign-in, which has its own card arriving over
+     the top. Coming in from the sign-in, Home is already on screen behind
+     it, so only its cards move. */
+  if (!entry && before !== view && window.hubMotion && !tabMove){
+    /* A class opens the same way as every other screen. Growing it out of
+       its tile was tried four ways (moving the screen, a window opening, the
+       card resized, the card scaled) and every one was too jarring. */
+    if (!fromEntry) window.hubMotion.arrive($(view), 4);
+    window.hubMotion.settle($(view));
+  }
   document.body.classList.toggle("entry-open", entry);
   ["topbar","crumbBar","homeView","rail"].forEach(id => {
     const e = $(id);
@@ -679,6 +765,18 @@ function show(view, quiet){
   });
   clearInterval(relTimer);
   hideLoader();
+  paintClassTabs();
+  /* Only now is the tab bar in the new screen, so only now is it known
+     what lies under it. */
+  if (tabMove && window.hubMotion){
+    const bar = $("classTabs");
+    const under = [];
+    for (let n = bar && bar.nextElementSibling; n; n = n.nextElementSibling) under.push(n);
+    /* this tab's own buttons, beside the shared title, belong to its pane */
+    const acts = $(view).querySelector(":scope > .viewhead > .vh-actions");
+    if (acts) under.push(acts);
+    window.hubMotion.slideAcross(under, tabDir);
+  }
   /* The bar comes out with whatever it sits above, in the same frame. Showing
      it the moment the first answer came back, while the page underneath was
      still waiting on the second and third, is what made the console arrive in
@@ -696,11 +794,20 @@ function show(view, quiet){
     try{
       sessionStorage.setItem("hub_spot", JSON.stringify(
         { view: view, cls: cls, unit: unit, subunit: subunit, hubYear: hubYear, hubUnit: hubUnit,
-          hubComp: hubComp, hubStrand: hubStrand, hubPoint: hubPoint,
+          hubComp: hubComp, hubStrand: hubStrand, hubPoint: hubPoint, kind: lessonKind,
           stu: (window.studentProfile && window.studentProfile.username()) || "" }));
     }catch(e){}
   }
-  if (!quiet && !goingBack && view !== "keyView"){
+  /* The tabs of one class are one place to Back: the step is rewritten
+     rather than added, so Back leaves the class instead of walking back
+     through every tab looked at. */
+  if (tabMove && !quiet && !goingBack){
+    try{
+      history.replaceState(Object.assign({}, history.state || {}, { view: view, cls: cls, unit: unit, subunit: subunit }),
+                           "", location.pathname + location.search);
+    }catch(e){}
+  }
+  else if (!quiet && !goingBack && view !== "keyView"){
     try{
       const state = { view: view, cls: cls, unit: unit, subunit: subunit, hubYear: hubYear, hubUnit: hubUnit,
                       hubComp: hubComp, hubStrand: hubStrand, hubPoint: hubPoint,
@@ -740,12 +847,20 @@ try{
       closeModal(true);
       return;
     }
-    if (!st || !st.view) return;
+    setTimeout(paintNavButtons, 0);
+    if (!st || !st.view){
+      if (st && st.modal && Date.now() - goingForward < 1500){ goingForward = Date.now(); history.forward(); }
+      return;
+    }
+    goingForward = 0;
     goingBack = true;
     try{
       cls = st.cls || cls; unit = st.unit || ""; subunit = st.subunit || "";
       hubYear = st.hubYear || ""; hubUnit = st.hubUnit || "";
       hubComp = st.hubComp || 0; hubStrand = st.hubStrand || ""; hubPoint = st.hubPoint || "";
+      /* A tab left open across the update can still have this in its history,
+         and showing a screen that has gone would blank the page. */
+      if (st.view === "unitsView") st.view = "classView";
       show(st.view, true);
       if (st.view === "classesView") paintClasses();
       else if (st.view === "hubView") paintYears();
@@ -754,13 +869,12 @@ try{
       else if (st.view === "hubPointView"){ if (hubStrand) paintPoints(); else paintStrands(); }
       else if (st.view === "hubPointLessonsView") paintPointLessons();
       else if (st.view === "hubLessonsView") paintHub();
-      else if (st.view === "unitsView") paintClassUnits();
       else if (st.view === "partsView"){ namePartsUnit(); paintParts(); }
       else if (st.view === "lessonsView"){ nameLessonShelf(); paintLessonGrid(); }
       else if (st.view === "studentsView") loadStudents();
       else if (st.view === "progressView") openProgressView();
       else if (st.view === "resultsView") toResults();
-      else if (st.view === "classView"){ $("clsName").textContent = cls; }
+      else if (st.view === "classView") openClass(cls);
       else if (st.view === "timetableView" && window.timetable) window.timetable.paintEditor();
       else if (st.view === "studentView" && window.studentProfile) window.studentProfile.reopen(st.stu);
     }catch(err){}
@@ -848,7 +962,11 @@ function closeModal(fromBack){
   /* Whatever was open has gone, so a refresh should not bring a lesson's
      Manage back up. */
   if (wasOpen) forgetManaging();
-  if (wasOpen && !fromBack && modalDepth > 0){
+  /* Only the popstate handler passes true. Most buttons hand closeModal
+     straight to addEventListener, so it is given the click event, which
+     read as "came from Back": the pop-up's history step stayed behind, and
+     the next Back (the browser's or the console's own) did nothing. */
+  if (wasOpen && fromBack !== true && modalDepth > 0){
     modalDepth--;
     try{
       if (history.state && history.state.modal){
@@ -923,7 +1041,7 @@ function fieldRow(box, label, type, value){
    page rather than left there to fail when pressed. */
 async function offlineConsole(){
   $("topbar").hidden = false;
-  ["pwBtn","keepBtn","whoBar","hubHome","hubNewYear","hubNewUnit",
+  ["pwBtn","keepBtn","whoBar","hubNewYear","hubNewUnit",
    "renameYearBtn","deleteYearBtn","renameHubUnitBtn","deleteHubUnitBtn"]
     .forEach(id => { const e = $(id); if (e) e.remove(); });
   show("hubView");
@@ -940,8 +1058,11 @@ async function offlineConsole(){
 async function tryKey(){
   KEY = $("keyIn").value.trim();
   const code = ($("codeIn").value || "").trim();
-  if (!KEY){ $("keyMsg").textContent = "Type the teacher key first."; return; }
-  $("keyMsg").textContent = "Checking…";
+  if (!KEY){ $("keyMsg").textContent = "Type the teacher key first."; if (window.hubMotion) hubMotion.nudge($("keyIn")); return; }
+  /* The dots are in the Sign in button while the key is checked, and a key
+     that is turned away shakes the card, the way a wrong password does. */
+  const keyBusy = window.hubMotion ? hubMotion.busy($("keyGo"), "Checking") : null;
+  $("keyMsg").textContent = keyBusy ? "" : "Checking…";
   let device = "";
   try{ device = localStorage.getItem("hub_tdevice") || ""; }catch(e){}
   try{
@@ -988,8 +1109,10 @@ async function tryKey(){
     groups = gd.groups || [];
     groupsAt = Date.now();
     await loadTeachers();
+    if (keyBusy) keyBusy.reset();
     await afterSignIn();
   }catch(e){
+    if (keyBusy){ keyBusy.reset(); hubMotion.nudge($("keyView").querySelector(".station")); }
     $("keyMsg").textContent = e.message === "Failed to fetch" ? "Could not reach the server." : e.message;
     /* An attempt the browser set going has failed, so the dots come down and
        the box appears underneath the message. A spinner that never stops is
@@ -1064,6 +1187,59 @@ async function enterConsole(){
     { try{ await loadCatalogue(); }catch(e){} manageLesson(managing); }   // the catalogue has its title
   else forgetManaging();
   nudgeBackup();           // the once-a-week reminder to take a backup
+  whatsNew();
+}
+
+/* ---------- What's new ----------
+   Once per release, and only here, after the key has been accepted and the
+   teacher chosen: over the key box it would be one more thing between a
+   teacher and their class. Noted as seen the moment it is shown, so a
+   refresh, or a second tab, does not bring it back. What goes in it is
+   window.HIGHLIGHTS in changelog.js. */
+const NEWS_SEEN = "hub_news_seen";
+function whatsNew(){
+  const news = window.HIGHLIGHTS;
+  if (OFFLINE || !news || !news.v || !(news.items || []).length) return;
+  try{
+    if (localStorage.getItem(NEWS_SEEN) === news.v) return;
+    localStorage.setItem(NEWS_SEEN, news.v);
+  }catch(e){ return; }   // nowhere to remember it: better never than every time
+  const back = el("div","modal-back");
+  const box = el("div","modal narrow whatsnew");
+  box.setAttribute("role","dialog");
+  box.setAttribute("aria-modal","true");
+  box.setAttribute("aria-labelledby","whatsNewTitle");
+  const head = el("div","whatsnew-head");
+  const title = el("h2","","What's new");
+  title.id = "whatsNewTitle";
+  head.appendChild(title);
+  head.appendChild(el("span","whatsnew-v", "Version " + news.v));
+  box.appendChild(head);
+  const list = el("ul","whatsnew-list");
+  news.items.forEach(it => {
+    const li = el("li","");
+    const ic = el("span","whatsnew-ic");
+    ic.innerHTML = window.hubUI ? window.hubUI.icon(it.icon, 20) : "";
+    li.appendChild(ic);
+    li.appendChild(el("span","", it.text));
+    list.appendChild(li);
+  });
+  box.appendChild(list);
+  const acts = el("div","whatsnew-acts");
+  const more = el("button","btn-ghost","Everything that changed");
+  const ok = el("button","btn-primary","Got it");
+  const close = () => { back.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  ok.addEventListener("click", close);
+  more.addEventListener("click", () => { close(); if ($("logBtn")) $("logBtn").click(); });
+  acts.appendChild(more);
+  acts.appendChild(ok);
+  box.appendChild(acts);
+  back.appendChild(box);
+  back.addEventListener("mousedown", (e) => { if (e.target === back) close(); });
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(back);
+  setTimeout(() => ok.focus(), 30);
 }
 on("whoGo", "click", async () => {
   whoCancel = false;
@@ -1127,7 +1303,9 @@ async function restoreSpot(spot){
        whole with only the box waiting in it. */
     if (spot.view === "practiceView"){ toPractice(); return; }
     if (spot.view === "resultsView"){ await toResults(); return; }
-    if (here && spot.view === "classView"){ openClass(cls); return; }
+    /* unitsView was a screen of its own until the class page became it, and a
+       tab open across that update still has it noted. */
+    if (here && (spot.view === "classView" || spot.view === "unitsView")){ await openClass(cls); return; }
     if (here && spot.view === "studentsView"){ openClass(cls); show("studentsView"); loadStudents(); return; }
     /* The screens off the side menu and the class's own reports. Each was
        missing here, so refreshing any of them landed on Home. */
@@ -1141,9 +1319,6 @@ async function restoreSpot(spot){
        going back to the lesson hub flashed Home first, and going back to a
        class's units flashed the class. The dots stay until the screen that
        was actually asked for is ready. */
-    if (here && spot.view === "unitsView"){
-      nameClass(cls); await loadCatalogue(); show("unitsView"); paintClassUnits(); return;
-    }
     /* Both of a class's lesson screens come back the same way, through
        openUnit, so the heading and the crumbs are built by the one thing that
        builds them anywhere else. openUnit clears the part on its way in, so
@@ -1151,13 +1326,13 @@ async function restoreSpot(spot){
     if (here && (spot.view === "partsView" || spot.view === "lessonsView")){
       nameClass(cls); await loadCatalogue(); await loadClassLocks();
       const want = subunit;
-      openUnit(unit);
+      openUnit(unit, spot.kind);
       if (spot.view === "lessonsView") openPart(want);
       return;
     }
     if (spot.view === "hubView"){ await loadCatalogue(); show("hubView"); paintYears(); return; }
     if (spot.view === "hubUnitsView"){ await loadCatalogue(); openYear(hubYear); return; }
-    if (spot.view === "hubLessonsView"){ await loadCatalogue(); openYear(hubYear); openHubUnit(hubUnit); return; }
+    if (spot.view === "hubLessonsView"){ await loadCatalogue(); openYear(hubYear); openHubUnit(hubUnit, spot.kind); return; }
     /* openYear sends a GCSE or A Level year group to its components on its
        own, so these only have to carry on from there. */
     if (spot.view === "hubCompView"){ await loadCatalogue(); openYear(hubYear); return; }
@@ -1171,7 +1346,7 @@ async function restoreSpot(spot){
       await loadCatalogue(); openYear(hubYear);
       if (hubComp) openComponent(hubComp);
       if (hubStrand) openStrand(hubStrand);
-      if (hubPoint) openPoint(hubPoint);
+      if (hubPoint) openPoint(hubPoint, spot.kind);
       return;
     }
     show("homeView");          // a note pointing at nothing we can open
@@ -2168,11 +2343,18 @@ function whichVersion(id, question, then){
 /* Giving a lesson to this class, asking first where there is a choice to be
    made. A lesson with no versions goes straight in: a pop-up offering one
    option is a press for nothing. */
-async function addLessonToClass(id, onDone){
+/* opts.borrow: a cover lesson from another unit or year group. It stays
+   filed where it is, for every class that has it there, and this class sees
+   it under this unit instead of it being moved here for everyone. */
+async function addLessonToClass(id, onDone, opts){
   const family = familyOf(id);
+  /* A cover lesson keeps the unit it is filed in whatever unit a class finds
+     it under, so one from another unit is always borrowed, never moved. */
+  const borrow = !!(opts && opts.borrow) || (!!catOf(id).cover && (catOf(id).unit || "") !== unit);
   const go = async (chosen) => {
-    if ((catOf(chosen).unit || "") !== unit) await catPost({ op:"set-lesson", id: chosen, unit });
-    await catPost({ op:"assign", id: chosen, groups: [cls] });
+    if (!borrow && (catOf(chosen).unit || "") !== unit) await catPost({ op:"set-lesson", id: chosen, unit });
+    await catPost(borrow ? { op:"assign", id: chosen, groups: [cls], shownIn: unit }
+                         : { op:"assign", id: chosen, groups: [cls] });
     await loadCatalogue();
     onDone();
   };
@@ -2183,9 +2365,14 @@ async function addLessonToClass(id, onDone){
       "Every class gets the original unless you choose otherwise. You can change this later from the lesson."));
     const msg = el("p","hint","");
     versionChoice(box, family, "", async (chosen) => {
-      msg.textContent = "Adding…";
-      try{ await go(chosen); closeModal(); }
-      catch(e){ msg.textContent = e.message; }
+      /* versionChoice hands back only which one was picked, so the button
+         that was pressed is the one that has the focus. */
+      const pressed = document.activeElement && document.activeElement.closest &&
+                      document.activeElement.closest("button");
+      const b = hubMotion.busy(pressed && box.contains(pressed) ? pressed : null, "Adding");
+      msg.textContent = "";
+      try{ await go(chosen); await b.done("Added"); closeModal(); }
+      catch(e){ b.fail(); msg.textContent = e.message; }
     });
     box.appendChild(msg);
     const no = el("button","btn-ghost modal-stay","Cancel");
@@ -2279,7 +2466,6 @@ on("openHub", "click", async () => {
   try{ await loadCatalogue(); paintYears(); }
   catch(e){ $("hubYears").innerHTML = ""; $("hubYears").appendChild(el("p","hint", e.message)); }
 });
-on("hubHome", "click", toHome);
 on("refYear", "click", async () => {
   wait("hubUnits", "Loading the units", true);
   try{ await loadCatalogue(true); paintHubUnits(); }
@@ -2487,22 +2673,8 @@ function paintHubUnits(){
     t.addEventListener("click", () => openHubUnit(u));
     g.appendChild(t);
   });
-  makeSortable(g, units, (moved) => {
-    /* As with the year groups: shown moved at once, saved behind the scenes.
-       Only this year's units are reordered, and they are put back into the
-       slots they already held, so units filed under other years keep their
-       own order however this one is rearranged. */
-    const mine = new Set(moved);
-    const held = new Map(unitsOfYear(hubYear).map(u => [u.name, u]));
-    let k = 0;
-    cat.units = (cat.units || []).map(u =>
-      ((u.year || "") === hubYear && mine.has(u.name)) ? held.get(moved[k++]) : u);
-    paintHubUnits();
-    catPost({ op:"reorder", kind:"unit", names: moved }).catch(e => {
-      say("Could not reorder those", e.message);
-      loadCatalogue().then(paintHubUnits).catch(() => {});
-    });
-  });
+  /* Not draggable. Units are always in number order (lessonorder.js), so a
+     unit dragged elsewhere would only jump back. */
   const unfiled = (cat.lessons || []).filter(l => !l.unit && !l.version_of).length;
   if (!hubYear && unfiled){
     const t = el("button","classtile");
@@ -2514,8 +2686,9 @@ function paintHubUnits(){
     g.appendChild(el("p","hint","No units here yet, press “+ New unit”."));
 }
 
-function openHubUnit(u){
+function openHubUnit(u, kind){
   hubUnit = u;
+  lessonKind = kind || "lessons";
   $("hubUnitName").textContent = u || "Not in a unit";
   $("backUnitYear").textContent = hubYear || "Lessons";
   showIf("renameHubUnitBtn", u);
@@ -2525,13 +2698,19 @@ function openHubUnit(u){
 }
 
 /* the lesson cards, used for a unit and for search results */
-function lessonCards(list, box){
+/* opts.where: the year group being looked at, for the cover hub, whose cards
+   say which units they suit. opts.here: the unit on screen, named first on a
+   card that suits it. opts.suggest: which of them suit it, put first with a
+   Suggested pill. */
+function lessonCards(list, box, opts){
+  opts = opts || {};
   box.innerHTML = "";
-  if (!list.length){ box.appendChild(el("p","hint","No lessons here yet, press “+ Build a new lesson”.")); return; }
+  if (!list.length){ box.appendChild(el("p","hint","No lessons here yet, press “+ Build new”.")); return; }
   const grid = el("div","lessongrid");
   /* Sorted here rather than by each caller, so the hub, a point's lessons
      and a search all come out in the same order. */
   inOrder(list, (l) => titleOf(l.lesson_id));
+  suggestedFirst(list, opts.suggest);
   list.forEach(l => {
     const card = el("div","lessonpill");
     card.dataset.lesson = l.lesson_id;
@@ -2540,7 +2719,9 @@ function lessonCards(list, box){
     const alts = versionsOf(l.lesson_id);
     if (alts.length) head.appendChild(el("span","statechip open",
       alts.length + " version" + (alts.length === 1 ? "" : "s")));
+    if (opts.suggest && opts.suggest(l)) head.appendChild(suggestedPill());
     card.appendChild(head);
+    if (opts.where) card.appendChild(unitsLine("p", "lp-from", l, opts.where, opts.here));
     /* With no classes to publish to, what a teacher needs off this card is
        the address to paste into Teams, and the code that opens it if the
        link does not survive the journey. */
@@ -2575,16 +2756,432 @@ function lessonCards(list, box){
     const del = el("button","btn-ghost","Delete");
     del.addEventListener("click", deleteIt);
     acts.appendChild(give);
+    const download = ["Download lesson JSON", () => downloadLessonJson(l.lesson_id)];
     if (narrow()) acts.appendChild(overflowMenu([["Preview", previewIt],
                                                  ["Edit", () => editLesson(l.lesson_id)],
+                                                 download,
                                                  ["Delete", deleteIt]]));
-    else { acts.appendChild(pv); acts.appendChild(edit); acts.appendChild(del); }
+    else { acts.appendChild(pv); acts.appendChild(edit); acts.appendChild(del); acts.appendChild(overflowMenu([download])); }
     card.appendChild(acts);
     grid.appendChild(card);
   });
   box.appendChild(grid);
 }
-function paintHub(){ lessonCards(lessonsOfUnit(hubUnit), $("hubList")); }
+/* ---------- Lessons, Home Learning and Cover ----------
+   The three shelves of a unit, the same in the hub and in a class. Assessments
+   and practicals sit with the lessons, because they are taught in the run of a
+   unit. Home learning is set for outside the room, and cover is reached for on
+   the morning somebody is off, so neither belongs in a list of what to teach. */
+const LESSON_KINDS = [
+  { id:"lessons",  name:"Lessons",       words:"lessons" },
+  { id:"homework", name:"Home Learning", words:"home learning" },
+  { id:"cover",    name:"Cover",         words:"cover lessons" }
+];
+/* The builder saves one of these per lesson, but a practical comes back from
+   the server flagged as an assessment as well, so home learning is only home
+   learning if it is not one of those too. */
+const kindOf = (l) => l.cover ? "cover"
+                    : (l.homework && !l.assessment && !l.practical) ? "homework"
+                    : "lessons";
+const kindWords = (kind) => LESSON_KINDS.find(k => k.id === (kind || lessonKind)).words;
+/* The tabs, each saying how many are behind it, so an empty shelf can be told
+   from a full one without pressing it. */
+function drawKindTabs(bar, list, open, pick){
+  bar.innerHTML = "";
+  LESSON_KINDS.forEach(k => {
+    const here = k.id === open;
+    const b = el("button", here ? "on" : "", k.name);
+    b.type = "button";
+    b.dataset.kind = k.id;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", here ? "true" : "false");
+    const n = list.filter(l => kindOf(l) === k.id).length;
+    if (n) b.appendChild(el("span","kindcount", String(n)));
+    b.addEventListener("click", () => pick(k.id));
+    bar.appendChild(b);
+  });
+}
+function paintKindTabs(bar, list, repaint){
+  drawKindTabs(bar, list, lessonKind, (kind) => {
+    lessonKind = kind;
+    /* Noted now rather than at the next change of screen, because a tab is
+       not one, and the builder is a page of its own: coming back from it
+       has to land on the shelf it was opened from. */
+    const spot = lastSpot();
+    if (spot){ spot.kind = kind; try{ sessionStorage.setItem("hub_spot", JSON.stringify(spot)); }catch(e){} }
+    repaint();
+  });
+}
+function kindShelf(list, bar, box, repaint){
+  paintKindTabs(bar, list, repaint);
+  const shown = list.filter(l => kindOf(l) === lessonKind);
+  box.innerHTML = "";
+  if (!shown.length){
+    box.appendChild(el("p","hint","No " + kindWords() + " here yet, press “+ Build new”."));
+    return;
+  }
+  const holder = el("div");
+  box.appendChild(holder);
+  lessonCards(shown, holder);
+}
+function paintHub(){
+  const list = lessonsOfUnit(hubUnit);
+  const coverHub = lessonKind === "cover" && coverHubYear(hubYear);
+  /* Topics are kept in the database, so not without a server. */
+  showIf("manageTopicsBtn", coverHub && !OFFLINE);
+  if (coverHub){
+    paintKindTabs($("hubKinds"), list, paintHub);
+    paintCoverHub($("hubList"), hubYear, hubUnit);
+    return;
+  }
+  kindShelf(list, $("hubKinds"), $("hubList"), paintHub);
+}
+
+/* ---------- the cover hub ----------
+   A unit's Cover tab: every cover lesson in the unit's topic, this unit's
+   and other units' together under the topic's name, then Other topics,
+   folded shut, holding a fold for each other topic that has a cover lesson
+   in it. Cover is set at short notice, and the lesson that suits the room is
+   as likely to be a Year 7 one as anything filed in this unit. Only KS3
+   year groups are in it, and GCSE and A Level units keep the plain shelf,
+   which is what coverHubYear() decides.
+
+   A topic belongs to units, not lessons (Manage topics). A cover lesson is
+   filed in one unit and can suit others too (the builder's Also suitable
+   for, coverUnits), and it is in the topic of every one of them. One that
+   suits the unit on screen is Suggested and comes first. */
+function coverHubYear(year){ return !!year && levelOf(year) === "KS3"; }
+const unitNamed = (name) => (cat.units || []).find(x => x.name === name);
+const yearOfUnit = (name) => { const u = unitNamed(name); return u ? (u.year || "") : ""; };
+const yearOfLesson = (l) => l.year || yearOfUnit(l.unit || "");
+const topicOfUnit = (name) => { const u = unitNamed(name); return u ? String(u.topic || "").trim() : ""; };
+/* Every unit a cover lesson suits, the one it is filed in first. */
+const unitsOf = (l) => {
+  const out = [];
+  [l.unit || ""].concat(l.cover_units || []).forEach(u => { if (u && out.indexOf(u) < 0) out.push(u); });
+  return out;
+};
+/* Its topics, one per topic however many of its units share it. */
+const topicsOf = (l) => {
+  const out = [];
+  unitsOf(l).forEach(u => { const t = topicOfUnit(u); if (t && !out.some(x => window.coverTopics.same(x, t))) out.push(t); });
+  return out;
+};
+const suitsUnit = (l, unitName) => unitsOf(l).indexOf(unitName) >= 0;
+const topicList = () => window.coverTopics.all(cat.coverTopics, cat.units);
+const isOther = (t) => window.coverTopics.same(t, window.coverTopics.OTHER);
+/* Originals only, as the hub lists. A unit with no topic yet has its own
+   cover lessons on top in its topic's place, so they are never out of sight. */
+function coverShelves(year, unitName){
+  const covers = (cat.lessons || []).filter(l => l.cover && !l.version_of);
+  const topic = topicOfUnit(unitName);
+  const mine = (l) => suitsUnit(l, unitName);
+  const inTopic = (l) => topic
+    ? topicsOf(l).some(t => window.coverTopics.same(t, topic)) && coverHubYear(yearOfLesson(l))
+    : mine(l);
+  return {
+    topic,
+    inTopic: covers.filter(inTopic),
+    others: covers.filter(l => !inTopic(l) && !mine(l) && coverHubYear(yearOfLesson(l)))
+  };
+}
+/* By topic, in the list's order, and units with no topic last. A lesson
+   suiting units in two topics is under both. */
+function byTopic(list){
+  const order = topicList().map(t => t.toLowerCase());
+  const groups = [];
+  list.forEach(l => {
+    const ts = topicsOf(l);
+    (ts.length ? ts : [""]).forEach(t => {
+      let g = groups.find(x => window.coverTopics.same(x.name, t));
+      if (!g){ g = { name: t, lessons: [] }; groups.push(g); }
+      g.lessons.push(l);
+    });
+  });
+  const rank = (n) => n ? (order.indexOf(n.toLowerCase()) < 0 ? 999 : order.indexOf(n.toLowerCase())) : 1000;
+  return groups.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+}
+/* One fold: a heading button and a body drawn the first time it opens.
+   Returns a way to shut it from outside, for the topics that shut each
+   other. */
+function fold(box, cls, name, n, open, drawBody, onToggle){
+  const wrap = el("div", cls + (open ? " on" : ""));
+  const head = el("button","topichead");
+  head.type = "button";
+  head.setAttribute("aria-expanded", open ? "true" : "false");
+  head.appendChild(el("span","topicarrow", "▸"));
+  head.appendChild(el("span","topicname", name));
+  head.appendChild(el("span","kindcount", String(n)));
+  const body = el("div","topicbody");
+  body.hidden = !open;
+  if (open) drawBody(body);
+  const set = (now) => {
+    body.hidden = !now;
+    wrap.classList.toggle("on", now);
+    head.setAttribute("aria-expanded", now ? "true" : "false");
+    if (now && !body.childNodes.length) drawBody(body);
+  };
+  head.addEventListener("click", () => { const now = body.hidden; set(now); onToggle(now); });
+  wrap.appendChild(head); wrap.appendChild(body);
+  box.appendChild(wrap);
+  return { shut: () => set(false) };
+}
+/* Shut to begin with. Kept while the same unit is on screen, so a repaint
+   after Manage topics leaves them as they were, and shut again for another
+   unit or a fresh pop-up. topic is null when none is open: "" is a real key,
+   the units with no topic. */
+const coverFolds = { others: false, topic: null, unit: null };
+function shutCoverFolds(unitName){
+  coverFolds.others = false; coverFolds.topic = null; coverFolds.unit = unitName;
+}
+function otherTopics(box, list, drawRows){
+  fold(box, "topicfold otherfold", "Other topics", list.length, coverFolds.others, (outer) => {
+    const groups = byTopic(list);
+    const shutters = [];
+    groups.forEach((g, i) => {
+      const key = g.name.toLowerCase();
+      shutters.push(fold(outer, "topicfold", g.name || "No topic yet", g.lessons.length,
+        coverFolds.topic === key, (body) => drawRows(g.lessons, body), (now) => {
+          /* One topic open at a time: opening this shuts whichever was. */
+          if (now) shutters.forEach((s, j) => { if (j !== i) s.shut(); });
+          coverFolds.topic = now ? key : null;
+        }));
+    });
+  }, (now) => { coverFolds.others = now; });
+}
+/* The shelves, for the hub and for a class's Add existing alike. Only how a
+   lesson is drawn differs, which is drawRows. */
+function coverSections(box, year, unitName, shelves, drawRows){
+  const h = el("h3","coverhead", shelves.topic || ("In " + (unitName || "this unit")));
+  if (shelves.inTopic.length) h.appendChild(el("span","kindcount", String(shelves.inTopic.length)));
+  box.appendChild(h);
+  if (shelves.inTopic.length) drawRows(shelves.inTopic, box);
+  else box.appendChild(el("p","hint","None yet."));
+  if (shelves.others.length) otherTopics(box, shelves.others, drawRows);
+}
+/* Where a cover lesson is filed, said on its card: the year as well when it
+   is another year group's. */
+function whereFrom(l, year){
+  const y = yearOfLesson(l);
+  return (y && y !== year ? y + " · " : "") + (l.unit || "Not in a unit");
+}
+/* The line under a cover lesson's title: one unit, and "+2 more" when it
+   suits others too, which names those others on hover or focus in the site's
+   own tooltip. The one unit is the one on screen (here) when the lesson suits
+   it, so a Suggested card says why it is suggested, and otherwise the unit it
+   is filed in. The tooltip never repeats the unit already on the line. */
+function unitsLine(tag, cls, l, year, here){
+  const all = unitsOf(l);
+  const shown = here && all.indexOf(here) >= 0 ? here : (l.unit || "");
+  const shownYear = shown === (l.unit || "") ? yearOfLesson(l) : yearOfUnit(shown);
+  const line = el(tag, cls, (shownYear && shownYear !== year ? shownYear + " · " : "") + (shown || "Not in a unit"));
+  const rest = all.filter(u => u !== shown);
+  if (rest.length){
+    const more = el("span","units-more", "+" + rest.length + " more");
+    more.tabIndex = 0;
+    more.setAttribute("aria-label", "Also suits " + rest.join(", "));
+    hoverTip(more, rest.join(", "));
+    line.appendChild(document.createTextNode(" "));
+    line.appendChild(more);
+  }
+  return line;
+}
+/* One tooltip for the console, the look of the one over Continue in a
+   lesson and over the results columns (resultsbook.js). It hangs from the
+   page, so a card or a pop-up that clips its contents cannot cut it off, and
+   it is kept inside the window with its arrow still on the words. */
+let consoleTip = null;
+function hoverTip(over, words){
+  const show = () => {
+    if (!consoleTip){ consoleTip = el("span","tip restip"); document.body.appendChild(consoleTip); }
+    consoleTip.textContent = words;
+    consoleTip.hidden = false;
+    const r = over.getBoundingClientRect(), w = consoleTip.offsetWidth;
+    const mid = r.left + r.width / 2;
+    const left = Math.max(16 + w / 2, Math.min(window.innerWidth - 16 - w / 2, mid));
+    consoleTip.style.left = left + "px";
+    consoleTip.style.top = (r.bottom + 10) + "px";
+    consoleTip.style.setProperty("--arrow", (mid - left + w / 2) + "px");
+  };
+  const hide = () => { if (consoleTip) consoleTip.hidden = true; };
+  over.addEventListener("mouseenter", show);
+  over.addEventListener("focus", show);
+  over.addEventListener("mouseleave", hide);
+  over.addEventListener("blur", hide);
+  /* a click goes on to whatever the line sits in (a card opens the builder) */
+  over.addEventListener("click", (e) => { e.stopPropagation(); show(); });
+}
+/* Suggested lessons first, keeping the order they were in otherwise. */
+function suggestedFirst(list, suggest){
+  if (!suggest) return list;
+  const yes = list.filter(l => suggest(l)), no = list.filter(l => !suggest(l));
+  list.splice(0, list.length, ...yes, ...no);
+  return list;
+}
+const suggestedPill = () => el("span","statechip suggested","Suggested");
+function paintCoverHub(box, year, unitName){
+  if (coverFolds.unit !== unitName) shutCoverFolds(unitName);
+  box.innerHTML = "";
+  coverSections(box, year, unitName, coverShelves(year, unitName),
+    (list, into) => { const h = el("div"); into.appendChild(h);
+                      lessonCards(list, h, { where: year, here: unitName, suggest: (l) => suitsUnit(l, unitName) }); });
+}
+
+/* ---------- Manage topics ----------
+   Each topic with the units in it. A unit is in one topic at most, so adding
+   it to another moves it. Renaming to a topic already there merges the two,
+   which is how a typo is mended. Deleting moves its units to Other, which is
+   left alone, being where they go.
+
+   Every change sends the list as it stands, which the server writes in the
+   first time, while it is still the starting topics. */
+on("manageTopicsBtn", "click", () => manageTopics(() => paintHub()));
+const topicSeed = () => topicList().filter(t => !isOther(t));
+const unitsInTopic = (t) => (cat.units || []).filter(u => window.coverTopics.same(u.topic, t));
+/* KS3 units only: the hub has no topics for GCSE and A Level. */
+const ks3Units = () => (cat.units || []).filter(u => coverHubYear(u.year || ""));
+function manageTopics(after){
+  openModal(box => {
+    modalTitle(box, "Manage topics");
+    const list = el("div","topiclist");
+    box.appendChild(list);
+    const msg = el("p","hint","");
+    box.appendChild(msg);
+    /* Changes go to the server and the list is drawn again in place, so the
+       pop-up stays where it was scrolled to. */
+    const change = async (payload) => {
+      msg.textContent = "";
+      try{ await catPost(Object.assign({ seed: topicSeed() }, payload)); paint(); after(); }
+      catch(e){ msg.textContent = e.message; paint(); }
+    };
+    function paint(){
+      list.innerHTML = "";
+      topicList().forEach(t => {
+        const block = el("div","topicblock");
+        const row = el("div","topicrow");
+        row.appendChild(el("span","topicname", t));
+        if (!isOther(t)){
+          const ren = el("button","btn-ghost iconbtn","✎");
+          ren.title = "Rename " + t;
+          ren.addEventListener("click", () => renameTopic(t, after));
+          row.appendChild(ren);
+          const del = el("button","btn-ghost iconbtn","🗑");
+          del.title = "Delete " + t;
+          del.addEventListener("click", () => deleteTopic(t, unitsInTopic(t).length, after));
+          row.appendChild(del);
+        }
+        block.appendChild(row);
+        const units = el("div","topicunits");
+        unitsInTopic(t).forEach(u => {
+          const chip = el("span","topicunit", u.name);
+          const x = el("button","topicunit-x","✕");
+          x.type = "button";
+          x.title = "Take " + u.name + " out of " + t;
+          x.addEventListener("click", () => change({ op:"set-unit-topic", unit: u.name, topic: "" }));
+          chip.appendChild(x);
+          units.appendChild(chip);
+        });
+        /* The units not already here, by year group. One in another topic
+           says which, because choosing it moves it. */
+        const pick = el("select","topicadd");
+        pick.setAttribute("aria-label", "Add a unit to " + t);
+        const first = el("option","", "+ Add a unit");
+        first.value = "";
+        pick.appendChild(first);
+        const byYear = new Map();
+        ks3Units().filter(u => !window.coverTopics.same(u.topic, t)).forEach(u => {
+          if (!byYear.has(u.year)) byYear.set(u.year, []);
+          byYear.get(u.year).push(u);
+        });
+        byYear.forEach((us, y) => {
+          const g = document.createElement("optgroup");
+          g.label = y;
+          us.forEach(u => {
+            const o = el("option","", u.name + (u.topic ? " (in " + u.topic + ")" : ""));
+            o.value = u.name;
+            g.appendChild(o);
+          });
+          pick.appendChild(g);
+        });
+        pick.addEventListener("change", () => {
+          if (pick.value) change({ op:"set-unit-topic", unit: pick.value, topic: t });
+        });
+        units.appendChild(pick);
+        block.appendChild(units);
+        list.appendChild(block);
+      });
+    }
+    paint();
+    const add = el("button","btn-ghost topicnew","+ New topic");
+    add.addEventListener("click", () => askName("New topic", "").then(async (name) => {
+      if (!name){ manageTopics(after); return; }
+      try{ await catPost({ op:"add-cover-topic", name, seed: topicSeed() }); }
+      catch(e){ say("Could not add it", e.message); return; }
+      manageTopics(after);
+    }));
+    box.appendChild(add);
+    const done = el("button","btn-ghost modal-stay","Done");
+    done.addEventListener("click", closeModal);
+    box.appendChild(done);
+    scrollBody(box);
+  });
+}
+/* A name typed in a pop-up of its own. Resolves to the name, or "" if it
+   was cancelled. */
+function askName(title, start){
+  return new Promise(resolve => {
+    openModal(box => {
+      modalTitle(box, title);
+      const w = el("div","bfield");
+      const inp = el("input");
+      inp.value = start;
+      inp.maxLength = 40;
+      w.appendChild(inp);
+      box.appendChild(w);
+      const go = el("button","btn-primary modal-cta","Save");
+      const take = () => { const v = inp.value.trim(); if (v) resolve(v); };
+      go.addEventListener("click", take);
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") take(); });
+      box.appendChild(go);
+      const no = el("button","btn-ghost modal-stay","Cancel");
+      no.addEventListener("click", () => resolve(""));
+      box.appendChild(no);
+      setTimeout(() => { try{ inp.focus(); inp.select(); }catch(e){} }, 30);
+    });
+  });
+}
+function renameTopic(from, after){
+  askName("Rename " + from, from).then(async (typed) => {
+    if (typed && typed !== from){
+      try{ await catPost({ op:"rename-cover-topic", from, to: typed, seed: topicSeed() }); after(); }
+      catch(e){ say("Could not rename it", e.message); return; }
+    }
+    manageTopics(after);
+  });
+}
+function deleteTopic(topic, n, after){
+  openModal(box => {
+    modalTitle(box, "Delete " + topic + "?");
+    if (n) box.appendChild(el("p","modal-text",
+      "Its " + countWord(n, "unit moves", "units move") + " to Other."));
+    const msg = el("p","hint","");
+    box.appendChild(msg);
+    const go = el("button","btn-primary modal-cta","Delete");
+    go.addEventListener("click", async () => {
+      msg.textContent = "Deleting…";
+      go.disabled = true;
+      try{
+        await catPost({ op:"delete-cover-topic", from: topic, seed: topicSeed() });
+        manageTopics(after);
+        after();
+      }catch(e){ msg.textContent = e.message; go.disabled = false; }
+    });
+    box.appendChild(go);
+    const no = el("button","btn-ghost modal-stay","Cancel");
+    no.addEventListener("click", () => manageTopics(after));
+    box.appendChild(no);
+  });
+}
 
 /* ---------- the link to hand a class (no server) ----------
    Lessons reach students through Teams or Impero rather than a lesson list,
@@ -2602,7 +3199,7 @@ function shareLink(id){
        so it is obvious which thing it copies. */
     const copy = el("button","btn-ghost","Copy the link");
     copy.addEventListener("click", async () => {
-      try{ await navigator.clipboard.writeText(url); copy.textContent = "Copied ✓"; }
+      try{ await navigator.clipboard.writeText(url); copy.textContent = "Copied ✓"; hubMotion.pop(copy); }
       catch(e){ copy.textContent = "Select it above and press Ctrl+C"; }
     });
     box.appendChild(copy);
@@ -2833,8 +3430,9 @@ function paintPoints(){
   });
 }
 
-function openPoint(id){
+function openPoint(id, kind){
   hubPoint = id;
+  lessonKind = kind || "lessons";
   const p = pointById(id);
   const strand = pointById(hubStrand);
   $("pointName").textContent = p ? (p.code + " " + p.title) : "Lessons";
@@ -2842,7 +3440,7 @@ function openPoint(id){
   show("hubPointLessonsView");
   paintPointLessons();
 }
-function paintPointLessons(){ lessonCards(lessonsOfPoint(hubPoint), $("hubPointList")); }
+function paintPointLessons(){ kindShelf(lessonsOfPoint(hubPoint), $("pointKinds"), $("hubPointList"), paintPointLessons); }
 on("refPoint", "click", () => refreshSpec("hubPointList", "Loading the lessons", paintPointLessons));
 on("backPointStrand", "click", () => { if (hubStrand) openStrand(hubStrand); else openComponent(hubComp); });
 /* The builder opens knowing where it is: the year group, the point, and the
@@ -2970,13 +3568,15 @@ function renamePoint(p, redraw){
     const msg = el("p","hint","");
     const go = el("button","btn-primary modal-cta","Save");
     go.addEventListener("click", async () => {
-      msg.textContent = "Saving…";
+      const b = hubMotion.busy(go, "Saving");
+      msg.textContent = "";
       try{
         await catPost({ op:"rename-point", id: p.id, code: code.value.trim(), title: title.value.trim() });
         await loadCatalogue(true);
+        await b.done("Saved");
         closeModal();
         openSpec();
-      }catch(e){ msg.textContent = e.message; }
+      }catch(e){ b.fail(); msg.textContent = e.message; }
     });
     box.appendChild(go); box.appendChild(msg);
   });
@@ -3067,6 +3667,63 @@ on("deleteHubUnitBtn", "click", () => {
   });
 });
 
+/* The units a class already has, by what it has been given, each under the
+   unit that class sees it under. */
+function unitsOfClass(group){
+  const out = [];
+  classLessonsFor(group).forEach(l => { const u = l.unit || ""; if (u && out.indexOf(u) < 0) out.push(u); });
+  return out;
+}
+/* Where a cover lesson goes in each class it is given to, so giving one out
+   never makes a new unit appear in a class. The one unit of the lesson's
+   (filed or also suitable for) that the class already has is chosen without
+   asking. With none, or more than one, the teacher is asked, offered the
+   units that class already has, or the lesson's own when it has none at
+   all. Resolves to { class: unit }, or null if they cancel. */
+function coverPlaces(lesson, groups){
+  const order = (cat.units || []).map(u => u.name);
+  const byOrder = (a, b) => (order.indexOf(a) - order.indexOf(b)) || a.localeCompare(b);
+  const mine = unitsOf(lesson);
+  const places = {}, ask = [];
+  groups.forEach(g => {
+    const have = unitsOfClass(g);
+    const fits = mine.filter(u => have.indexOf(u) >= 0);
+    if (fits.length === 1) places[g] = fits[0];
+    else ask.push({ group: g, options: (fits.length ? fits : have.length ? have : mine).slice().sort(byOrder),
+                    suits: fits.length ? fits : [] });
+  });
+  if (!ask.length) return Promise.resolve(places);
+  return new Promise(resolve => {
+    openModal(box => {
+      modalTitle(box, "Which unit should it go in?");
+      box.appendChild(el("p","modal-text", ask.length === 1
+        ? "Pick the unit " + ask[0].group + " will find “" + titleOf(lesson.lesson_id) + "” under."
+        : "Pick the unit each class will find “" + titleOf(lesson.lesson_id) + "” under."));
+      const picks = {};
+      ask.forEach(a => {
+        const w = el("div","bfield");
+        w.appendChild(el("label","", a.group));
+        const sel = el("select");
+        a.options.forEach(u => {
+          const o = el("option","", u + (a.suits.indexOf(u) >= 0 ? " (suggested)" : ""));
+          o.value = u; sel.appendChild(o);
+        });
+        w.appendChild(sel); box.appendChild(w);
+        picks[a.group] = sel;
+      });
+      const go = el("button","btn-primary modal-cta","Give it out");
+      go.addEventListener("click", () => {
+        Object.keys(picks).forEach(g => { places[g] = picks[g].value; });
+        resolve(places);
+      });
+      box.appendChild(go);
+      const no = el("button","btn-ghost modal-stay","Back");
+      no.addEventListener("click", () => resolve(null));
+      box.appendChild(no);
+      scrollBody(box);
+    });
+  });
+}
 function distribute(id){
   openModal(box => {
     const x = el("button","btn-ghost iconbtn modal-x","\u2715");
@@ -3104,18 +3761,39 @@ function distribute(id){
     const msg = el("p","hint","");
     const go = el("button","btn-primary modal-cta","Save");
     go.addEventListener("click", async () => {
-      msg.textContent = "Saving…";
+      /* The button says it is working, rather than a line of small text
+         under it, and cannot be pressed a second time meanwhile. */
+      const b = hubMotion.busy(go, "Saving");
+      msg.textContent = "";
       try{
         const chosen = Object.keys(picks).filter(n => picks[n].cb.checked && !picks[n].already);
         const move = chosen.filter(n => picks[n].other);
         const add = chosen.filter(n => !picks[n].other);
         const drop = Object.keys(picks).filter(n => !picks[n].cb.checked && picks[n].already);
-        if (add.length) await catPost({ op:"assign", id: id, groups: add });
+        /* A cover lesson goes into a unit each class already has (coverPlaces),
+           and is never refiled: the unit is the class's view of it. */
+        const lesson = catOf(id);
+        if (lesson.cover && add.length){
+          const places = await coverPlaces(lesson, add);
+          if (!places){ distribute(id); return; }        // they backed out: nothing saved
+          for (const n of add){
+            const u = places[n];
+            await catPost(u && u !== (lesson.unit || "") ? { op:"assign", id: id, groups: [n], shownIn: u }
+                                                         : { op:"assign", id: id, groups: [n] });
+          }
+        }
+        else if (add.length) await catPost({ op:"assign", id: id, groups: add });
         for (const n of move) await catPost({ op:"switch-version", from: picks[n].other, to: id, group: n });
         for (const n of drop) await catPost({ op:"unassign", id: id, group: n });
         await loadCatalogue();
+        await b.done("Saved");
         closeModal(); paintHub();
-      }catch(e){ msg.textContent = e.message; }
+      }catch(e){
+        b.fail();
+        /* the unit question may have taken this pop-up's place */
+        if (document.body.contains(msg)) msg.textContent = e.message;
+        else { closeModal(); say("Could not give it out", e.message); }
+      }
     });
     box.appendChild(go); box.appendChild(msg);
   });
@@ -3179,8 +3857,9 @@ function deleteLesson(id, then){
         const go = el("button","btn-primary modal-cta","Delete for ever");
         go.style.background = "var(--red)";
         go.addEventListener("click", async () => {
-          if (inp.value.trim().toUpperCase() !== "DELETE"){ msg.textContent = "Type DELETE to confirm."; return; }
-          msg.textContent = "Deleting…";
+          if (inp.value.trim().toUpperCase() !== "DELETE"){ msg.textContent = "Type DELETE to confirm."; hubMotion.nudge(inp); return; }
+          const b = hubMotion.busy(go, "Deleting");
+          msg.textContent = "";
           try{
             const r = await fetch(API + "/api/teacher/delete-lesson", { method:"POST", headers: HJ(), body: JSON.stringify({ id }) });
             if (!r.ok) throw new Error((await r.json()).error || "Could not delete it.");
@@ -3189,9 +3868,10 @@ function deleteLesson(id, then){
                it. Without this the hub redraws from the old list and the
                lesson that has just been deleted is still sitting there. */
             await loadCatalogue(true);
+            await b.done("Deleted");
             closeModal();
             if (then) then(); else paintHub();
-          }catch(e){ msg.textContent = e.message; }
+          }catch(e){ b.fail(); msg.textContent = e.message; }
         });
         const no = el("button","btn-ghost modal-stay","Keep it");
         no.addEventListener("click", closeModal);
@@ -3219,23 +3899,70 @@ function nameClass(name){
 async function openClass(name){
   nameClass(name);
   show("classView");
-  /* Coverage is for a class doing GCSE or A Level work, and a KS3 class
-     should not be offered a screen that can only ever be empty for it.
+  /* A class opens on its units, because they are what a teacher came for. They
+     were one press further in once, behind a tile. The catalogue has to have
+     arrived first: a class opened straight from the home screen has not been
+     through the hub. */
+  if (!catLoaded) wait("unitGrid", "Loading the units", true);
+  try{ await loadCatalogue(); }
+  catch(e){ $("unitGrid").innerHTML = ""; $("unitGrid").appendChild(el("p","hint", e.message)); return; }
+  if (cls === name) paintClassUnits();
+}
+/* The bar across a class's screens, put under the heading of the one that is
+   up and left hidden everywhere else.
 
-     Nothing records which year group a class belongs to, and guessing
-     from its name is a guess: 10A is Year 10 until somebody calls a set
-     10X2 or 7-Green. So the test is what the class has actually been
-     given. A lesson filed against a point of the specification is the
-     only thing coverage counts, so a class with none has nothing to
-     show, whatever it is called.
+   Coverage is for a class doing GCSE or A Level work, and a KS3 class
+   should not be offered a screen that can only ever be empty for it.
 
-     The catalogue has to have arrived first: a class opened straight
-     from the home screen has not been through the hub. */
-  const cover = $("openCover");
-  if (cover) cover.hidden = true;
-  if (OFFLINE) return;
-  try{ await loadCatalogue(); }catch(e){ return; }
-  if (cover) cover.hidden = !classDoesSpecWork();
+   Nothing records which year group a class belongs to, and guessing
+   from its name is a guess: 10A is Year 10 until somebody calls a set
+   10X2 or 7-Green. So the test is what the class has actually been
+   given. A lesson filed against a point of the specification is the
+   only thing coverage counts, so a class with none has nothing to
+   show, whatever it is called. Asked again once the catalogue arrives,
+   because a refresh on Students comes back before it has. */
+const CLASS_TABS = { classView:"openLessons", studentsView:"openStudents",
+                     progressView:"openProgress", coverView:"openCover" };
+function paintClassTabs(){
+  const bar = $("classTabs");
+  if (!bar) return;
+  const view = VIEWS.find(x => $(x) && !$(x).hidden);
+  const tab = CLASS_TABS[view];
+  bar.hidden = !tab;
+  if (!tab) return;
+  const screen = $(view);
+  /* The class's own heading (← All classes, its name and the pencil) goes
+     with the tabs into whichever tab is open, the way the tab bar does, and
+     that screen's own way back and title are put away. Each tab used to
+     have its own: "← 8A" over "Students", so changing tab changed the top of
+     the page as well as the pane, and read as going somewhere else. The
+     refresh button stays each screen's own, since it refreshes that pane. */
+  /* By the time this runs the console has wrapped each screen's title in a
+     .viewhead (title, then that screen's own buttons), so it is the title
+     inside that which travels; each tab keeps its own buttons, which slide
+     in with its pane. */
+  const homeHead = $("classView").querySelector(":scope > .viewhead");
+  if (!paintClassTabs.title && homeHead) paintClassTabs.title = homeHead.querySelector(":scope > .vh-title");
+  const back = $("backClasses"), title = paintClassTabs.title;
+  if (back && title){
+    if (view === "classView"){
+      if (back.parentElement !== screen) screen.insertBefore(back, screen.firstChild);
+      if (homeHead && title.parentElement !== homeHead) homeHead.insertBefore(title, homeHead.firstChild);
+    } else {
+      const ownBack = screen.querySelector(":scope > .crumb:not(#backClasses)");
+      const ownHead = screen.querySelector(":scope > .viewhead");
+      const ownTitle = ownHead && Array.from(ownHead.children).find(c => c.classList.contains("vh-title") && c !== title);
+      if (ownBack){ ownBack.hidden = true; ownBack.before(back); }
+      if (ownTitle){ ownTitle.hidden = true; ownTitle.before(title); }
+    }
+  }
+  const head = screen.querySelector(":scope > .viewhead") || screen.querySelector(":scope > h2:not([hidden]), :scope > .classhead");
+  if (head) head.after(bar);
+  Array.from(bar.children).forEach(b => {
+    b.classList.toggle("on", b.id === tab);
+    b.setAttribute("aria-selected", b.id === tab ? "true" : "false");
+  });
+  $("openCover").hidden = view !== "coverView" && !(catLoaded && classDoesSpecWork());
 }
 /* Has this class been given a lesson that is filed against the
    specification? Versions count: a class doing "1.1.1, lower ability" is
@@ -3247,6 +3974,7 @@ function classDoesSpecWork(){
     return familyOf(l.lesson_id).some(v => assignOf(v.lesson_id));
   });
 }
+on("openLessons", "click", () => openClass(cls));
 on("openCover", "click", () => { show("coverView"); loadCoverage(); });
 
 
@@ -3373,7 +4101,7 @@ async function openProgressView(force){
   }
 }
 /* The units this class has lessons in, same list and same order as the
-   Units & lessons tile offers, so a unit called the same thing in both
+   Units tab offers, so a unit called the same thing in both
    places is always the same unit. */
 function paintProgressUnitSelect(){
   const sel = $("progressUnitSelect");
@@ -3406,8 +4134,8 @@ async function unitProgressFor(unitName, group, force){
   const key = unitName + "\u0000" + group;
   const cached = !force && progUnitCache.get(key);
   if (cached && Date.now() - cached.at < 30000) return cached.result;
-  const lessonsInUnit = classLessonsFor(group).filter(l => (l.unit || "") === unitName)
-                          .slice().sort((a, b) => (a.position || 0) - (b.position || 0));
+  const lessonsInUnit = inOrder(classLessonsFor(group).filter(l => (l.unit || "") === unitName),
+                                l => titleOf(l.lesson_id));
   const roster = await fetchClassRoster(group);
   const per = await Promise.all(lessonsInUnit.map(async (l) => {
     const [lessonR, workR] = await Promise.all([
@@ -3443,7 +4171,19 @@ async function unitProgressFor(unitName, group, force){
    screen. */
 function classLessonsFor(group){
   const g = String(group || "").toLowerCase();
-  return (cat.lessons || []).filter(l => assigns.some(a => a.lesson_id === l.lesson_id && a.group_name.toLowerCase() === g));
+  const out = [];
+  (cat.lessons || []).forEach(l => {
+    const a = assigns.find(x => x.lesson_id === l.lesson_id && x.group_name.toLowerCase() === g);
+    if (a) out.push(asShownTo(l, a));
+  });
+  return out;
+}
+/* A cover lesson borrowed from another unit or year stays filed there for
+   everyone else, and this class sees it under the unit it was added to:
+   its tiles, its tabs, its progress. A copy, so the catalogue keeps the
+   unit it is really filed in. */
+function asShownTo(l, a){
+  return a && a.shown_in && a.shown_in !== l.unit ? Object.assign({}, l, { unit: a.shown_in, filedIn: l.unit || "" }) : l;
 }
 async function loadUnitProgress(force){
   $("progressWait").hidden = false;
@@ -3573,7 +4313,7 @@ function paintUnitProgress(result){
       row.appendChild(bar);
       row.appendChild(el("span","covernum", l.mr.pct + "%"));
     }
-    const open = el("button","btn-ghost", "Open markbook");
+    const open = el("button","btn-ghost", "Open mark book");
     open.addEventListener("click", () => openWorkPage(l.id, "progress"));
     row.appendChild(open);
     rows.appendChild(row);
@@ -3585,7 +4325,6 @@ on("backClasses", "click", () => { refreshGroups(); show("classesView"); });
 on("openClasses", "click", toClasses);
 on("backClassesTt", "click", toClasses);
 on("timetableBtn", "click", () => { if (window.timetable) window.timetable.open(); });
-on("backHome", "click", toHome);
 
 /* ---------- practice: find a student, open their programs ----------
    A sandbox program belongs to a child rather than to a class or a lesson,
@@ -3603,7 +4342,6 @@ on("openPractice", "click", toPractice);
 /* In a tab of its own, the same as a student's programs open: the console
    stays where it was, and the sandbox is a page a teacher may want beside it. */
 on("pracMine", "click", () => { consoleNav.go("sandbox.html?teacher=1"); });
-on("backHome2", "click", toHome);
 on("pracGo", "click", () => searchStudents());
 on("pracSearch", "keydown", (e) => { if (e.key === "Enter") searchStudents(); });
 
@@ -3640,7 +4378,6 @@ async function toResults(){
 /* Offline there are no results to read, the same as Practice. */
 if (!OFFLINE){ const tile = $("openResults"); if (tile) tile.hidden = false; }
 on("openResults", "click", toResults);
-on("backHome3", "click", toHome);
 on("refResults", "click", async () => {
   try{ await loadCatalogue(true); }catch(e){}
   toResults().then(() => window.resultsBook.refresh());
@@ -3726,7 +4463,6 @@ on("refLessons", "click", async () => {
   catch(e){ $("lessonGrid").innerHTML = ""; $("lessonGrid").appendChild(el("p","hint", e.message)); }
 });
 on("backClass1", "click", () => openClass(cls));
-on("backClass2", "click", () => openClass(cls));
 
 on("renameBtn", "click", () => {
   openModal(box => {
@@ -3739,19 +4475,26 @@ on("renameBtn", "click", () => {
       const to = i.value.trim() || cls;
       const codes = getCodes();
       if (!codes.length){ msg.textContent = "Choose who teaches this class."; return; }
+      msg.textContent = "";
       if (to === cls){
-        msg.textContent = "Saving\u2026";
-        await saveClassTeachers(cls, codes);
-        await loadTeachers();
-        closeModal(); return;
+        const b = hubMotion.busy(go, "Saving");
+        try{
+          await saveClassTeachers(cls, codes);
+          await loadTeachers();
+          await b.done("Saved");
+          closeModal();
+        }catch(e){ b.fail(); msg.textContent = e.message; }
+        return;
       }
-      msg.textContent = "Renaming\u2026";
+      const b = hubMotion.busy(go, "Renaming");
       try{
         const r = await fetch(API + "/api/teacher/rename-group", { method:"POST", headers: HJ(), body: JSON.stringify({ from: cls, to }) });
         if (!r.ok) throw new Error((await r.json()).error || "Rename failed.");
         cls = to; await saveClassTeachers(to, codes); await loadTeachers();
-        await refreshGroups(); openClass(cls); closeModal();
-      }catch(e){ msg.textContent = e.message; }
+        await refreshGroups();
+        await b.done("Saved");
+        openClass(cls); closeModal();
+      }catch(e){ b.fail(); msg.textContent = e.message; }
     });
     box.appendChild(go); box.appendChild(msg);
   });
@@ -3769,7 +4512,7 @@ async function loadResets(){
     if (!mine.length) return;
     const card = el("div","station"); card.style.marginBottom = "18px";
     card.appendChild(el("b","","Password help requested"));
-    card.appendChild(el("p","hint","Approving lets them sign in with an empty password box and choose a new one. A request only waits 5 minutes, then it goes and they ask again."));
+    card.appendChild(el("p","hint","Approving puts the new password they chose in place and signs them in on their screen. A request only waits 5 minutes, then it goes and they ask again."));
     mine.forEach(x => {
       const line = el("div","who-row");
       line.appendChild(el("span","nm", x.display_name + " (" + x.username + ")"));
@@ -3889,7 +4632,8 @@ function editStudent(st){
     const msg = el("p","hint","");
     const go = el("button","btn-primary modal-cta","Save changes");
     go.addEventListener("click", async () => {
-      msg.textContent = "Saving\u2026";
+      const b = hubMotion.busy(go, "Saving");
+      msg.textContent = "";
       const payload = { username: st.username };
       if (d.value.trim() && d.value.trim() !== st.display_name) payload.display = d.value.trim();
       if (u.value.trim() && u.value.trim() !== st.username) payload.newUsername = u.value.trim();
@@ -3898,10 +4642,28 @@ function editStudent(st){
         const r = await fetch(API + "/api/teacher/update-student", { method:"POST", headers: HJ(), body: JSON.stringify(payload) });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || "Could not save.");
+        await b.done("Saved");
         closeModal(); loadStudents();
-      }catch(e){ msg.textContent = e.message; }
+      }catch(e){ b.fail(); msg.textContent = e.message; }
     });
-    box.appendChild(go); box.appendChild(msg);
+    /* Students stay signed in for weeks and never sign out, so a sign-in
+       left open on somebody else's computer is the thing to take back.
+       A new password does this as well; this is for keeping the password. */
+    const out = el("button","btn-ghost modal-stay","Sign out everywhere");
+    out.title = "Sign " + st.display_name + " out on every computer. Their password and work stay the same.";
+    out.addEventListener("click", async () => {
+      const b = hubMotion.busy(out, "Signing out");
+      msg.textContent = "";
+      try{
+        const r = await fetch(API + "/api/teacher/sign-out-student", { method:"POST", headers: HJ(),
+          body: JSON.stringify({ username: st.username }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Could not sign them out.");
+        await b.done("Signed out");
+        msg.textContent = st.display_name + " will need to sign in again on every computer.";
+      }catch(e){ b.fail(); msg.textContent = e.message; }
+    });
+    box.appendChild(go); box.appendChild(out); box.appendChild(msg);
   });
 }
 /* Moving a student to another class. Their work and their marks hang off
@@ -3965,12 +4727,14 @@ function confirmDelete(st){
     const no = el("button","btn-ghost modal-stay","Cancel");
     no.addEventListener("click", closeModal);
     go.addEventListener("click", async () => {
-      msg.textContent = "Deleting\u2026";
+      const b = hubMotion.busy(go, "Deleting");
+      msg.textContent = "";
       try{
         const r = await fetch(API + "/api/teacher/delete-student", { method:"POST", headers: HJ(), body: JSON.stringify({ username: st.username }) });
         if (!r.ok) throw new Error((await r.json()).error || "Could not delete.");
+        await b.done("Deleted");
         closeModal(); loadStudents(); refreshGroups();
-      }catch(e){ msg.textContent = e.message; }
+      }catch(e){ b.fail(); msg.textContent = e.message; }
     });
     box.appendChild(go); box.appendChild(no); box.appendChild(msg);
   });
@@ -3981,7 +4745,7 @@ on("addOneBtn", "click", () => {
     const d = fieldRow(box, "Display name", "text", "");
     const u = fieldRow(box, "Username", "text", "");
     const p = pwField(box, "Password (leave empty, recommended)");
-    box.appendChild(el("p","subnote","Leave the password empty and the student picks their own the first time they sign in. Only set one here if you need to."));
+    box.appendChild(el("p","subnote","Leave the password empty and the student signs in the first time with the class starting password, then picks their own. Only set one here if you need to."));
     const msg = el("p","hint","");
     const go = el("button","btn-primary modal-cta","Add student");
     go.addEventListener("click", async () => {
@@ -4157,7 +4921,7 @@ function askPasswords(found){
       "There is a Password column in that file, filled in for " + howMany +
       " student" + (howMany === 1 ? "" : "s") + ". Do you want to use those as their passwords?"));
     box.appendChild(el("p","modal-text",
-      "Say no and they are added without one, and each student picks their own the first time they sign in."));
+      "Say no and they are added without one. Each student signs in the first time with the class starting password, then picks their own."));
     const yes = el("button","btn-primary modal-cta","Yes, use these passwords");
     yes.addEventListener("click", () => openImport({ found: found, usePasswords: true }));
     const no = el("button","btn-ghost modal-stay","No, let them pick their own");
@@ -4177,6 +4941,9 @@ let unit = "";                            // the unit being managed
    has. It is the point's wording, "2.2.1 Programming fundamentals", because
    that is what the catalogue carries. */
 let subunit = "";
+/* Which of a unit's three shelves is open: lessons, homework or cover. One for
+   the hub and the class alike, since only one unit is ever on screen. */
+let lessonKind = "lessons";
 
 /* Kept for as long as the page is open. Reloading the page starts again,
    and every screen has a refresh button for when something has changed. */
@@ -4184,7 +4951,11 @@ let catLoaded = false;
 async function loadCatalogue(force){
   if (catLoaded && !force) return;
   await fetchCatalogue();
+  /* Sorted here, once, for both ways in. Every tile, heading and list on the
+     console reads the units in the order this list holds them. */
+  if (window.lessonOrder) window.lessonOrder.sortUnits(cat.units);
   catLoaded = true;
+  paintClassTabs();
 }
 async function fetchCatalogue(){
   fileLessons = [];
@@ -4204,7 +4975,9 @@ async function fetchCatalogue(){
          anything else about a lesson, so the hub folds them away here too. */
       lessons: file.lessons.map(l => ({ lesson_id: l.id, unit: l.unit, year: l.year,
                                         code: l.code, position: 0, published: 1,
-                                        title: l.title,
+                                        title: l.title, cover: !!l.cover,
+                                        assessment: !!l.assessment, practical: !!l.practical,
+                                        homework: !!l.homework,
                                         version_of: l.versionOf || "",
                                         version_name: l.versionName || "",
                                         version_note: l.versionNote || "",
@@ -4219,7 +4992,7 @@ async function fetchCatalogue(){
      rewritten. */
   /* Both at once, not one after the other. Neither needs anything from the
      other, and waited for in turn they made opening the hub two round trips
-     to Vercel deep, which on a school connection is most of a second of dots
+     to the server deep, which on a school connection is most of a second of dots
      for nothing. Promise.all rather than two bare awaits, so a failure has
      somewhere to go the moment it happens: the titles still do not matter
      enough to stop the hub, and the catalogue still does. */
@@ -4235,9 +5008,16 @@ async function fetchCatalogue(){
   assigns = cat.assignments || [];
 }
 const catOf = (id) => (cat.lessons || []).find(l => l.lesson_id === id) || { unit: "", published: 0, position: 0, version_of: "" };
-/* An assessment is marked there: a practical by hand, a test a question at
-   a time, so the way into its work says so. A lesson is looked at. */
-const workLabel = (id) => (catOf(id).practical || catOf(id).assessment) ? "Mark work" : "View work";
+/* The way into a lesson's work, which is what the button on its card is for.
+   A practical is marked by hand, so it opens on the work. A test and home
+   learning mark themselves, so what a teacher wants first is the whole class
+   at once, and they open on the mark book. A lesson is looked at. */
+const workWay = (id) => {
+  const l = catOf(id);
+  if (l.practical) return { label:"Mark work", tab:"" };
+  if (l.assessment || kindOf(l) === "homework") return { label:"Mark book", tab:"markbook" };
+  return { label:"View work", tab:"" };
+};
 const titleOf = (id) => { const l = fileLessons.find(x => x.id === id); return l ? l.title : id; };
 async function catPost(payload){
   catLoaded = false;                 // whatever this changes, the copy we hold is stale
@@ -4248,18 +5028,8 @@ async function catPost(payload){
   return said;
 }
 
-on("openLessons", "click", async () => {
-  show("unitsView");
-  if (!catLoaded) wait("unitGrid", "Loading the units", true);
-  try{ await loadCatalogue(); paintClassUnits(); }
-  catch(e){ $("unitGrid").innerHTML = '<p class="hint">' + e.message + '</p>'; }
-});
-
 /* Only the units this class actually has lessons in. */
-function classLessons(){
-  return (cat.lessons || []).filter(l =>
-    assigns.some(a => a.lesson_id === l.lesson_id && a.group_name.toLowerCase() === cls.toLowerCase()));
-}
+function classLessons(){ return classLessonsFor(cls); }
 function paintClassUnits(){
   const g = $("unitGrid"); g.innerHTML = "";
   const mine = classLessons();
@@ -4271,20 +5041,27 @@ function paintClassUnits(){
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
   });
   names.forEach(n => {
-    const count = mine.filter(l => (l.unit || "") === n).length;
+    const here = mine.filter(l => (l.unit || "") === n);
+    const count = (kind) => here.filter(l => kindOf(l) === kind).length;
     const t = el("button","classtile");
     t.appendChild(el("b","", n || "Not in a unit"));
-    t.appendChild(el("span","", count + " lesson" + (count === 1 ? "" : "s")));
+    /* The same three shelves the unit opens on, so the tile and the tabs add
+       up. A shelf with nothing on it is not mentioned. */
+    const said = [];
+    if (count("lessons")) said.push(countWord(count("lessons"), "lesson", "lessons"));
+    if (count("homework")) said.push(count("homework") + " home learning");
+    if (count("cover")) said.push(count("cover") + " cover");
+    t.appendChild(el("span","", said.join(", ")));
     t.addEventListener("click", () => openUnit(n));
     g.appendChild(t);
   });
   if (!names.length)
-    g.appendChild(el("p","hint", cls + " has no lessons yet. Add some from the lesson hub, or with the button below."));
+    g.appendChild(el("p","hint", cls + " has no lessons yet. Add some from the lesson hub, or press “+ Add an existing unit”."));
 }
 /* Back off the lessons, which is the parts screen where the unit was divided
    and the units themselves where it was not. */
-on("backUnits", "click", () => { if (partsOfUnit().length) openUnit(unit); else toUnits(); });
-on("backUnits2", "click", toUnits);
+on("backUnits", "click", () => { if (partsOfUnit().length) openUnit(unit); else toClass(); });
+on("backUnits2", "click", toClass);
 on("refParts", "click", async () => {
   wait("partGrid", "Loading the parts", true);
   try{ await loadCatalogue(true); paintParts(); }
@@ -4310,7 +5087,7 @@ function partsOfUnit(){
   return names.sort(byPartName);
 }
 function classLessonsIn(name){
-  return (cat.lessons || []).filter(l => (l.unit || "") === name && assignOf(l.lesson_id));
+  return classLessons().filter(l => (l.unit || "") === name);
 }
 /* The number in the wording is read as a number, so 2.2.10 comes after
    2.2.9 rather than after 2.2.1. */
@@ -4322,17 +5099,19 @@ function byPartName(a, b){
 function namePartsUnit(){ $("partsUnitName").textContent = unit || "Not in a unit"; }
 function nameLessonShelf(){
   $("unitName").textContent = subunit || unit || "Not in a unit";
-  /* The back button says where it goes, which is not always Units now. */
+  /* The back button says where it goes, which is the class unless the unit
+     was divided into parts. */
   const parts = partsOfUnit().length;
-  document.querySelectorAll(".bkpart").forEach(b => { b.textContent = parts ? unitCode() || "Back" : "Units"; });
+  document.querySelectorAll(".bkpart").forEach(b => { b.textContent = parts ? unitCode() || "Back" : cls; });
 }
 
 /* A unit opens on its parts where it has any, and on its lessons where it has
    none. A KS3 unit never has any, so it goes straight through exactly as it
    always did. */
-function openUnit(name){
+function openUnit(name, kind){
   unit = name;
   subunit = "";
+  lessonKind = kind || "lessons";
   if (!partsOfUnit().length){ openPart(""); return; }
   namePartsUnit();
   show("partsView");
@@ -4350,9 +5129,10 @@ async function showLessonInClass(group, id){
   try{
     nameClass(group);
     await loadCatalogue();
-    const l = (cat.lessons || []).find(x => x.lesson_id === id) || {};
+    const l = classLessonsFor(group).find(x => x.lesson_id === id) || catOf(id);
     flashLesson = id; flashUntil = 0;
-    openUnit(l.unit || "");
+    /* opened on the shelf it is on, or there would be no card to pick out */
+    openUnit(l.unit || "", kindOf(l));
     if (partsOfUnit().length) openPart(l.subunit || "");
   }catch(e){ openClass(group); }
 }
@@ -4431,7 +5211,9 @@ function pointNamed(name){
 }
 
 on("addLessonBtn", "click", () => {
-  let showAll = false, term = "";
+  /* Its own idea of which tab is open, starting on the one behind it, so
+     looking through the pop-up does not move the page underneath. */
+  let showAll = false, term = "", kind = lessonKind;
   openModal(box => {
     /* Wider than an ordinary pop-up. This one is a list of lessons with a
        search box and a button on one line above it, and at the usual 440px
@@ -4441,6 +5223,10 @@ on("addLessonBtn", "click", () => {
     const x = el("button","btn-ghost iconbtn modal-x","\u2715");
     x.addEventListener("click", closeModal); box.appendChild(x);
     modalTitle(box, "Add a lesson to " + (subunit || unit || "no unit"));
+    const kinds = el("div","subtabs kindtabs");
+    kinds.setAttribute("role", "tablist");
+    kinds.setAttribute("aria-label", "Kind of lesson");
+    box.appendChild(kinds);
     const tools = el("div","toolrow");
     /* the same box as the one on the hub, rather than a bare input */
     const searchWrap = el("span","searchbox");
@@ -4461,10 +5247,42 @@ on("addLessonBtn", "click", () => {
 
     /* A lesson "belongs" to this unit if its own file says so, that is what
        the builder writes, even before it has been filed here. */
+    /* Not yet with this class, under any version, and matching the search. */
+    const notHere = (id) => !catOf(id).version_of && !assignOf(id) && !familyOf(id).some(v => assignOf(v.lesson_id));
+    const matches = (id) => { const t = term.trim().toLowerCase(); return !t || titleOf(id).toLowerCase().includes(t); };
+    /* Cover goes through the cover hub on a KS3 unit: the unit's topic,
+       then the other topics, so there is no unit toggle. */
+    const year = yearOfUnit(unit) || yearOfClass();
+    const coverHere = coverHubYear(year);
+    shutCoverFolds(null);
+    function coverOffer(){
+      const sh = coverShelves(year, unit);
+      const keep = (list) => list.filter(l => notHere(l.lesson_id) && matches(l.lesson_id));
+      return { topic: sh.topic, inTopic: keep(sh.inTopic), others: keep(sh.others) };
+    }
+    /* One filed in another unit is borrowed: it stays filed there, and this
+       class sees it under this unit. */
+    function coverRow(l, into){
+      const borrow = (l.unit || "") !== unit;
+      const row = el("button","ov-row");
+      const words = el("span","pick-lesson");
+      const t = el("span","t", titleOf(l.lesson_id));
+      if (suitsUnit(l, unit)) t.appendChild(suggestedPill());
+      words.appendChild(t);
+      words.appendChild(unitsLine("span", "pick-unit", l, year, unit));
+      row.appendChild(words);
+      row.appendChild(el("span","edit","Add →"));
+      row.addEventListener("click", () => {
+        closeModal();
+        addLessonToClass(l.lesson_id, () => { lessonKind = "cover"; openPart(""); }, { borrow })
+          .catch(e => say("Could not add that", e.message));
+      });
+      into.appendChild(row);
+    }
     function paint(){
       holder.innerHTML = "";
       const t = term.trim().toLowerCase();
-      const rows = fileLessons.filter(l => {
+      const offered = fileLessons.filter(l => {
         /* Versions are not offered here in their own right. The lesson they
            came from is, and which version this class gets is asked once it
            has been picked. */
@@ -4477,6 +5295,23 @@ on("addLessonBtn", "click", () => {
         if (showAll) return true;
         return (l.unit || "") === unit;                                // suggested by the lesson itself
       });
+      const cover = coverHere ? coverOffer() : null;
+      const tabList = offered.map(l => catOf(l.id));
+      if (cover) tabList.splice(0, tabList.length, ...tabList.filter(l => kindOf(l) !== "cover"),
+                                ...cover.inTopic, ...cover.others);
+      drawKindTabs(kinds, tabList, kind, (k) => { kind = k; paint(); });
+      toggle.hidden = !!cover && kind === "cover";
+      if (cover && kind === "cover"){
+        if (!cover.inTopic.length && !cover.others.length){
+          holder.appendChild(el("p","modal-text", t ? "No cover lessons match." : "No cover lessons to add."));
+          return;
+        }
+        coverSections(holder, year, unit, cover,
+          (list, into) => suggestedFirst(inOrder(list, l => titleOf(l.lesson_id)), (l) => suitsUnit(l, unit))
+                            .forEach(l => coverRow(l, into)));
+        return;
+      }
+      const rows = offered.filter(l => kindOf(catOf(l.id)) === kind);
       inOrder(rows);
       longWord.textContent = showAll ? "Only lessons for this unit" : "Show every lesson";
       shortWord.textContent = showAll ? "This unit" : "All units";
@@ -4485,8 +5320,8 @@ on("addLessonBtn", "click", () => {
            something shorter on a phone, and a message telling a teacher to
            press words that are not on screen is worse than no message. */
         holder.appendChild(el("p","modal-text", showAll
-          ? "No other lessons match."
-          : "No lessons name this unit yet. Look in every unit with the button above, or build a new one."));
+          ? "No other " + kindWords(kind) + " match."
+          : "No " + kindWords(kind) + " for this unit yet. Look in every unit with the button above, or build a new one."));
       }
       rows.forEach(l => {
         const row = el("button","ov-row");
@@ -4508,6 +5343,8 @@ on("addLessonBtn", "click", () => {
              rather than adding it somewhere it will not appear. */
           addLessonToClass(l.id, () => {
             const landed = catOf(l.id).subunit || "";
+            /* the shelf it landed on, the same as the part it landed in */
+            lessonKind = kindOf(catOf(l.id));
             if (landed === subunit) paintLessonGrid();
             else openPart(landed);
           }).catch(e => say("Could not add that", e.message));
@@ -4529,9 +5366,11 @@ function paintLessonGrid(){
   /* One shelf at a time: the part of the unit that was opened, or the whole
      of it, which on a KS3 unit is every lesson it has because nothing there
      carries a part. */
-  const mine = classLessonsIn(unit).filter(l => (l.subunit || "") === subunit);
+  const shelf = classLessonsIn(unit).filter(l => (l.subunit || "") === subunit);
+  paintKindTabs($("classKinds"), shelf, paintLessonGrid);
+  const mine = shelf.filter(l => kindOf(l) === lessonKind);
   if (!mine.length){
-    g.appendChild(el("p","hint","No lessons here yet for " + cls + ", add one from the hub above."));
+    g.appendChild(el("p","hint","No " + kindWords() + " here yet for " + cls + ". Add one with “+ Add existing”."));
     return;
   }
   inOrder(mine, (l) => titleOf(l.lesson_id));
@@ -4562,13 +5401,14 @@ function paintLessonGrid(){
     chip.appendChild(el("span","chip-state", state));
     chip.appendChild(el("span","chip-when", when));
     chip.title = when;
-    chip.addEventListener("click", (e) => { e.stopPropagation(); schedulePopup(l.lesson_id); });
+    chip.addEventListener("click", (e) => { e.stopPropagation(); publishPopup(l.lesson_id); });
     head.appendChild(chip);
     if (a && a.release_at && scheduled)
       card.appendChild(el("p","lp-note","Opens " + niceDate(a.release_at) + " at " + hhmm(a.release_at)));
     else if (a && a.close_on && live)
-      card.appendChild(el("p","lp-note", (closed ? "Closed " : "Closes ") + niceDate(a.close_on)));
+      card.appendChild(el("p","lp-note", (closed ? "Closed " : "Closes ") + niceDate(a.close_on) + " at " + CLOSES_AT));
     card.appendChild(head);
+    if (l.filedIn != null) card.appendChild(el("p","lp-from", "From " + whereFrom(catOf(l.lesson_id), yearOfUnit(unit))));
     /* Which version this class is on, and the way to change it. Only where
        there is more than one: a line reading "Version Original" on every card
        in a hub that has no versions in it is noise on 27 classes' worth of
@@ -4593,15 +5433,19 @@ function paintLessonGrid(){
     const pub = el("button", live ? "btn-ghost" : "btn-primary", live ? "Unpublish" : "Publish");
     pub.addEventListener("click", () => {
       if (live){ setPublish(l.lesson_id, false); return; }
-      schedulePopup(l.lesson_id);
+      publishPopup(l.lesson_id);
     });
-    const isAssessment = !!l.assessment;
-    const workBtn = el("button", isAssessment ? "btn-primary" : "btn-ghost",
-                       isAssessment ? "Markbook" : "View work");
-    /* The markbook is a tab of the work page now, opened on that tab. */
-    workBtn.addEventListener("click", () => openWorkPage(l.lesson_id, isAssessment ? "markbook" : ""));
-    const man = el("button","btn-ghost","Manage");
-    man.addEventListener("click", () => manageLesson(l.lesson_id));
+    const way = workWay(l.lesson_id);
+    const openWork = () => openWorkPage(l.lesson_id, way.tab);
+    /* Home learning has nothing to pace, so Manage had nothing in it. What a
+       teacher comes back to its card for is the link. */
+    const homework = kindOf(l) === "homework";
+    const cover = kindOf(l) === "cover";
+    const man = el("button","btn-ghost", homework ? "Copy link" : "Manage");
+    man.addEventListener("click", () => {
+      if (homework) sharePopup(l.lesson_id);
+      else manageLesson(l.lesson_id);
+    });
     const edit = el("button","btn-ghost","Edit");
     edit.title = "Open in the lesson builder";
     edit.addEventListener("click", () => editLesson(l.lesson_id));
@@ -4609,16 +5453,23 @@ function paintLessonGrid(){
     rem.title = "Take it away from " + cls;
     rem.addEventListener("click", () => removeFromClass(l));
     acts.appendChild(pub);
-    acts.appendChild(man);
+    /* A link to something not out yet is a link to nothing, so Copy link waits
+       until it is published or scheduled. A cover lesson has nothing to pace,
+       since none of its pages lock, so it has no Manage at all. It had Cover
+       details in that place until 17.8.4. */
+    if (!cover && (live || !homework)) acts.appendChild(man);
     /* View work is its own button, unless the screen is too narrow for four */
     const extras = [["Edit in the builder", () => editLesson(l.lesson_id)],
+                    ["Download lesson JSON", () => downloadLessonJson(l.lesson_id)],
                     ["Remove from " + cls, () => removeFromClass(l)]];
     if (family.length > 1) extras.unshift(["Choose the version", () => pickVersionFor(l.lesson_id)]);
-    if (isAssessment) extras.unshift(["Markbook", () => workBtn.click()]);
-    if (narrow()) extras.unshift([workLabel(l.lesson_id), () => openWorkPage(l.lesson_id)]);
+    /* A practical's own button goes to the marking, so its mark book is here.
+       A test's button already is the mark book. */
+    if (l.practical) extras.unshift(["Mark book", () => openWorkPage(l.lesson_id, "markbook")]);
+    if (narrow()) extras.unshift([way.label, openWork]);
     else {
-      const vw = el("button","btn-ghost",workLabel(l.lesson_id));
-      vw.addEventListener("click", () => openWorkPage(l.lesson_id));
+      const vw = el("button","btn-ghost",way.label);
+      vw.addEventListener("click", openWork);
       acts.appendChild(vw);
     }
     acts.appendChild(overflowMenu(extras));
@@ -4632,6 +5483,18 @@ function paintLessonGrid(){
    parts are a screen of their own now, so the list is only ever one of them
    and a heading over it would repeat the heading above it. */
 
+/* The lesson's file, saved straight to the teacher's computer: the same
+   JSON the builder's Import a lesson takes back in. */
+async function downloadLessonJson(id){
+  try{
+    const data = await fetchLesson(id);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type:"application/json" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = id + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }catch(e){ say("Could not download it", e.message); }
+}
 async function fetchLesson(id){
   /* The lessons folder is offline mode's. With a server the database is the
      only source, so a leftover file never stands in for what was published. */
@@ -4658,12 +5521,14 @@ function removeFromClass(l){
     const msg = el("p","hint","");
     const yes = el("button","btn-primary modal-cta","Remove from " + cls);
     yes.addEventListener("click", async () => {
-      msg.textContent = "Removing\u2026";
+      const b = hubMotion.busy(yes, "Removing");
+      msg.textContent = "";
       try{
         await catPost({ op:"unassign", id: id, group: cls });
         await loadCatalogue();
+        await b.done("Removed");
         closeModal(); paintLessonGrid();
-      }catch(e){ msg.textContent = e.message; }
+      }catch(e){ b.fail(); msg.textContent = e.message; }
     });
     const no = el("button","btn-ghost modal-stay","Keep it");
     no.addEventListener("click", closeModal);
@@ -4703,22 +5568,136 @@ function niceDate(iso){
   if (isNaN(d)) return iso;
   return d.toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short" });
 }
+/* A lesson closes at the end of the day it opens, unless a teacher says
+   otherwise. close_on is a date and every page reads it as open until that
+   day is over, so 23:59 is what the date already means and is said here rather
+   than stored. The day is worked out on this computer and sent, because the
+   server's clock is on UTC, which is the wrong day for the first hour of a
+   British Summer Time morning.
+
+   closeOn left out means that default. An empty closeOn is different: it is
+   Undo or a re-save putting back a lesson from before every lesson had a
+   closing day, which keeps having none. */
+const CLOSES_AT = "23:59";
 async function setPublish(id, on, releaseAt, closeOn){
   try{
     await catPost({ op:"class-publish", id: id, group: cls, published: on,
-                    releaseAt: releaseAt || "", closeOn: closeOn || "" });
+                    releaseAt: releaseAt || "",
+                    closeOn: closeOn === undefined ? (on ? ymd(new Date()) : "") : closeOn,
+                    openEnded: !!on && closeOn === "" });
     await loadCatalogue(); paintLessonGrid();
   }catch(e){ say("Could not change that", e.message); paintLessonGrid(); }
 }
-function schedulePopup(id){
+/* What the timetable knows about this class. Waited for before a pop-up opens
+   rather than filling in afterwards: the first thing in it is decided by the
+   answer, and a button that moves as it is reached for gets the wrong press.
+   Home has usually fetched it already. A timetable that cannot be read is the
+   same as a class that is not on it. */
+async function timetableReady(){
+  if (OFFLINE || !window.timetable) return;
+  try{ await window.timetable.load(); }catch(e){}
+}
+const lessonAfter = (moment) => window.timetable ? window.timetable.lessonAfter(cls, moment) : null;
+const lessonDuring = (moment) => window.timetable && window.timetable.lessonDuring ? window.timetable.lessonDuring(cls, moment) : null;
+const lessonWhen = (n) => n.name + ", " + (ymd(n.date) === ymd(new Date()) ? "today" : niceDate(ymd(n.date))) + " at " + n.start;
+/* Home learning is due at the class's lesson next week, not the next lesson:
+   set on Monday for a class seen on Tuesday, tomorrow is too soon to do it.
+   "Next week" is the school week after the one a moment is in, so a holiday
+   week passes on to the lesson after it. */
+function lessonNextWeek(moment){
+  const d = new Date(moment.getFullYear(), moment.getMonth(), moment.getDate());
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));   // the Monday after
+  return lessonAfter(d);
+}
+/* It closes the day before that lesson, because a closing day means open until
+   23:59, and closing on the lesson's own day would leave it open after the
+   lesson it was wanted for. */
+const dayBefore = (date) => { const d = new Date(date); d.setDate(d.getDate() - 1); return ymd(d); };
+
+/* Publishing is nearly always one of a few things, so those are what is
+   offered, with the form for anything else behind the last of them. A lesson
+   usually wants to open when the class arrives, and home learning is usually
+   set now and wanted back next lesson. Something already out goes straight to
+   its dates, because that is an edit rather than a decision. */
+async function publishPopup(id){
+  const already = assignOf(id);
+  if (already && already.published){ await schedulePopup(id); return; }
+  await timetableReady();
+  const homework = kindOf(catOf(id)) === "homework";
+  const next = homework ? lessonNextWeek(new Date()) : lessonAfter(new Date());
+  const during = homework ? null : lessonDuring(new Date());
+  openModal(box => {
+    modalTitle(box, "Publish \u201c" + titleOf(id) + "\u201d");
+    const choice = (style, words, note, go) => {
+      const b = el("button", "pubchoice " + style);
+      b.type = "button";
+      b.appendChild(el("b","", words));
+      if (note) b.appendChild(el("span","", note));
+      b.addEventListener("click", go);
+      box.appendChild(b);
+    };
+    const publish = (releaseAt, closeOn) => async () => {
+      closeModal();
+      await setPublish(id, true, releaseAt, closeOn);
+      offerHomeLearningLink(id);
+    };
+    if (!next && !during) box.appendChild(el("p","modal-text", cls + " is not on your timetable, so there is no lesson to go by."));
+    if (homework){
+      if (next){
+        const due = dayBefore(next.date);
+        choice("btn-primary", "Publish now, due next week’s lesson",
+               "For " + lessonWhen(next) + ". Closes at " + CLOSES_AT + " on " + niceDate(due) + ".",
+               publish("", due));
+      }
+      else choice("btn-primary", "Publish now", "Closes at " + CLOSES_AT + " today.", publish("", ymd(new Date())));
+    } else if (during){
+      /* The class is in the room, so now is when it is wanted. Their next
+         lesson would make them wait for something meant for today. */
+      choice("btn-primary", "Publish now", cls + " is in " + during.name + " now, until " + during.end + ". Closes at " + CLOSES_AT + " today.",
+             publish("", ymd(new Date())));
+    } else {
+      if (next){
+        const at = new Date(ymd(next.date) + "T" + next.start + ":00");
+        choice("btn-primary", "Publish for the next lesson", lessonWhen(next) + ". Closes at " + CLOSES_AT + " that day.",
+               publish(at.toISOString(), ymd(next.date)));
+      }
+      choice(next ? "btn-ghost" : "btn-primary", "Publish now", "Closes at " + CLOSES_AT + " today.", publish("", ymd(new Date())));
+    }
+    choice("btn-ghost", "Schedule a custom time", "", () => schedulePopup(id));
+  });
+}
+
+async function schedulePopup(id){
+  await timetableReady();
   openModal(box => {
     const already = assignOf(id);
     const live = already && already.published;
+    const homework = kindOf(catOf(id)) === "homework";
     modalTitle(box, "Schedule \u201c" + titleOf(id) + "\u201d");
     /* start from what is already set, so this edits rather than replaces */
     let date = (already && already.release_at) ? localDay(already.release_at) : ymd(new Date());
     let time = (already && already.release_at) ? hhmm(already.release_at) : "";
     let close = (already && already.close_on) ? already.close_on : "";
+    /* The day it closes unless a teacher says otherwise: the day it opens, or
+       for home learning the day before the class's lesson the week after,
+       the same as Publish now offers. */
+    const closeFor = (moment, day) => {
+      const next = homework ? lessonNextWeek(moment) : null;
+      return next ? dayBefore(next.date) : day;
+    };
+    /* Counted from now at the earliest: with no time picked yet, today's date
+       means midnight, and a lesson taught this morning would come back as the
+       next one. */
+    const usualClose = () => {
+      const opens = new Date(date + "T" + (time || "00:00") + ":00"), now = new Date();
+      return closeFor(opens < now ? now : opens, date);
+    };
+    /* Follows that until a teacher moves it. A closing day already saved on
+       some other day is a choice somebody made, and so is having none on a
+       lesson from before every lesson had one: that is left as it is rather
+       than quietly given a date. */
+    const noClosing = !!live && !close;
+    let closeTouched = noClosing || (!!close && close !== usualClose());
     const summary = el("p","modal-text","");
     const dateRow = el("div","bfield");
     dateRow.appendChild(el("label","","Opens on"));
@@ -4765,38 +5744,155 @@ function schedulePopup(id){
     timeRow.appendChild(customTime); box.appendChild(timeRow);
 
     const closeRow = el("div","bfield");
-    closeRow.appendChild(el("label","","Closes at the end of"));
+    closeRow.appendChild(el("label","","Closes at " + CLOSES_AT + " on"));
     const cIn = el("input"); cIn.type = "date";
     closeRow.appendChild(cIn);
     box.appendChild(closeRow);
 
-    let closeTouched = !!close;
     cIn.addEventListener("input", () => { closeTouched = true; close = cIn.value; refresh(); });
     dIn.addEventListener("input", () => {
       date = dIn.value;
-      if (!closeTouched){ close = date; cIn.value = date; }   // the closing date follows
       refresh();
     });
+    /* Opening now has no opening day to follow, so it goes by today, unless a
+       day still to come was picked for it. */
+    const closeIfNow = () => (closeTouched && close && close >= ymd(new Date())) ? close : closeFor(new Date(), ymd(new Date()));
     function refresh(){
-      if (!closeTouched){ close = date; cIn.value = date; }
-      summary.textContent = time
-        ? "Opens " + niceDate(date) + " at " + time + ", closes at the end of " + niceDate(close) + "."
-        : "Choose a time above, or publish now.";
+      if (!closeTouched){ close = usualClose(); cIn.value = close; }   // the closing day follows
+      summary.textContent = !time ? (live ? "Opening it now closes it at " + CLOSES_AT + " on " + niceDate(closeIfNow()) + "." : "Choose a time above.")
+        : close ? "Opens " + niceDate(date) + " at " + time + ", closes at " + CLOSES_AT + " on " + niceDate(close) + "."
+        : "Opens " + niceDate(date) + " at " + time + ", with no closing day.";
     }
-    close = date; cIn.value = date; refresh();
+    cIn.value = close; refresh();
     box.appendChild(summary);
 
-    const go = el("button","btn-primary modal-cta", live ? "Save these dates" : "Schedule lesson");
+    const go = el("button","btn-primary modal-cta", live ? "Save these dates" : homework ? "Schedule home learning" : "Schedule lesson");
     go.addEventListener("click", async () => {
       if (!time){ summary.textContent = "Pick a period first."; return; }
+      if (close && close < date){ summary.textContent = "It would close before it opens. Choose a later closing day."; return; }
       const at = new Date(date + "T" + time + ":00");
       closeModal();
       await setPublish(id, true, at.toISOString(), close);
+      /* Moving the dates of something already out is not publishing it, and
+         the class has had the link. */
+      if (!live) offerHomeLearningLink(id);
     });
-    const now = el("button","btn-ghost modal-stay", live ? "Open it now instead" : "Publish now");
-    now.addEventListener("click", async () => { closeModal(); await setPublish(id, true); });
+    /* Publishing now is one of the choices this was reached from, so it is not
+       offered twice. */
+    const now = el("button","btn-ghost modal-stay", live ? "Open it now instead" : "Back");
+    now.addEventListener("click", async () => {
+      if (!live){ publishPopup(id); return; }
+      closeModal(); await setPublish(id, true, "", closeIfNow());
+    });
     box.appendChild(go); box.appendChild(now);
   });
+}
+
+/* ---------- handing out home learning ----------
+   Home learning is set on Arbor, so what a teacher needs the moment it is
+   published is something to paste there. The link goes to the front page
+   rather than to the lesson, because the front page is what can ask a student
+   to sign in first: index.html opens the lesson itself once they have. */
+function homeLearningLink(id){
+  const url = new URL("index.html", location.href);
+  url.search = "?open=" + encodeURIComponent(id);
+  return url.href;
+}
+/* Plain text with the link on a line of its own, because an address only
+   reliably becomes a link when nothing is touching it. */
+function arborInstructions(id){
+  const a = assignOf(id);
+  const longDate = (day) => new Date(day + "T00:00:00")
+    .toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long" });
+  const lines = ["Your home learning is on the Computing Lesson Hub.", "",
+                 "1. Click this link:", homeLearningLink(id),
+                 "2. Sign in with your username and password if it asks you to.",
+                 "3. Your home learning will open. Answer every question, then press Finish."];
+  const later = a && a.release_at && a.release_at > new Date().toISOString();
+  if (later || (a && a.close_on)) lines.push("");
+  if (later) lines.push("It opens on " + longDate(localDay(a.release_at)) + " at " + hhmm(a.release_at) + ".");
+  if (a && a.close_on) lines.push("Complete it by " + longDate(a.close_on) + ".");
+  return lines.join("\n");
+}
+/* The same words as a web page, with the address made a real link. Arbor's
+   message box is a rich text editor: pasting plain text there leaves the
+   address as words nobody can click, and it only becomes a link when the
+   clipboard says so itself. A blank line starts a new paragraph rather than
+   becoming an empty one, which an editor's own paragraph spacing turns into
+   a double gap. */
+function asLinkedHtml(text){
+  const esc = (s) => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const line = (s) => /^https?:\/\/\S+$/.test(s) ? '<a href="' + esc(s) + '">' + esc(s) + "</a>" : esc(s);
+  return text.split(/\n\s*\n/).map(block => "<p>" + block.split("\n").map(line).join("<br>") + "</p>").join("");
+}
+/* Plain text and the linked version together, so a plain box gets the words
+   and a rich one gets the link. A browser that cannot write both still gets
+   the words. */
+async function copyLinked(text){
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+    try{
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob([text], { type:"text/plain" }),
+        "text/html": new Blob([asLinkedHtml(text)], { type:"text/html" })
+      })]);
+      return;
+    }catch(e){}
+  }
+  await navigator.clipboard.writeText(text);
+}
+function sharePopup(id, justPublished){
+  const a = assignOf(id);
+  const later = a && a.release_at && a.release_at > new Date().toISOString();
+  openModal(box => {
+    modalTitle(box, justPublished ? "Published for " + cls : "\u201c" + titleOf(id) + "\u201d");
+    box.appendChild(el("p","modal-text",
+      later ? "The link will open for " + cls + " from " + niceDate(a.release_at) + " at " + hhmm(a.release_at) + "."
+      : "Now tell " + cls + " about it. The link takes them straight to it, signing in first if they need to."));
+    /* What is about to be copied, and the way to get it if a school has
+       switched off the clipboard for scripts: it is ready to select. */
+    const words = el("textarea","sharewords");
+    words.readOnly = true;
+    words.rows = 11;
+    words.value = arborInstructions(id);
+    words.setAttribute("aria-label", "What will be copied");
+    /* Ctrl+C here, where a school has switched the clipboard off for scripts,
+       carries the link as well. Only for the whole of it: a teacher copying
+       one line by hand wants that line. */
+    words.addEventListener("copy", (e) => {
+      if (words.selectionStart !== 0 || words.selectionEnd !== words.value.length || !e.clipboardData) return;
+      e.clipboardData.setData("text/plain", words.value);
+      e.clipboardData.setData("text/html", asLinkedHtml(words.value));
+      e.preventDefault();
+    });
+    box.appendChild(words);
+    const offers = [];
+    const offer = (style, label, note, text) => {
+      const b = el("button", "pubchoice " + style);
+      b.type = "button";
+      const head = el("b","", label);
+      b.appendChild(head);
+      b.appendChild(el("span","", note));
+      b.addEventListener("click", async () => {
+        offers.forEach(o => { o.head.textContent = o.label; });
+        words.value = text;
+        try{ await copyLinked(text); head.textContent = "Copied \u2713"; }
+        catch(e){ words.focus(); words.select(); head.textContent = "Now press Ctrl+C"; }
+      });
+      offers.push({ head: head, label: label });
+      box.appendChild(b);
+    };
+    offer("btn-primary", "Copy Arbor instructions", "Short steps for students, with the link in them.", arborInstructions(id));
+    offer("btn-ghost", "Copy link", "Only the link.", homeLearningLink(id));
+    const done = el("button","btn-ghost modal-stay","Done");
+    done.addEventListener("click", closeModal);
+    box.appendChild(done);
+  });
+}
+/* Only once it has really gone out: setPublish says so itself when it fails,
+   and a link to something still in draft would be a link to nothing. */
+function offerHomeLearningLink(id){
+  const a = assignOf(id);
+  if (kindOf(catOf(id)) === "homework" && a && a.published) sharePopup(id, true);
 }
 
 /* Units belong to a year group. This offers the ones from this class's year
@@ -4881,7 +5977,7 @@ function yearOfClass(){
   return first ? first.year : "";
 }
 function unitHasLessonFor(name){
-  return (cat.lessons || []).some(l => l.unit === name && assignOf(l.lesson_id));
+  return classLessons().some(l => l.unit === name);
 }
 /* giving a class every lesson in a unit is what "adding" it means */
 /* The original of each lesson, never a version: a class starts on the
@@ -4980,7 +6076,7 @@ function defaultLocks(){
   let firstDo = -1;
   for (let i = 0; i < b.length; i++){
     const t = b[i].type;
-    if (t !== "text" && t !== "picture"){ firstDo = i; break; }
+    if (t !== "text" && t !== "picture" && t !== "video" && t !== "pdfview"){ firstDo = i; break; }
   }
   if (firstDo === -1) return out;
   for (let i = firstDo + 1; i < b.length; i++) out.add(i);
@@ -5060,15 +6156,16 @@ function openManage(){
           closeModal(); paintLessonGrid(); openManage();
         } else {
           closeModal();
-          schedulePopup(lessonId);
+          publishPopup(lessonId);
         }
       }catch(e){ say("Could not change that", e.message); }
     });
-    const workBtn = el("button","btn-ghost",workLabel(lessonId));
-    workBtn.addEventListener("click", () => openWorkPage(lessonId));
+    const way = workWay(lessonId);
+    const workBtn = el("button","btn-ghost",way.label);
+    workBtn.addEventListener("click", () => openWorkPage(lessonId, way.tab));
     bar.appendChild(pubBtn); bar.appendChild(workBtn);
-    if (lessonJson && lessonJson.assessment){
-      const mb = el("button","btn-ghost","Markbook");
+    if (lessonJson && lessonJson.practical){
+      const mb = el("button","btn-ghost","Mark book");
       mb.addEventListener("click", () => openWorkPage(lessonId, "markbook"));
       bar.appendChild(mb);
     }
@@ -5172,7 +6269,9 @@ function paintTasks(){
   const msg = $("relMsg");
   if (msg){
     const rows = lessonJson.blocks.length + (lessonJson.assessment ? 0 : 1);   // + the summary
-    const base = (lessonJson.homework && !lessonJson.assessment)
+    const base = lessonJson.cover
+        ? "A cover lesson is never locked. Students open each page by having a go at the one before."
+      : (lessonJson.homework && !lessonJson.assessment)
         ? "Home learning is never locked, so every page is open."
       : locks.size === 0 ? "Every task is open for " + cls + "."
       : locks.size >= rows ? "Every task is locked for " + cls + "."
@@ -5394,10 +6493,39 @@ async function loadResetQueue(){
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not load requests.");
     const list = d.requests || [];
-    $("pwCount").textContent = list.length;
-    $("pwCount").hidden = !list.length;
+    const locked = d.lockouts || [];
+    $("pwCount").textContent = list.length + locked.length;
+    $("pwCount").hidden = !(list.length + locked.length);
     const box = $("pwList"); box.innerHTML = "";
-    if (!list.length){ box.appendChild(el("p","hint","Nothing waiting. Requests appear here within a few seconds of a student asking, and go again 5 minutes later.")); return; }
+    /* First, because a child locked out is sat there doing nothing until a
+       teacher presses this. Shown only while somebody is. */
+    if (locked.length){
+      box.appendChild(el("b","","Locked out of signing in"));
+      box.appendChild(el("p","hint","Too many wrong passwords. Letting them back in keeps their password as it is; if they have forgotten it, they can press Forgot password."));
+      locked.forEach(x => {
+        const line = el("div","who-row");
+        const mins = Math.max(1, Math.ceil(x.left / 60000));
+        line.appendChild(el("span","nm", x.display_name + " · " + x.username + (x.group_name ? " · " + x.group_name : "")));
+        line.appendChild(el("span","st no", x.fails + " wrong tries · " + mins + " minute" + (mins === 1 ? "" : "s") + " left"));
+        const go = el("button","btn-primary","Let them back in");
+        go.addEventListener("click", async () => {
+          go.disabled = true; go.textContent = "…";
+          try{
+            const r2 = await fetch(API + "/api/teacher/unlock-signin", { method:"POST", headers: HJ(),
+              body: JSON.stringify({ username: x.username }) });
+            if (!r2.ok) throw new Error();
+          }catch(e){ go.disabled = false; go.textContent = "Try again"; return; }
+          loadResetQueue();
+        });
+        line.appendChild(go);
+        box.appendChild(line);
+      });
+      if (list.length) box.appendChild(el("b","","Password help requested"));
+    }
+    if (!list.length){
+      if (!locked.length) box.appendChild(el("p","hint","Nothing waiting. Requests appear here within a few seconds of a student asking, and go again 5 minutes later."));
+      return;
+    }
     list.forEach(x => {
       const line = el("div","who-row");
       line.appendChild(el("span","nm", x.display_name + " \u00b7 " + x.username + (x.group_name ? " \u00b7 " + x.group_name : "")));
@@ -5480,6 +6608,7 @@ window.consoleReady = true;
 </script>
 <!-- the newer layout, built on top of everything above -->
 <script src="console-ui.js"></script>
+<script src="arbor-import.js"></script>
 <script src="timetable.js"></script>
 <script src="student-profile.js"></script>
 <script src="console-search.js"></script>

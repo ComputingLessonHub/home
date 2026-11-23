@@ -1,0 +1,226 @@
+/* The GCSE and A Level home page (gcse-home.js). Every rule starts
+   html.gcse-home, so a KS3 student, or anyone signed out, gets none of it:
+   this file is loaded on the home page for everyone and changes nothing
+   until the script decides a student is GCSE. */
+
+/* ---------- the rail ---------- */
+.gh-rail{display:none}
+html.gcse-home .gh-rail{
+  display:flex; flex-direction:column; gap:4px;
+  position:fixed; left:0; top:var(--gh-top, 57px); bottom:0; width:210px; box-sizing:border-box;
+  padding:18px 12px; background:var(--panel); border-right:1px solid var(--line); z-index:20; overflow-y:auto;
+}
+html.gcse-home .gh-nav{
+  display:flex; align-items:center; gap:12px; width:100%; min-height:44px; padding:0 14px;
+  background:transparent; border:1.5px solid transparent; border-radius:var(--rad-md);
+  color:var(--muted); font:inherit; font-size:var(--text-md); font-weight:700; text-align:left; cursor:pointer;
+}
+html.gcse-home .gh-nav:hover{color:var(--text); background:var(--panel-2)}
+html.gcse-home .gh-nav.on{color:var(--text); background:var(--panel-2); border-color:var(--amber)}
+html.gcse-home .gh-label{flex:1}
+html.gcse-home .gh-badge{
+  min-width:22px; height:22px; padding:0 6px; box-sizing:border-box; border-radius:var(--rad-pill);
+  background:var(--amber); color:#fff; font-size:var(--text-xs); font-weight:800; display:grid; place-items:center;
+}
+html.gcse-home .gh-badge[hidden]{display:none}
+html.gcse-home .gh-rail #refTab{margin-top:auto; align-self:flex-start}
+
+html.gcse-home .page{margin-left:max(210px, calc((100vw - 900px) / 2)); margin-right:auto}
+@media (min-width:1330px){ html.gcse-home .page{margin-left:auto} }
+html.gcse-home .masthead{margin:6px 0 22px}
+html.gcse-home .masthead h1{font-size:var(--text-5xl, 40px)}
+html.gcse-home .gh-view[hidden]{display:none}
+
+/* ---------- cards ---------- */
+html.gcse-home .gh-card{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-md);
+  padding:18px 20px; box-shadow:0 1px 3px rgba(0,0,0,.07); min-width:0;
+}
+html.gcse-home .gh-card-title{font-size:var(--text-lg); margin:0 0 10px}
+html.gcse-home .gh-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-top:16px; align-items:start}
+html.gcse-home .gh-eyebrow{
+  font-family:var(--mono); font-size:var(--text-xs); letter-spacing:.14em; text-transform:uppercase;
+  color:var(--amber); margin:0 0 8px;
+}
+html.gcse-home .gh-quiet{color:var(--muted); margin:0 0 6px}
+html.gcse-home .gh-from{font-weight:700; margin:0 0 6px}
+html.gcse-home .gh-topic{font-family:var(--display); font-weight:700; font-size:var(--text-lg); margin:0 0 6px}
+html.gcse-home .gh-more{margin-top:8px}
+html.gcse-home .gh-carry{padding:22px 24px}
+html.gcse-home .gh-carry-link{display:flex; flex-direction:column; gap:4px; text-decoration:none; color:var(--text)}
+html.gcse-home .gh-carry-link b{font-family:var(--display); font-size:var(--text-3xl); line-height:1.2}
+html.gcse-home .gh-carry-link span{color:var(--muted); font-size:var(--text-lg)}
+html.gcse-home .gh-carry-link .gh-carry-go{color:var(--amber); font-weight:800; margin-top:8px}
+html.gcse-home .gh-carry-link:hover .gh-carry-go{text-decoration:underline}
+
+/* one line per lesson inside a card or a topic */
+html.gcse-home .gh-row{
+  display:flex; align-items:center; gap:12px; min-height:44px; padding:8px 10px; margin:0 -10px;
+  border-radius:var(--rad-sm); text-decoration:none; color:var(--text);
+  background:transparent; border:none; font:inherit; text-align:left; width:calc(100% + 20px); cursor:pointer;
+}
+html.gcse-home .gh-row:hover{background:var(--panel-2)}
+html.gcse-home .gh-row-words{flex:1; min-width:0; display:flex; flex-direction:column}
+html.gcse-home .gh-row-words b{font-weight:700}
+html.gcse-home .gh-row-words span{color:var(--muted); font-size:var(--text-sm)}
+html.gcse-home .gh-tick{color:var(--mint); font-weight:800}
+html.gcse-home .gh-go{color:var(--amber); flex:none}
+
+/* ---------- the Learning Map ---------- */
+/* Focus on: at most three cards, one row on a laptop */
+html.gcse-home .gh-focus{margin:0 0 26px}
+html.gcse-home .gh-focus-title{font-size:var(--text-xl); margin:0 0 10px}
+html.gcse-home .gh-focus-row{display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px}
+html.gcse-home .gh-focus-card{
+  display:flex; flex-direction:column; gap:4px; min-width:0; padding:14px 16px 14px 18px;
+  background:var(--panel); border:1px solid var(--line); border-left:5px solid var(--line-2); border-radius:var(--rad-md);
+  color:var(--text); font:inherit; text-align:left; text-decoration:none; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.07);
+}
+html.gcse-home .gh-focus-card:hover{background:var(--panel-2)}
+html.gcse-home .gh-focus-card b{font-family:var(--display); font-size:var(--text-lg); line-height:1.3}
+html.gcse-home .gh-focus-kind{font-family:var(--mono); font-size:var(--text-xs); letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+html.gcse-home .gh-focus-words{color:var(--muted); font-size:var(--text-sm)}
+html.gcse-home .gh-tone-hw{border-left-color:var(--amber)}
+html.gcse-home .gh-tone-hw .gh-focus-kind{color:var(--amber)}
+html.gcse-home .gh-tone-r{border-left-color:#C0392B}
+html.gcse-home .gh-tone-a{border-left-color:#D68910}
+html.gcse-home .gh-focus-more{margin-top:8px}
+
+/* Component 1 and Component 2 */
+html.gcse-home .gh-comp-tabs{display:flex; gap:8px; border-bottom:2px solid var(--line); margin:0 0 16px}
+html.gcse-home .gh-comp-tab{
+  flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:2px; padding:10px 14px 12px; margin-bottom:-2px;
+  background:transparent; border:none; border-bottom:3px solid transparent; color:var(--muted);
+  font:inherit; text-align:left; cursor:pointer;
+}
+html.gcse-home .gh-comp-tab b{font-size:var(--text-lg); color:inherit}
+html.gcse-home .gh-comp-tab span{font-size:var(--text-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+html.gcse-home .gh-comp-tab:hover{color:var(--text)}
+html.gcse-home .gh-comp-tab.on{color:var(--text); border-bottom-color:var(--amber)}
+html.gcse-home .gh-empty{padding:18px 0}
+
+/* the whole paper in three numbers */
+html.gcse-home .gh-overview{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:0 0 14px}
+html.gcse-home .gh-stat{background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-md); padding:12px 14px; display:flex; flex-direction:column; gap:2px; min-width:0}
+html.gcse-home .gh-stat b{font-family:var(--display); font-size:var(--text-3xl); line-height:1.1}
+html.gcse-home .gh-stat b small{font-size:var(--text-md); color:var(--muted); font-weight:600}
+html.gcse-home .gh-stat > span:not(.gh-stat-bar){color:var(--muted); font-size:var(--text-sm)}
+html.gcse-home .gh-stat-bar{display:block; height:6px; border-radius:var(--rad-pill); background:var(--line); overflow:hidden; margin-top:6px}
+html.gcse-home .gh-stat-bar > span{display:block; height:100%; border-radius:inherit}
+html.gcse-home .gh-stat-lesson .gh-stat-bar > span{background:var(--mint)}
+html.gcse-home .gh-stat-rev .gh-stat-bar > span{background:var(--brand)}
+html.gcse-home .gh-stat-conf .gh-stat-bar > span{background:#27AE60}
+
+/* the key, in the same shapes the tiles use */
+html.gcse-home .gh-key{display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; margin:0 0 14px; color:var(--muted); font-size:var(--text-sm)}
+html.gcse-home .gh-key-item{display:inline-flex; align-items:center; gap:6px}
+html.gcse-home .gh-key-tile{width:16px; height:16px; border-radius:4px; border:1.5px solid var(--line-2); background:var(--panel); box-sizing:border-box}
+html.gcse-home .gh-key-bar{width:22px; height:6px; border-radius:var(--rad-pill); background:var(--line); overflow:hidden}
+html.gcse-home .gh-key-bar > span{display:block; width:65%; height:100%; background:var(--mint)}
+
+/* Regions: one per strand, packed into columns when there is room so a
+   short strand does not leave a hole beside a long one */
+html.gcse-home .gh-regions{columns:330px; column-gap:14px}
+html.gcse-home .gh-region{background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-lg); padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); min-width:0; break-inside:avoid; margin:0 0 14px}
+html.gcse-home .gh-region-head{display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:0 2px 10px}
+html.gcse-home .gh-region-head h3{font-family:var(--display); font-size:var(--text-lg); margin:0}
+html.gcse-home .gh-region-head span{color:var(--muted); font-size:var(--text-xs)}
+html.gcse-home .gh-tiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:8px}
+
+/* A tile: coloured by confidence, a bar along the foot for lessons, a
+   badge in the corner for revision. Not rated is the plain card colour. */
+html.gcse-home .gh-tile{
+  position:relative; display:flex; flex-direction:column; gap:4px; min-height:92px; padding:10px 10px 16px;
+  background:var(--panel-2); border:1.5px solid var(--line); border-radius:var(--rad-md); box-sizing:border-box;
+  color:var(--text); font:inherit; text-align:left; cursor:pointer; overflow:hidden;
+  transition:transform .12s, box-shadow .12s;
+}
+html.gcse-home .gh-tile:hover{transform:translateY(-1px); box-shadow:0 3px 10px rgba(0,0,0,.1)}
+html.gcse-home .gh-tile:focus-visible{outline:3px solid var(--brand); outline-offset:2px}
+html.gcse-home .gh-tile.picked{outline:3px solid var(--text); outline-offset:2px}
+html.gcse-home .gh-tile-r, html.gcse-home .gh-key-tile.gh-tile-r{background:color-mix(in srgb, #C0392B 16%, var(--panel)); border-color:#C0392B}
+html.gcse-home .gh-tile-a, html.gcse-home .gh-key-tile.gh-tile-a{background:color-mix(in srgb, #D68910 18%, var(--panel)); border-color:#D68910}
+html.gcse-home .gh-tile-g, html.gcse-home .gh-key-tile.gh-tile-g{background:color-mix(in srgb, #27AE60 18%, var(--panel)); border-color:#27AE60}
+html.gcse-home .gh-tile-top{display:flex; align-items:center; gap:6px; min-height:22px}
+html.gcse-home .gh-tile-num{font-family:var(--mono); font-size:var(--text-xs); font-weight:700; color:var(--muted); margin-right:auto}
+html.gcse-home .gh-tile-name{font-weight:600; font-size:var(--text-sm); line-height:1.3;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
+html.gcse-home .gh-tile-bar{position:absolute; left:0; right:0; bottom:0; height:6px; background:color-mix(in srgb, var(--text) 10%, transparent)}
+html.gcse-home .gh-tile-bar > span{display:block; height:100%; background:var(--mint)}
+html.gcse-home .gh-rev-badge{
+  flex:none; width:22px; height:22px; border-radius:50%; display:inline-grid; place-items:center;
+  background:var(--brand); color:#fff; font-size:13px; font-weight:800; line-height:1;
+}
+html.gcse-home .gh-rev-badge.faded{background:color-mix(in srgb, var(--brand) 35%, var(--panel)); color:var(--text)}
+html.gcse-home .gh-hw-badge{flex:none; font-size:var(--text-2xs); font-weight:700; color:var(--amber-ink); background:var(--amber); border-radius:var(--rad-pill); padding:2px 7px}
+
+/* a topic opened over the map */
+/* .modal centres its words, which suits a question and not a list of lessons */
+.gh-topic-pop{max-width:720px; width:100%; text-align:left}
+.gh-topic-pop .gh-eyebrow{font-family:var(--mono); font-size:var(--text-xs); letter-spacing:.14em; text-transform:uppercase; color:var(--amber); margin:0 0 4px}
+.gh-topic-pop .gh-pop-title{font-size:var(--text-2xl); margin:0 40px 6px 0}
+html.gcse-home .gh-point-body{display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr); gap:6px 28px}
+html.gcse-home .gh-point-body > .gh-part:first-child{grid-row:span 3}
+html.gcse-home .gh-part-title{font-size:var(--text-md); margin:14px 0 4px}
+html.gcse-home .gh-part-sum{color:var(--muted); margin:0 0 8px; font-size:var(--text-sm)}
+html.gcse-home .gh-small{font-size:var(--text-sm); margin-top:8px}
+html.gcse-home .gh-list{margin-top:4px}
+html.gcse-home .gh-mark{font-weight:700; font-size:var(--text-sm); color:var(--muted)}
+html.gcse-home .gh-mark.low{color:var(--red)}
+html.gcse-home .gh-log{min-height:44px}
+html.gcse-home .gh-log.on{border-color:var(--brand); color:var(--text)}
+html.gcse-home .gh-targets .me-fb{margin:0 0 6px}
+
+/* the student's own red, amber and green */
+html.gcse-home .gh-dot{flex:none; width:12px; height:12px; border-radius:50%; background:var(--line-2); display:inline-block}
+html.gcse-home .gh-rag{display:flex; flex-wrap:wrap; gap:8px}
+html.gcse-home .gh-rag-btn{
+  display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 16px;
+  border:1.5px solid var(--line-2); border-radius:var(--rad-pill); background:var(--panel);
+  color:var(--text); font:inherit; font-weight:700; cursor:pointer;
+}
+html.gcse-home .gh-rag-r .gh-dot{background:#C0392B}
+html.gcse-home .gh-rag-a .gh-dot{background:#D68910}
+html.gcse-home .gh-rag-g .gh-dot{background:#27AE60}
+html.gcse-home .gh-rag-btn.on{border-color:var(--text); background:var(--panel-2)}
+
+html.gcse-home .gh-section-title{font-size:var(--text-xl); margin:28px 0 12px}
+
+/* ---------- a phone: the rail is the bar along the bottom ---------- */
+@media (max-width:760px){
+  html.gcse-home .gh-rail{
+    top:auto; left:0; right:0; bottom:0; width:auto; height:auto;
+    flex-direction:row; gap:0; padding:4px 4px calc(4px + env(safe-area-inset-bottom));
+    border-right:none; border-top:1px solid var(--line); overflow:visible;
+  }
+  html.gcse-home .gh-nav{
+    flex:1 1 0; min-width:0; flex-direction:column; gap:2px; padding:6px 2px; min-height:52px;
+    font-size:var(--text-2xs, 11px); text-align:center; justify-content:center; position:relative;
+  }
+  html.gcse-home .gh-nav.on{border-color:transparent; color:var(--amber)}
+  html.gcse-home .gh-label{flex:none}
+  html.gcse-home .gh-badge{position:absolute; top:2px; left:calc(50% + 6px); min-width:18px; height:18px; font-size:10px}
+  /* refreshing a phone is pulling the page down */
+  html.gcse-home .gh-rail #refTab{display:none}
+  html.gcse-home .page{margin-left:auto; padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  /* the map: regions one under another, tiles two across */
+  /* Three full cards filled the first screen of a phone and hid the map
+     itself, so here each one is a single tight row. */
+  html.gcse-home .gh-focus-row{grid-template-columns:1fr; gap:8px}
+  html.gcse-home .gh-focus-card{display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:0 10px; padding:9px 12px 9px 14px}
+  html.gcse-home .gh-focus-card b{grid-column:1; grid-row:1; font-size:var(--text-md)}
+  html.gcse-home .gh-focus-kind{grid-column:2; grid-row:1; align-self:center; font-size:var(--text-2xs); letter-spacing:.04em}
+  html.gcse-home .gh-focus-words{grid-column:1 / -1; grid-row:2; font-size:var(--text-xs)}
+  html.gcse-home .gh-comp-tab{padding:8px 6px 10px}
+  /* the paper's full name wraps to three lines at this width; the number is enough */
+  html.gcse-home .gh-comp-tab span{display:none}
+  html.gcse-home .gh-overview{gap:8px}
+  html.gcse-home .gh-stat{padding:10px}
+  html.gcse-home .gh-stat b{font-size:var(--text-2xl)}
+  html.gcse-home .gh-stat > span:not(.gh-stat-bar){font-size:var(--text-2xs)}
+  html.gcse-home .gh-regions{columns:auto}
+  html.gcse-home .gh-region{padding:12px}
+  html.gcse-home .gh-tiles{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  html.gcse-home .gh-point-body{grid-template-columns:1fr}
+  html.gcse-home .gh-point-body > .gh-part:first-child{grid-row:auto}
+}

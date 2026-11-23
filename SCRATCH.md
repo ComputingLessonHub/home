@@ -3,7 +3,7 @@
 A Coding task can be **Blocks (Scratch)**: the Scratch 3 editor inside the
 lesson. The work saves with the rest of the student's lesson, through the same
 `/api/submit` call and database record as every other task. It needs no new
-Azure resources.
+table, column or serverless function.
 
 ## Where the files are
 
@@ -97,10 +97,6 @@ never given the camera.
 
 ## Still to do outside this repository
 
-- **`/api/submit` (Function App):** refuse a `scratch` answer whose `project`
-  or `own` is over the limits above, so a hand-edited request cannot push a
-  record over 2 MB. The browser already enforces the limits, so this is a
-  backstop, not a fix.
 - **The school's web filter:** check from a student PC that it allows
   `cdn.assets.scratch.mit.edu`. If it does not, copy the library files the
   lessons use onto the site and set `SCRATCH_ASSETS` in `config.js`.

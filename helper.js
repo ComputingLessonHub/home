@@ -163,7 +163,7 @@ function el(tag, cls, text){ const n = document.createElement(tag); if (cls) n.c
 /* Keys written in an answer ("Ctrl + T") are drawn as keys. Done on the
    escaped text, so nothing in an answer can become markup. */
 function keys(text){
-  return esc(text).replace(/\b(Ctrl|Alt|Shift|Space|Enter|Esc|Backspace|Delete|Tab|F\d{1,2})\b(?:\s\+\s(?:Ctrl|Alt|Shift|[A-Z0-9\[\]+\-]|Enter|Space))*|(?<=\s|^)\[(?=\s|$)|(?<=\s|^)\](?=\s|$)/g,
+  return esc(text).replace(/\b(Ctrl|Alt|Shift|Windows|Space|Enter|Esc|Backspace|Delete|Tab|F\d{1,2})\b(?:\s\+\s(?:Ctrl|Alt|Shift|[A-Z0-9\[\]+\-]|Enter|Space))*|(?<=\s|^)\[(?=\s|$)|(?<=\s|^)\](?=\s|$)/g,
     (m) => m.split(/\s\+\s/).map(k => "<kbd>" + k + "</kbd>").join(" + "));
 }
 function mount(holder, pack, opts){
@@ -186,6 +186,15 @@ function mount(holder, pack, opts){
   holder.appendChild(root);
 
   const scroll = () => { log.scrollTop = log.scrollHeight; };
+  /* A reply is shown from its first line, not its last. Jumping to the end
+     of a long set of steps left a student reading from the middle, and
+     looking for where the answer began. If it all fits, that is the same as
+     the bottom; if not, its top sits at the top of the box. */
+  const showFrom = (node) => {
+    if (!node || node.parentNode !== log) return scroll();
+    const top = node.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 8;
+    log.scrollTop = Math.min(top, log.scrollHeight - log.clientHeight);
+  };
 
   /* ---- the helper's turn ----
      Every reply waits behind three dots for a moment that grows with how
@@ -206,8 +215,9 @@ function mount(holder, pack, opts){
         log.appendChild(dots); scroll();
         setTimeout(() => {
           dots.remove();
+          const before = log.children.length;
           try{ draw(); }catch(e){}
-          scroll();
+          showFrom(log.children[before]);
           done();
         }, Math.min(1700, 500 + size * 6));
       }, 250);
@@ -216,7 +226,10 @@ function mount(holder, pack, opts){
   function bubble(who, node){
     const b = el("div", "hp-msg hp-" + who);
     if (typeof node === "string") b.textContent = node; else b.appendChild(node);
-    log.appendChild(b); scroll();
+    log.appendChild(b);
+    /* What a student sends goes to the bottom, where they expect it; the
+       helper's own replies are placed by botTurn, from their first line. */
+    if (who === "me") scroll();
     return b;
   }
   function chips(list, label){
@@ -238,7 +251,6 @@ function mount(holder, pack, opts){
     const ol = el("ol", "hp-steps");
     e.steps.forEach(s => { const li = el("li"); li.innerHTML = keys(s); ol.appendChild(li); });
     card.appendChild(ol);
-    if (e.card) card.appendChild(el("div", "hp-cue", "Tutorial #" + e.card + " has a cue card and video for this."));
     const acts = el("div", "hp-acts");
     const good = el("button", "hp-act", "That helped");
     const bad = el("button", "hp-act", e.fix && e.fix.length ? "Still not working" : "Not quite");
@@ -250,7 +262,6 @@ function mount(holder, pack, opts){
     });
     bad.addEventListener("click", () => {
       acts.remove(); mark(e.id, false);
-      tell("not-quite", e.id);
       botTurn(e.fix && e.fix.length ? e.fix.join(" ").length : 120, () => { if (e.fix && e.fix.length) fixes(e); else unsure([]); });
     });
     card.appendChild(acts);
@@ -287,44 +298,9 @@ function mount(holder, pack, opts){
     bubble("bot", box);
   }
   function askTeacher(){
-    const sent = tell("still-stuck", state.last);
     const words = opts.teacherWords ||
-      ((sent ? "I've sent your question to your teacher, so they can teach me the answer. " : "") +
-       "Put your hand up and show your teacher what you asked. While you wait, try Ctrl + Z to undo the last thing, and Ctrl + D to clear any selection.");
+      ("Put your hand up and show your teacher what you asked. While you wait, try Ctrl + Z to undo the last thing, and Ctrl + D to clear any selection.");
     botTurn(words.length, () => bubble("bot", words));
-  }
-
-  /* ---- passing a question on ----
-     What the helper could not answer goes to the teacher, through the
-     help-ask action, filed against the lesson and the task it was asked in,
-     so it shows under that task in the builder and the answers file can
-     learn the words students really use. Only the question, what it was
-     matched to and why it is being sent: never a name. Only for a
-     signed-in student, because the class is read from their sign-in; never
-     in offline mode; and never from help.html, which belongs to no lesson
-     and so to no task anybody would read it under. One send per question,
-     whichever reason comes first. */
-  let asked = "";
-  const sentFor = new Set();
-  function canTell(){
-    const hub = window.HUB || {};
-    let token = "";
-    try{ token = localStorage.getItem("hub_token") || ""; }catch(e){}
-    return !hub.OFFLINE && !!hub.API && hub.API.indexOf("PASTE_") !== 0 && !!token && !!asked && !!opts.lesson;
-  }
-  function tell(how, matched){
-    if (!canTell()) return false;
-    const key = asked.toLowerCase();
-    if (sentFor.has(key)) return true;
-    sentFor.add(key);
-    let token = "";
-    try{ token = localStorage.getItem("hub_token") || ""; }catch(e){}
-    fetch(window.HUB.API + "/api/teacher/help-ask", { method: "POST", keepalive: true,
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-      body: JSON.stringify({ question: asked, matched: matched || "", how, topic: pack.topic || "photoshop",
-                             lesson: opts.lesson, task: opts.task || "" })
-    }).catch(() => {});
-    return true;
   }
 
   /* what was asked and how it went, in this browser only */
@@ -349,11 +325,9 @@ function mount(holder, pack, opts){
     const t = String(text || "").trim();
     if (!t) return;
     bubble("me", t);
-    asked = t.slice(0, 200);
     const r = reply(ix, state, t);
     if (!r) return;
     note(t, r.e ? r.e.id : null, r.kind);
-    if (r.kind === "unsure") tell("unsure", null);
     const size = r.kind === "say" ? r.text.length : r.kind === "answer" ? sizeOf(r.e)
                : r.kind === "fixes" ? (r.e.fix || []).join(" ").length : 80;
     botTurn(size, () => {
@@ -368,7 +342,9 @@ function mount(holder, pack, opts){
 
   botTurn(String(pack.greeting || "").length, () => {
     bubble("bot", pack.greeting);
-    log.appendChild(chips((pack.starters || []).map(id => ix.byId[id]), "People often ask:"));
+    /* A few to start from, not the whole list: a wall of buttons before
+       anything has been typed was more than anyone read. */
+    log.appendChild(chips((pack.starters || []).slice(0, 4).map(id => ix.byId[id]), "People often ask:"));
   });
   return { ask, focus: () => input.focus() };
 }

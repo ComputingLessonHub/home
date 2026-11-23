@@ -9,6 +9,8 @@
 <title>Viewing student work</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="motion.css">
+<script src="motion.js"></script>
 <script src="icons.js"></script>
 <script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
 <script src="config.js"></script>
@@ -27,7 +29,8 @@
   <span class="grow"></span>
   <div class="subtabs worktabs">
     <button class="on" id="tabWork">View work</button>
-    <button id="tabProgress">Markbook</button>
+    <button id="tabProgress">Mark book</button>
+    <button id="tabGlance" hidden>At a glance</button>
   </div>
   <button class="btn-ghost iconbtn" id="setBtn" title="Settings">&#9881;&#65038;</button>
 </div>
@@ -87,6 +90,7 @@
       <!-- whose work it is, on the heading's own line, to leave the room for
            the boxes -->
       <h3 class="fbhead">Feedback <span id="fbWho"></span></h3>
+      <div class="cover-facts-box" id="coverFacts" hidden></div>
       <!-- Practice only: a sandbox is several programs and feedback belongs
            to one of them, so the boxes below say which. It follows whatever
            is open in the frame, and opens one when it is changed here. -->
@@ -148,11 +152,27 @@
   </div>
 </div>
 
+<!-- ================= a revision resource, a class at a time =================
+     Home learning holding a Revision resource task: everyone's on one
+     screen, each with Done and Redo, so a class is checked without opening
+     thirty pieces of work one after another. -->
+<div id="glancePane" class="workwrap glancepane" hidden>
+  <div class="glance-bar">
+    <p class="glance-stats" id="glanceStats"></p>
+    <span class="grow"></span>
+    <button class="btn-ghost" id="glanceToCheck" aria-pressed="false">To check only</button>
+    <button class="btn-ghost" id="glanceBin">Recycle bin</button>
+  </div>
+  <p class="hint" id="glanceMsg" role="status"></p>
+  <div class="glance-grid" id="glanceGrid"></div>
+</div>
+
 <div class="modal-back" id="mBack" hidden><div class="modal" id="mBox"></div></div>
 
 <script src="menus.js"></script>
 <script src="settings.js"></script>
 <script src="shortmatch.js"></script>
+<script src="coverwork.js"></script>
 <script src="ordermarks.js"></script>
 <script src="progressmath.js"></script>
 <script src="voice.js"></script>
@@ -292,6 +312,7 @@ async function boot(){
     if (markingTest()) $("viewMode").hidden = true;
     roster = students.sort(byUsername);
     rows = work;
+    await addGuests();
     if (!PRACTICE) await loadMarks();
     if (!PRACTICE) lockedPages = await fetchLocks(lessonJson);
     if (PRACTICE){
@@ -307,11 +328,15 @@ async function boot(){
       document.title = "Student work \u00b7 " + (lessonJson && lessonJson.title ? lessonJson.title : lessonId);
     }
     if (!PRACTICE) paintSecondTab();
+    if (!PRACTICE && reviseTasks().length){
+      $("tabGlance").hidden = false;
+      await loadRevisionCounts();
+    }
     /* Never held up for this: it is a second fetch on top of the ones the
        markbook already needed, and the table above it is worth showing
        whether or not it ever arrives. An assessment has the markbook in
        place of Progress, and nothing to compare against a sibling lesson. */
-    if (!PRACTICE && !markbookMode()) loadComparison().then(() => { if (!PRACTICE) paintProgress(); });
+    if (!PRACTICE && !markbookMode() && !homeLearning()) loadComparison().then(() => { if (!PRACTICE) paintProgress(); });
     /* Opened on one student, from a class list or the username search: start
        on them rather than on whoever is first alphabetically. */
     const asked = (qs.get("student") || "").toLowerCase();
@@ -422,6 +447,24 @@ async function fetchWork(){
       data: window.progressMath.withMarkingTicks(
         window.progressMath.withTeacherEdits(row.data, row.feedback), row.feedback) }));
 }
+/* Students who came in by Sign-in backup on a cover lesson. They have no
+   account, so they are put in the class for this page only, after everyone who
+   does, and from here on the list, the frame and the mark book treat them as
+   anybody else. A cover lesson with no answer here simply has nobody extra. */
+async function addGuests(){
+  if (PRACTICE || !lessonJson || !lessonJson.cover) return;
+  try{
+    const r = await fetch(API + "/api/teacher/guest-work?lesson=" + encodeURIComponent(lessonId) +
+                          "&group=" + encodeURIComponent(cls), { headers: H(), cache:"no-store" });
+    if (!r.ok) return;
+    ((await r.json()).rows || []).forEach(g => {
+      const username = "guest:" + g.id;
+      roster.push({ username: username, display_name: g.name, guest: true });
+      rows.push({ username: username, display_name: g.name, data: g.data, raw: g.data,
+                  feedback: "", updated_at: g.saved });
+    });
+  }catch(e){}
+}
 /* What has been marked so far. Pulled out of boot so Refresh can ask for it
    again: a colleague marking the same class in the next room is exactly the
    sort of thing a teacher presses Refresh to see. */
@@ -479,6 +522,7 @@ async function refreshWork(){
     roster = students.sort(byUsername);
     rows = work;
     if (lesson) lessonJson = lesson;
+    await addGuests();
     if (!PRACTICE) await loadMarks();
     if (!PRACTICE) lockedPages = await fetchLocks(lessonJson);
     /* Back to the same student, by name rather than by position: somebody
@@ -503,17 +547,24 @@ on("refreshWork", "click", refreshWork);
    not have to wait for the work to arrive before they can say so. */
 /* An assessment's Markbook button in the console asks for "markbook";
    either word opens whichever of the two this lesson has. */
-let wantedTab = (qs.get("tab") === "progress" || qs.get("tab") === "markbook") ? "progress" : "work";
+let wantedTab = (qs.get("tab") === "progress" || qs.get("tab") === "markbook") ? "progress"
+              : qs.get("tab") === "glance" ? "glance" : "work";
 function tab(which){
-  const progress = which === "progress";
-  wantedTab = progress ? "progress" : "work";
+  /* At a glance only exists for home learning with a revision resource in
+     it, so asking for it anywhere else is View work. */
+  if (which === "glance" && lessonJson && !reviseTasks().length) which = "work";
+  const progress = which === "progress", glance = which === "glance";
+  wantedTab = which;
   $("tabProgress").classList.toggle("on", progress);
-  $("tabWork").classList.toggle("on", !progress);
+  $("tabGlance").classList.toggle("on", glance);
+  $("tabWork").classList.toggle("on", !progress && !glance);
   if (!$("loadPane").hidden) return;      // nothing to show yet
   const mb = markbookMode();
   $("progressPane").hidden = !progress || mb;
   $("markbookPane").hidden = !progress || !mb;
-  $("workPane").hidden = progress;
+  $("glancePane").hidden = !glance;
+  $("workPane").hidden = progress || glance;
+  if (glance){ paintGlance(); return; }
   /* Drawn again on the way in, because marking on the other tab changes
      what it says: a mark saved there is a mark here. */
   if (progress && mb) paintMarkbookPane();
@@ -521,8 +572,248 @@ function tab(which){
   if (!progress && !framedYet) showStudent(idx);
 }
 on("tabProgress", "click", () => tab("progress"));
+on("tabGlance", "click", () => tab("glance"));
 on("tabWork", "click", () => tab("work"));
 tab(wantedTab);
+
+/* ---------------- a revision resource, at a glance ----------------
+   Everything here reads what is already fetched (rows, roster) apart from
+   how often each student has revised with it, which lives in their own
+   __revision row and is fetched once. Done and Redo write the feedback
+   through revise-check; Clear photos moves them to the recycle bin. */
+const REVISION_ID = "__revision";
+let revisionCounts = {};      // username -> { task id: { n, last } }
+let glanceToCheck = false;
+function reviseTasks(){
+  const out = [];
+  const walk = (list) => (list || []).forEach(b => {
+    if (!b) return;
+    if (b.type === "revise") out.push(b);
+    if (Array.isArray(b.blocks)) walk(b.blocks);
+  });
+  if (lessonJson) walk(lessonJson.blocks);
+  return out;
+}
+async function loadRevisionCounts(){
+  revisionCounts = {};
+  try{
+    const r = await fetch(API + "/api/teacher/work?lesson=" + encodeURIComponent(REVISION_ID) +
+                          "&group=" + encodeURIComponent(cls), { headers: H(), cache:"no-store" });
+    if (!r.ok) return;
+    ((await r.json()).rows || []).forEach(row => {
+      const mine = row.data && row.data[lessonId];
+      if (mine && typeof mine === "object") revisionCounts[row.username] = mine;
+    });
+  }catch(e){}
+}
+function feedbackOf(row){
+  let f = {};
+  try{ f = JSON.parse((row && row.feedback) || "{}") || {}; }catch(e){ f = {}; }
+  return (f && typeof f === "object") ? f : {};
+}
+const KIND_NAMES = { cards: "Flashcards", quiz: "Quiz questions", mindmap: "Mind map", poster: "Poster", photo: "Photo of paper work" };
+function paintGlance(){
+  const tasks = reviseTasks();
+  const grid = $("glanceGrid");
+  grid.innerHTML = "";
+  if (!tasks.length) return;
+  const t = tasks[0];
+  let done = 0, redo = 0, toCheck = 0, none = 0;
+  /* What has come in first; nothing handed in is the least to look at. */
+  const madeIt = (st) => { const r = rows.find(x => x.username === st.username); return !!(r && r.raw && r.raw[t.id] && r.raw[t.id].kind); };
+  roster.slice().sort((a, b) => (madeIt(b) ? 1 : 0) - (madeIt(a) ? 1 : 0)).forEach(st => {
+    const row = rows.find(r => r.username === st.username);
+    const v = row && row.raw ? row.raw[t.id] : null;
+    const made = !!(v && v.kind);
+    const check = feedbackOf(row).check || "";
+    if (!made) none++;
+    else if (check === "done") done++;
+    else if (check === "redo") redo++;
+    else toCheck++;
+    if (glanceToCheck && (!made || check)) return;
+    grid.appendChild(glanceCard(st, row, t, v, check));
+  });
+  $("glanceStats").textContent = toCheck + " to check · " + done + " done · " + redo + " to redo · " + none + " not started";
+  if (!grid.children.length)
+    grid.appendChild(el("p","hint", glanceToCheck ? "Nothing left to check." : "Nobody in this class yet."));
+}
+function glanceCard(st, row, t, v, check){
+  const card = el("article","glance-card" + (check ? " is-" + check : ""));
+  const head = el("div","glance-head");
+  head.appendChild(el("b","", st.display_name || st.username));
+  const kind = v && v.kind;
+  head.appendChild(el("span","glance-kind", kind ? KIND_NAMES[kind] || kind : "Not started"));
+  card.appendChild(head);
+
+  /* What they made, small enough for a class to fit on one screen. A
+     click opens it in View work, the whole thing, at their page. */
+  const look = el("button","glance-look");
+  look.type = "button";
+  look.title = "Open their work";
+  if (kind === "photo" && Array.isArray(v.photos) && v.photos.length){
+    v.photos.forEach(src => { const im = el("img"); im.src = src; im.alt = "Their photo"; look.appendChild(im); });
+  } else if (kind === "photo" && v.binned){
+    look.appendChild(el("p","glance-words", "Photos cleared away " + niceSaved(v.binned) + "."));
+  } else if (kind === "poster" && v.poster && v.poster.img){
+    const im = el("img"); im.src = v.poster.img; im.alt = "Their poster"; look.appendChild(im);
+  } else if (kind === "cards" || kind === "quiz"){
+    const list = (kind === "cards" ? v.cards : v.quiz) || [];
+    const full = list.filter(x => x && String(x.f || x.q || "").trim() && String(x.b || x.a || "").trim());
+    look.appendChild(el("p","glance-words", full.length + (kind === "cards" ? (full.length === 1 ? " card" : " cards") : (full.length === 1 ? " question" : " questions"))));
+    full.slice(0, 3).forEach(x => look.appendChild(el("p","glance-line", (x.f || x.q) + " → " + (x.b || x.a))));
+  } else if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes)){
+    const nodes = v.map.nodes;
+    const root = nodes.find(n => n.parent === null);
+    look.appendChild(el("p","glance-words", (root && root.text) || "Mind map"));
+    nodes.filter(n => root && n.parent === root.id).slice(0, 5)
+      .forEach(n => look.appendChild(el("p","glance-line", "• " + n.text)));
+    look.appendChild(el("p","glance-line", (nodes.length - 1) + " boxes in all"));
+  } else {
+    look.appendChild(el("p","glance-words", kind ? "Started, nothing in it yet" : "Nothing handed in yet"));
+  }
+  look.addEventListener("click", () => {
+    const at = roster.findIndex(x => x.username === st.username);
+    if (at >= 0) idx = at;
+    tab("work");
+    showStudent(idx);
+  });
+  card.appendChild(look);
+
+  /* How often they have revised from it. Only a digital one can say: a
+     sheet of paper is revised from at the kitchen table. */
+  const counted = revisionCounts[st.username] && revisionCounts[st.username][t.id];
+  const n = counted ? Number(counted.n) || 0 : 0;
+  card.appendChild(el("p","glance-count",
+    kind === "photo" ? "Revising on paper is not counted"
+    : !kind ? ""
+    : n ? "Revised with it " + n + (n === 1 ? " time" : " times") + ", last " + niceSaved(counted.last)
+    : "Not revised with it yet"));
+
+  if (kind && !st.guest){
+    const btns = el("div","glance-btns");
+    const doneBtn = el("button","btn-ghost glance-done" + (check === "done" ? " on" : ""), "✓ Done");
+    const redoBtn = el("button","btn-ghost glance-redo" + (check === "redo" ? " on" : ""), "Redo");
+    [doneBtn, redoBtn].forEach(btn => { btn.type = "button"; });
+    doneBtn.setAttribute("aria-pressed", String(check === "done"));
+    redoBtn.setAttribute("aria-pressed", String(check === "redo"));
+    /* Pressed again, it takes the mark back off. */
+    doneBtn.addEventListener("click", () => setCheck(st, row, check === "done" ? "" : "done", card));
+    redoBtn.addEventListener("click", () => setCheck(st, row, check === "redo" ? "" : "redo", card));
+    btns.appendChild(doneBtn); btns.appendChild(redoBtn);
+    if (kind === "photo" && Array.isArray(v.photos) && v.photos.length){
+      const bin = el("button","btn-ghost glance-binit", "Clear photos");
+      bin.type = "button";
+      bin.title = "Move their photos to the recycle bin. They are kept there for 30 days.";
+      bin.addEventListener("click", () => binPhotos(st, row, t, bin));
+      btns.appendChild(bin);
+    }
+    card.appendChild(btns);
+  }
+  return card;
+}
+function glanceSay(text){ $("glanceMsg").textContent = text || ""; }
+async function setCheck(st, row, check, card){
+  card.querySelectorAll(".glance-btns button").forEach(b => { b.disabled = true; });
+  try{
+    const r = await fetch(API + "/api/teacher/revise-check", { method: "POST", headers: HJ(),
+      body: JSON.stringify({ username: st.username, lesson: lessonId, check }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "That did not save. Try again.");
+    const f = feedbackOf(row);
+    if (check) f.check = check; else delete f.check;
+    if (row) row.feedback = JSON.stringify(f);
+    else rows.push({ username: st.username, display_name: st.display_name, data: {}, raw: {}, feedback: JSON.stringify(f) });
+    glanceSay("");
+    paintGlance();
+  }catch(e){
+    glanceSay(e.message);
+    card.querySelectorAll(".glance-btns button").forEach(b => { b.disabled = false; });
+  }
+}
+async function binPhotos(st, row, t, btn){
+  btn.disabled = true;
+  try{
+    const r = await fetch(API + "/api/teacher/bin-photos", { method: "POST", headers: HJ(),
+      body: JSON.stringify({ username: st.username, lesson: lessonId, task: t.id }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Those photos could not be cleared. Try again.");
+    const v = Object.assign({}, row.raw[t.id], { photos: [], binned: d.at });
+    row.raw = Object.assign({}, row.raw, { [t.id]: v });
+    row.data = Object.assign({}, row.data, { [t.id]: v });
+    const f = feedbackOf(row);
+    f.binned = Object.assign({}, f.binned || {}, { [t.id]: d.at });
+    row.feedback = JSON.stringify(f);
+    glanceSay((st.display_name || st.username) + "'s photos are in the recycle bin for 30 days.");
+    paintGlance();
+  }catch(e){
+    glanceSay(e.message);
+    btn.disabled = false;
+  }
+}
+async function openBin(){
+  let d;
+  try{
+    const r = await fetch(API + "/api/teacher/photo-bin?group=" + encodeURIComponent(cls), { headers: H(), cache:"no-store" });
+    d = await r.json();
+    if (!r.ok) throw new Error(d.error || "The recycle bin could not be opened.");
+  }catch(e){ glanceSay(e.message); return; }
+  const mine = (d.rows || []).filter(x => x.lesson === lessonId);
+  openModal(box => {
+    box.classList.add("glance-binbox");
+    box.appendChild(el("h2","", "Recycle bin"));
+    box.appendChild(el("p","modal-text",
+      "Photos cleared away from this home learning. Each is emptied for good " + (d.days || 30) + " days after it was cleared."));
+    if (!mine.length){ box.appendChild(el("p","hint", "The recycle bin is empty.")); return; }
+    const list = el("div","glance-binlist");
+    mine.forEach(item => {
+      const line = el("div","glance-binrow");
+      const gone = new Date(new Date(item.at).getTime() + (d.days || 30) * 86400000);
+      const left = Math.max(0, Math.ceil((gone - Date.now()) / 86400000));
+      const who = el("div","glance-binwho");
+      who.appendChild(el("b","", item.name || item.username));
+      who.appendChild(el("span","hint", " cleared " + niceSaved(item.at) + ", " + left + (left === 1 ? " day" : " days") + " left"));
+      line.appendChild(who);
+      const peek = el("button","btn-ghost", "View");
+      const back = el("button","btn-ghost", "Restore");
+      const rid = el("button","btn-ghost", "Empty now");
+      [peek, back, rid].forEach(b => { b.type = "button"; });
+      const pics = el("div","glance-binpics");
+      peek.addEventListener("click", async () => {
+        if (pics.children.length){ pics.innerHTML = ""; return; }
+        const r = await fetch(API + "/api/teacher/photo-bin?id=" + item.id, { headers: H(), cache:"no-store" });
+        const got = await r.json().catch(() => ({}));
+        (got.photos || []).forEach(src => { const im = el("img"); im.src = src; im.alt = "Cleared photo"; pics.appendChild(im); });
+      });
+      const act = async (what) => {
+        back.disabled = rid.disabled = true;
+        const r = await fetch(API + "/api/teacher/photo-bin", { method: "POST", headers: HJ(),
+          body: JSON.stringify({ id: item.id, [what]: true }) });
+        const got = await r.json().catch(() => ({}));
+        if (!r.ok){ line.appendChild(el("p","hint", got.error || "That did not work. Try again.")); back.disabled = rid.disabled = false; return; }
+        line.remove();
+        if (what === "restore"){
+          rows = await fetchWork();
+          paintGlance();
+        }
+      };
+      back.addEventListener("click", () => act("restore"));
+      rid.addEventListener("click", () => act("remove"));
+      const btns = el("div","glance-btns");
+      btns.appendChild(peek); btns.appendChild(back); btns.appendChild(rid);
+      line.appendChild(btns);
+      line.appendChild(pics);
+      list.appendChild(line);
+    });
+    box.appendChild(list);
+  });
+}
+on("glanceToCheck", "click", () => {
+  glanceToCheck = !glanceToCheck;
+  $("glanceToCheck").setAttribute("aria-pressed", String(glanceToCheck));
+  $("glanceToCheck").classList.toggle("on", glanceToCheck);
+  paintGlance();
+});
+on("glanceBin", "click", openBin);
 
 /* ---------------- the markbook ----------------
    An assessment, standard or practical, has the markbook where a lesson has
@@ -535,6 +826,75 @@ function markbookMode(){
 }
 function paintSecondTab(){
   if (markbookMode()) paintMarkbookPane(); else paintProgress();
+}
+
+/* ---------------- home learning's mark book ----------------
+   The lesson mark book below with the question asked first put first: who has
+   done it? Nobody is in the room to see, so that is what a teacher opens it
+   for, and the marks come after. */
+function homeLearning(){
+  return !PRACTICE && !!(lessonJson && lessonJson.homework && !lessonJson.assessment &&
+                         !lessonJson.practical && !lessonJson.cover);
+}
+/* Finish is never held back, so a student can press it on an empty page, and
+   that is not home learning done. A lesson that is only there to be read has
+   nothing to fill in, so there pressing Finish is all it can ask for. */
+function homeLearningState(data){
+  const pm = window.progressMath;
+  const finished = !!(data && data.__done);
+  const began = pm.hasWork(lessonJson, data);
+  if (finished && (began || !pm.asksForWork(lessonJson)))
+    return { key:"done", label:"Completed", rank:3, began:true };
+  if (began) return { key:"started", label:"Started", rank:2, began:true };
+  if (finished) return { key:"empty", label:"Finished, nothing done", rank:1, began:false };
+  return { key:"none", label:"Not started", rank:0, began:false };
+}
+/* When they last saved. The work carries it, stamped on the student's own
+   computer; the row's updated_at moves when a teacher saves feedback too. */
+function lastSavedAt(data){ return (data && data.__saved) || ""; }
+function niceSaved(iso){
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return "";
+  return d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" }) + ", " +
+         String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+}
+/* Goes before the one on screen, kept by Retake on the student's summary as
+   { got, max, at } under __tries. The work in the row is always the newest
+   go, so the Marks column is that, and these only add to it. */
+function earlierGoes(data){
+  return (data && Array.isArray(data.__tries)) ? data.__tries.filter(t => t && typeof t.got === "number") : [];
+}
+/* A go only counts once something was done in it: a retake nobody has
+   started yet is the earlier goes and nothing more. */
+function triesTaken(data, state){
+  return earlierGoes(data).length + (state && state.began ? 1 : 0);
+}
+let homeLearningAllGoes = false;     // earlier goes shown under each mark
+function allGoesToggle(){
+  const sw = el("button","pace-switch progress-ext" + (homeLearningAllGoes ? " on" : ""));
+  sw.type = "button";
+  sw.setAttribute("role", "switch");
+  sw.setAttribute("aria-checked", homeLearningAllGoes ? "true" : "false");
+  sw.title = "Show every score, not just the most recent one";
+  sw.appendChild(el("span","pace-switch-words", "Earlier goes"));
+  sw.appendChild(el("span","pace-knob"));
+  sw.addEventListener("click", () => { homeLearningAllGoes = !homeLearningAllGoes; paintProgress(); });
+  return sw;
+}
+let homeLearningShowing = "all";     // all, done or not
+function homeLearningShows(state){
+  return homeLearningShowing === "all" ||
+         (homeLearningShowing === "done") === (state.key === "done");
+}
+function homeLearningPills(row, marks){
+  const done = roster.filter(st => marks[st.username].state.key === "done").length;
+  [["all","Everyone",roster.length], ["done","Completed",done], ["not","Not completed",roster.length - done]].forEach(p => {
+    const pill = el("button","progress-pill" + (homeLearningShowing === p[0] ? " on" : ""), p[1] + " " + p[2]);
+    pill.type = "button";
+    pill.setAttribute("aria-pressed", String(homeLearningShowing === p[0]));
+    pill.addEventListener("click", () => { homeLearningShowing = p[0]; paintProgress(); });
+    row.appendChild(pill);
+  });
 }
 function paintMarkbookPane(){
   if (!window.markbook) return;
@@ -675,6 +1035,10 @@ function paintProgress(){
   const openTasks = allTasks.filter(t => !lockedPages.has(t.pageIndex));
   const hasExt = openTasks.some(t => t.extension);
   const tasks = openTasks.filter(t => progressShowExt || !t.extension);
+  /* Home learning with nothing in it that marks itself still has a class to
+     account for, so it carries on where a lesson stops here. */
+  const hl = homeLearning();
+  $("progressPane").classList.toggle("hlbook", hl);
   filters.innerHTML = ""; table.innerHTML = "";
 
   /* the row over the table: which tasks, at one end; the spreadsheet's
@@ -683,13 +1047,13 @@ function paintProgress(){
   const tools = el("div","mbtools");
   const full = el("button","btn-ghost iconbtn progress-full-btn","");
   full.innerHTML = window.hubUI ? window.hubUI.icon("open", 17) : "⛶";
-  full.title = "Show the markbook full screen";
-  full.setAttribute("aria-label", "Show the markbook full screen");
+  full.title = "Show the mark book full screen";
+  full.setAttribute("aria-label", "Show the mark book full screen");
   full.addEventListener("click", openProgressFullscreen);
   filters.appendChild(left);
   filters.appendChild(tools);
   const hint = $("progressHint");
-  if (!tasks.length){
+  if (!tasks.length && !hl){
     tools.appendChild(full);
     msg.textContent = !openTasks.length
       ? (allTasks.length ? "Every page with a scored task on it is still locked for this class."
@@ -701,11 +1065,12 @@ function paintProgress(){
     if (hint) hint.hidden = true;
     return;
   }
-  msg.textContent = "";
+  msg.textContent = tasks.length ? "" : "Nothing in this home learning marks itself, so there are no scores to show.";
   if (hint) hint.hidden = false;
   const labels = [...new Set(tasks.map(t => t.label))];
-  /* Only worth offering when there is more than one kind to choose between. */
-  if (labels.length > 1){
+  /* Only worth offering when there is more than one kind to choose between.
+     Home learning has its own pills in this place. */
+  if (labels.length > 1 && !hl){
     labels.forEach(label => {
       const pill = el("button","progress-pill" + (progressPicked.has(label) ? " on" : ""), label);
       pill.type = "button";
@@ -735,8 +1100,12 @@ function paintProgress(){
       perTask[t.id] = sc;
       gotSum += sc.got; maxSum += sc.max;
     });
-    marks[st.username] = { data: data, perTask: perTask, total: { got: gotSum, max: maxSum } };
+    marks[st.username] = { data: data, perTask: perTask, total: { got: gotSum, max: maxSum },
+                           state: hl ? homeLearningState(data) : null };
   });
+  if (hl) homeLearningPills(left, marks);
+  /* Only offered once somebody has retaken it, so there is something to show. */
+  if (hl && shown.length && roster.some(st => earlierGoes(marks[st.username].data).length)) left.appendChild(allGoesToggle());
 
   const copyAll = el("button","btn-ghost bmini2","Copy all");
   copyAll.type = "button";
@@ -753,11 +1122,15 @@ function paintProgress(){
   tools.appendChild(excel);
   tools.appendChild(full);
 
-  const sorted = roster.slice().sort((a, b) => {
+  const sorted = roster.filter(st => !hl || homeLearningShows(marks[st.username].state)).sort((a, b) => {
     const k = progressSort.key, d = progressSort.dir;
     let x, y;
     if (k === "username"){ x = a.username || ""; y = b.username || ""; }
     else if (k === "displayName"){ x = a.display_name || ""; y = b.display_name || ""; }
+    else if (k === "state"){ x = marks[a.username].state.rank; y = marks[b.username].state.rank; }
+    else if (k === "saved"){ x = lastSavedAt(marks[a.username].data); y = lastSavedAt(marks[b.username].data); }
+    else if (k === "tries"){ x = triesTaken(marks[a.username].data, marks[a.username].state);
+                             y = triesTaken(marks[b.username].data, marks[b.username].state); }
     else if (k === "total"){ x = marks[a.username].total.got; y = marks[b.username].total.got; }
     else { x = marks[a.username].perTask[k] ? marks[a.username].perTask[k].got : -1;
            y = marks[b.username].perTask[k] ? marks[b.username].perTask[k].got : -1; }
@@ -777,8 +1150,10 @@ function paintProgress(){
      task never merges into its page's group: it is stamped with its own
      title in quantifiableTasks, so the two never look like one run. The
      three columns before them have no page, so one blank cell spans them. */
+  /* Home learning with no scores has no Marks column to fill. */
+  const showTotal = !hl || shown.length > 0;
   const nameBlank = el("th","pcol-page pcol-lead");
-  nameBlank.colSpan = 3;
+  nameBlank.colSpan = 2 + (hl ? 3 : 0) + (showTotal ? 1 : 0);
   rowPage.appendChild(nameBlank);
   let i = 0;
   while (i < shown.length){
@@ -806,7 +1181,12 @@ function paintProgress(){
   };
   rowTask.appendChild(head("Username", "username", "pcol-name"));
   rowTask.appendChild(head("Display name", "displayName"));
-  rowTask.appendChild(head("Marks", "total", "pcol-total"));
+  if (hl){
+    rowTask.appendChild(head("Status", "state"));
+    rowTask.appendChild(head("Last saved", "saved"));
+    rowTask.appendChild(head("Tries", "tries", "", "How many goes they have had, counting Retake"));
+  }
+  if (showTotal) rowTask.appendChild(head("Marks", "total", "pcol-total"));
   shown.forEach(t => {
     /* The type is what fits in the column; the page row above already says
        where it is, so the full title is left for a hover rather than
@@ -841,9 +1221,37 @@ function paintProgress(){
     name.appendChild(open);
     name.dataset.copy = st.display_name || "";
     tr.appendChild(name);
-    const total = el("td","pcol-total", m.total.max ? m.total.got + " / " + m.total.max : "");
-    total.dataset.copy = m.total.max ? String(m.total.got) : "";
-    tr.appendChild(total);
+    /* Nought out of ten is somebody who got them all wrong, which is not the
+       same thing as somebody who never opened it. */
+    const scored = !!m.total.max && (!hl || m.state.began);
+    if (hl){
+      const status = el("td","");
+      status.appendChild(el("span","hlstate " + m.state.key, m.state.label));
+      status.dataset.copy = m.state.label;
+      tr.appendChild(status);
+      tr.appendChild(el("td","hlsaved", niceSaved(lastSavedAt(m.data))));
+      const n = triesTaken(m.data, m.state);
+      const tries = el("td","hltries", n ? String(n) : "");
+      tries.dataset.copy = n ? String(n) : "";
+      tr.appendChild(tries);
+    }
+    if (showTotal){
+      const total = el("td","pcol-total", scored ? m.total.got + " / " + m.total.max : "");
+      total.dataset.copy = scored ? String(m.total.got) : "";
+      /* Earlier goes under the newest, oldest first, so the row reads as how
+         they got there. Left out of the copy: it is the newest mark. */
+      const before = hl && homeLearningAllGoes ? earlierGoes(m.data) : [];
+      if (before.length){
+        const list = el("div","hlgoes");
+        before.forEach((g, gi) => {
+          const line = el("span","", "Go " + (gi + 1) + ": " + g.got + " / " + g.max);
+          if (g.at) line.title = niceSaved(g.at);
+          list.appendChild(line);
+        });
+        total.appendChild(list);
+      }
+      tr.appendChild(total);
+    }
     shown.forEach(t => {
       const sc = m.perTask[t.id];
       const td = el("td","progresscell mbtick");
@@ -865,6 +1273,8 @@ function paintProgress(){
     });
     tbody.appendChild(tr);
   });
+  if (hl && !sorted.length) msg.textContent = homeLearningShowing === "done"
+    ? "Nobody has completed it yet." : "Everyone has completed it.";
   if (sheet) sheet.selectable(table);
   paintProgressStats(shown, marks);
 }
@@ -884,12 +1294,22 @@ function extToggle(){
    is on spelled out, because a spreadsheet has no row of page names above. */
 function saveLessonMarkbook(shown, marks){
   const sheet = window.markbook && window.markbook.sheet;
-  const head = ["Username", "Display name", "Marks", "Out of"];
+  const hl = homeLearning();
+  const head = ["Username", "Display name"].concat(hl ? ["Status", "Last saved", "Tries"] : [], ["Marks", "Out of"]);
+  /* Every earlier go gets a pair of columns of its own, as many as the most
+     anyone has had, so the spreadsheet holds the whole history. */
+  const most = hl ? Math.max(0, ...roster.map(st => earlierGoes(marks[st.username].data).length)) : 0;
+  for (let g = 1; g <= most; g++) head.push("Go " + g + " marks");
   shown.forEach(t => head.push(t.pageTitle + ": " + t.label));
   const out = [head];
   roster.slice().sort((a, b) => (a.username || "").localeCompare(b.username || "")).forEach(st => {
     const m = marks[st.username];
-    const row = [st.username || "", st.display_name || "", m.total.max ? m.total.got : "", m.total.max || ""];
+    const scored = !!m.total.max && (!hl || m.state.began);
+    const row = [st.username || "", st.display_name || ""].concat(
+      hl ? [m.state.label, niceSaved(lastSavedAt(m.data)), triesTaken(m.data, m.state) || ""] : [],
+      [scored ? m.total.got : "", m.total.max || ""]);
+    const goes = earlierGoes(m.data);
+    for (let g = 0; g < most; g++) row.push(goes[g] ? goes[g].got : "");
     shown.forEach(t => row.push(attempted(m.data, t.id) ? m.perTask[t.id].got : ""));
     out.push(row);
   });
@@ -963,16 +1383,31 @@ function paintProgressStats(shown, marks){
   if (!box) return;
   box.innerHTML = "";
   $("progressTypes").hidden = true;
-  const totals = roster.map(st => marks[st.username].total).filter(t => t.max > 0);
-  if (!totals.length) return;
-  const pctOf = (t) => Math.round(100 * t.got / t.max);
-  const pctClass = (p) => p >= 80 ? "yes" : p >= 50 ? "part" : "no";
   const stat = (big, small, cls) => {
     const c = el("div","mbstat");
     c.appendChild(el("b", cls || "", big));
     c.appendChild(el("span","", small));
     return c;
   };
+  /* Who has done it comes first, and is there whether or not there are marks.
+     Everything after it counts only the students who started: in a lesson the
+     class is in the room, but a student who never opened their home learning
+     did not score nought, and counting them as if they had would make every
+     average say more about who bothered than about what was understood. */
+  const hl = homeLearning();
+  const counted = hl ? roster.filter(st => marks[st.username].state.began) : roster;
+  if (hl){
+    const howMany = (key) => roster.filter(st => marks[st.username].state.key === key).length;
+    const done = howMany("done"), started = howMany("started");
+    const notYet = roster.length - done - started;
+    box.appendChild(stat(done + " of " + roster.length, "Completed", done === roster.length && done ? "yes" : ""));
+    box.appendChild(stat(String(started), "Started, not finished", started ? "part" : ""));
+    box.appendChild(stat(String(notYet), "Not started", notYet ? "no" : ""));
+  }
+  const totals = counted.map(st => marks[st.username].total).filter(t => t.max > 0);
+  if (!totals.length) return;
+  const pctOf = (t) => Math.round(100 * t.got / t.max);
+  const pctClass = (p) => p >= 80 ? "yes" : p >= 50 ? "part" : "no";
 
   const pcts = totals.map(pctOf);
   const avg = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length);
@@ -983,8 +1418,8 @@ function paintProgressStats(shown, marks){
   const fullCount = totals.filter(t => t.got === t.max).length;
   const strugglingCount = totals.filter(t => t.got < t.max * 0.5).length;
 
-  box.appendChild(stat(attemptedCount + " of " + roster.length, "Attempted"));
-  box.appendChild(stat(avg + "%", "Average", pctClass(avg)));
+  if (!hl) box.appendChild(stat(attemptedCount + " of " + roster.length, "Attempted"));
+  box.appendChild(stat(avg + "%", hl ? "Average of those who started" : "Average", pctClass(avg)));
   /* Against the lesson before this one in the same unit, once it is known:
      fetched in the background by loadComparison and repainted in when it
      arrives, so the rest of the stats are never held up waiting for it. */
@@ -995,9 +1430,11 @@ function paintProgressStats(shown, marks){
       "vs " + comparisonPrev.title + " (" + comparisonPrev.pct + "%)",
       diff > 0 ? "yes" : diff < 0 ? "no" : ""));
   }
-  box.appendChild(stat(bands.high + " / " + bands.mid + " / " + bands.low, "80%+ · 50–79% · under 50%"));
+  /* Home learning has three figures of its own at the front, and a second row
+     of these took the room from the list of who has done it. */
+  if (!hl) box.appendChild(stat(bands.high + " / " + bands.mid + " / " + bands.low, "80%+ · 50–79% · under 50%"));
   box.appendChild(stat(String(fullCount), "Full marks", fullCount ? "yes" : ""));
-  box.appendChild(stat(String(strugglingCount), "Under half", strugglingCount ? "no" : ""));
+  if (!hl) box.appendChild(stat(String(strugglingCount), "Under half", strugglingCount ? "no" : ""));
 
   /* One average per task type, however many columns of it there are, so
      two checklists on different pages still read as one Coding task
@@ -1009,7 +1446,7 @@ function paintProgressStats(shown, marks){
   shown.forEach(t => {
     const b = byLabel[t.label] || (byLabel[t.label] = { got:0, max:0 });
     let got = 0, max = 0;
-    roster.forEach(st => { const sc = marks[st.username].perTask[t.id]; got += sc.got; max += sc.max; });
+    counted.forEach(st => { const sc = marks[st.username].perTask[t.id]; got += sc.got; max += sc.max; });
     b.got += got; b.max += max;
     if (max){
       const p = Math.round(100 * got / max);
@@ -1324,6 +1761,37 @@ function replayHeld(held){
    full. The first letter or two of it, which this used to add, made "Ada
    Bell Ad", which read as a name cut short rather than as a way of telling
    two Ada Bells apart. */
+/* What a Cover lesson kept about how the work was done, beside the work, so
+   who rushed can be seen from the list without opening every student. */
+function coverFactsOf(row){
+  if (!row || !lessonJson || !lessonJson.cover || !window.coverWork) return null;
+  let d = row.data;
+  try{ if (typeof d === "string") d = JSON.parse(d); }catch(e){ return null; }
+  return d && d.__cover ? window.coverWork.facts(lessonJson, d.__cover) : null;
+}
+function coverListNote(row){
+  const f = coverFactsOf(row);
+  if (!f) return "";
+  return "  \u00b7 " + f.pages + "/" + f.total + " pages \u00b7 " + f.mins + " min" +
+         (f.rushed.length ? " \u00b7 needs looking at" : "");
+}
+function paintCoverFacts(row){
+  const box = $("coverFacts");
+  const f = coverFactsOf(row);
+  box.hidden = !f;
+  box.innerHTML = "";
+  if (!f) return;
+  const line = (text, cls) => {
+    const p = document.createElement("p");
+    if (cls) p.className = cls;
+    p.textContent = text;
+    box.appendChild(p);
+  };
+  line(f.pages + " of " + f.total + " pages finished, " + f.mins + (f.mins === 1 ? " minute" : " minutes") + " working");
+  if (f.scores.length) line("First tries: " + f.scores.map(s => s.title + " " + s.got + "/" + s.max).join(", "));
+  if (f.confused) line("Asked for the other explanation on " + f.confused + (f.confused === 1 ? " task" : " tasks"));
+  if (f.rushed.length) line("Answered too quickly to have read: " + f.rushed.join(", "), "cover-facts-warn");
+}
 function pickerDisambig(st, group){
   if (group.length < 2 || !st.username) return "";
   return " (" + st.username + ")";
@@ -1343,8 +1811,9 @@ function paintPicker(){
     o.value = String(i);
     const row = rows.find(r => r.username === st.username);
     const has = PRACTICE ? programsOf(row).length : !!row;
-    o.textContent = st.display_name + pickerDisambig(st, byName[st.display_name]) +
-      (marked ? "  \u00b7 \u2713 Marked" : has ? "" : (PRACTICE ? "  \u00b7 no programs" : "  \u00b7 nothing saved"));
+    o.textContent = st.display_name + (st.guest ? "  \u00b7 Sign-in backup" : pickerDisambig(st, byName[st.display_name])) +
+      (marked ? "  \u00b7 \u2713 Marked" : has ? "" : (PRACTICE ? "  \u00b7 no programs" : "  \u00b7 nothing saved")) +
+      coverListNote(row);
     sel.appendChild(o);
   });
   sel.value = String(idx);
@@ -1408,6 +1877,7 @@ function showStudent(i, step){
   stashDraft();
   /* stay on the same page when moving to the next student */
   if (step === undefined) step = lastStep;
+  const another = idx !== i;
   idx = i;
   paintPicker();
   const st = roster[i];
@@ -1422,7 +1892,11 @@ function showStudent(i, step){
     handFrame($("workFrame"), want.box);
     frameGo(want.url);
   }
-  $("fbWho").textContent = st.display_name + " · " + st.username + (row ? "" : " · nothing saved");
+  $("fbWho").textContent = st.display_name + " · " + (st.guest ? "Sign-in backup" : st.username) + (row ? "" : " · nothing saved");
+  /* Feedback is kept on a student's account and they read it when they sign
+     in. Somebody with no account would never see it, so it is not offered. */
+  $("workPane").classList.toggle("guestwork", !!st.guest);
+  paintCoverFacts(row);
   /* a practical assessment is marked by hand, so the boxes appear */
   paintMarking(st.username);
   loadFeedback(row);
@@ -1436,6 +1910,12 @@ function showStudent(i, step){
      on without saving it again, until something is changed. */
   paintFb(draft ? "idle" : savedFeedback(row) ? "saved" : "idle");
   if (draft) $("fbMsg").textContent = "Not saved yet. This is where you left it.";
+  /* Save and next swaps the whole screen at once, and the next student's
+     work can look a lot like the last one's. A fade says it has changed. */
+  if (another){
+    hubMotion.arrive($("workPane").querySelector(".workframe"), 0);
+    hubMotion.arrive($("workSide"), 4);
+  }
   paintBehind();
   if (held){
     /* the spare said these as it opened, before it was anyone's on screen */
@@ -2542,12 +3022,28 @@ function fbLocked(){ return PRACTICE && !openProg; }
 /* The Save button says where it is up to itself, the way a student's does,
    rather than leaving a line of text underneath to be read. It stays saying
    Saved until part of the feedback is changed. */
+/* While it saves, the button shows the moving dots in place of its words
+   (hubMotion.busy), and a save that lands draws its tick. Only a save that
+   was seen happening draws one: a student opened with their feedback already
+   saved just says so. */
+let fbBusy = null;
 function paintFb(state){
   const btn = $("saveFb");
   if (!btn) return;
-  if (state === "saving"){ btn.textContent = "Saving…"; btn.disabled = true; btn.dataset.saved = "no"; }
-  else if (state === "saved"){ btn.textContent = "✓ Saved"; btn.disabled = fbLocked(); btn.dataset.saved = "yes"; }
-  else { btn.textContent = "Save"; btn.disabled = fbLocked(); btn.dataset.saved = "no"; }
+  btn.classList.remove("mo-done");
+  if (state === "saving"){
+    if (!fbBusy) fbBusy = hubMotion.busy(btn, "Saving");
+    btn.disabled = true; btn.dataset.saved = "no";
+  } else {
+    const was = fbBusy;
+    fbBusy = null;
+    if (was) was.reset();
+    if (state === "saved"){
+      if (was) hubMotion.tick(btn, "Saved"); else btn.textContent = "✓ Saved";
+      btn.disabled = fbLocked(); btn.dataset.saved = "yes";
+    }
+    else { btn.textContent = "Save"; btn.disabled = fbLocked(); btn.dataset.saved = "no"; }
+  }
   /* Pressed twice while the first save is still going, it would skip a
      student whose feedback nobody had looked at. */
   /* Practice is never marked, so it never says so. */
@@ -2891,6 +3387,7 @@ window.addEventListener("beforeunload", (e) => {
 
 /* Save on its own waits and says so; Save and next does not wait at all. */
 async function saveFeedback(andNext){
+  if ((roster[idx] || {}).guest) return;      // nowhere for it to go
   if (!roster[idx]) return false;
   if (OFFLINE){
     const ok = await handBack();

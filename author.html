@@ -9,10 +9,14 @@
 <title>Lesson builder · Computing KS3</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="motion.css">
+<script src="motion.js"></script>
 <script src="icons.js"></script>
 <script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
 <script src="config.js"></script>
 <script src="lessonfile.js"></script>
+<script src="coverwork.js"></script>
+<script src="lessonorder.js"></script>
 <script src="lessoncompat.js"></script>
 <script src="shortmatch.js"></script>
 <script>window.richTextBarOnFocus = true;   /* see richtext.js */</script>
@@ -21,6 +25,8 @@
 <!-- for the wording a practical uses for a student who was not there, kept
      in one place with the marking screens that use it -->
 <script src="progressmath.js"></script>
+<script src="boxkit.js"></script>
+<script src="pixels.js"></script>
 <script src="richtext.js"></script>
 <script src="pyedit.js"></script>
 <script src="scratchhub.js"></script>
@@ -35,6 +41,8 @@
 <script src="docs.js"></script>
 <script src="docs-import.js"></script>
 <script src="author-docs.js"></script>
+<script src="author-pictures.js"></script>
+<script src="author-pdf.js"></script>
 <script src="ui.js"></script>
 <script src="settings.js"></script>
 </head>
@@ -132,6 +140,7 @@
         <button id="jsonBtn">JSON</button>
         <button id="importLesson">Import a lesson</button>
         <button id="importPage">Import a page</button>
+        <button id="picLibBtn">Pictures</button>
         <button id="delLesson">Delete lesson</button>
       </span>
     </span>
@@ -219,6 +228,7 @@
           <button class="pal" data-add="table"><b>Table</b><span>They fill in the blank cells</span></button>
           <button class="pal" data-add="label"><b>Label a picture</b><span>Drag words onto an image</span></button>
           <button class="pal" data-add="hotspot"><b>Click the right spot</b><span>They click a place on a picture</span></button>
+          <button class="pal" data-add="boss"><b>Boss battle</b><span>A quiz where right answers beat a boss</span></button>
         </div>
       </div>
       <div class="palgroup" data-group="media">
@@ -226,6 +236,8 @@
         <div class="palbody" hidden>
           <button class="pal" data-add="picture"><b>Image</b><span>Show a picture from a link</span></button>
           <button class="pal" data-add="embed"><b>Video</b><span>Embed a clip</span></button>
+          <button class="pal" data-add="video"><b>Video file</b><span>Play an .mp4 on the page</span></button>
+          <button class="pal" data-add="pdfview"><b>PDF</b><span>Show a PDF, such as a knowledge organiser</span></button>
           <button class="pal" data-add="frame"><b>Embedded page</b><span>A site inside the lesson</span></button>
           <button class="pal" data-add="link"><b>Link to a site</b><span>Send them somewhere</span></button>
         </div>
@@ -235,7 +247,14 @@
         <div class="palbody" hidden>
           <button class="pal" data-add="notes"><b>Notes</b><span>Their own notes, with formatting</span></button>
           <button class="pal" data-add="mindmap"><b>Mind map</b><span>A middle idea with branches</span></button>
+          <button class="pal" data-add="revise"><b>Revision</b><span>Flashcards, a mind map, poster or quiz, or a photo of paper work</span></button>
           <button class="pal" data-add="board"><b>Whiteboard</b><span>Draw and write freely</span></button>
+          <button class="pal" data-add="storyboard"><b>Storyboard</b><span>Plan an animation, panel by panel</span></button>
+          <button class="pal" data-add="poster"><b>Poster</b><span>Make a poster in an easy photo editor</span></button>
+          <button class="pal" data-add="pixels"><b>Pixel studio</b><span>Colour a grid square by square, or animate it</span></button>
+          <button class="pal" data-add="boardgame"><b>Board game</b><span>Roll a dice round an island, answering questions</span></button>
+          <button class="pal" data-add="swipe"><b>Swipe</b><span>Sort cards left or right, with a streak</span></button>
+          <button class="pal" data-add="quest"><b>Quest</b><span>Run and jump through worlds, answering robots</span></button>
           <button class="pal" data-add="helper"><b>Photoshop help</b><span>A help chat they can ask</span></button>
         </div>
       </div>
@@ -274,6 +293,7 @@
         <div class="palbody" hidden>
           <button class="pal" data-add="image"><b>Screenshot</b><span>They paste a picture</span></button>
           <button class="pal" data-add="photoshop"><b>Photoshop work</b><span>They choose their .psd file</span></button>
+          <button class="pal" data-add="blender"><b>Blender work</b><span>They choose their .blend file</span></button>
           <button class="pal" data-add="pastelink"><b>Paste a link</b><span>They hand in a link</span></button>
         </div>
       </div>
@@ -582,7 +602,7 @@ window.addEventListener("scroll", placeHelp, true);
    original. A version is a whole lesson of its own, with its own id and its
    own students' work: the three fields beside it are only what the console
    shows to tell one apart from another. */
-let lesson = { title:"", intro:"", unit:"", subunit:"", year:"", point:"", assessment:false, practical:false, homework:false,
+let lesson = { title:"", intro:"", unit:"", subunit:"", year:"", point:"", assessment:false, practical:false, homework:false, cover:false, coverUnits:[],
                versionOf:"", versionName:"", versionNote:"", versionCode:"",
                topics:{}, responses:{}, extensions:[], blocks:[] };
 
@@ -626,7 +646,11 @@ const BLANK = {
   /* A Screenshot task set to take a Photoshop file, so the lesson page, the
      PDF and View Work treat it as the screenshot it ends up as. */
   photoshop:() => ({ type:"image", psd:true, title:"", task:"" }),
+  blender:  () => ({ type:"image", blend:true, title:"", task:"" }),
   embed:    () => ({ type:"embed", url:"", title:"", note:"", confirm:false }),
+  video:    () => ({ type:"video", title:"", url:"", caption:"", note:"", size:"full", width:"", align:"left",
+                     sound:"on", autoplay:false, loop:false, controls:true, start:"", end:"", frame:true }),
+  pdfview:  () => ({ type:"pdfview", heading:"", task:"", pages:[], name:"", url:"", alt:"" }),
   frame:    () => ({ type:"frame", url:"", heading:"", task:"", width:"100%", height:520, confirm:false }),
   link:     () => ({ type:"link", url:"", title:"Open this", heading:"", task:"", confirm:false }),
   mc:       () => ({ type:"mc", prompt:"", options:["",""], answer:0, topic:"" }),
@@ -636,7 +660,20 @@ const BLANK = {
   helper:   () => ({ type:"helper", title:"Stuck? Ask for help", topic:"photoshop",
                      task:"Type what you want to do in Photoshop, or what has gone wrong." }),
   mindmap:  () => ({ type:"mindmap", title:"", task:"", centre:"", lockCentre:false, starter:[] }),
+  revise:   () => ({ type:"revise", title:"", task:"Use your Knowledge Organiser to make a revision resource. Make it here, or do it on paper and take a photo.",
+                     kinds:["cards","mindmap","poster","quiz","photo"] }),
   board:    () => ({ type:"board", title:"", task:"", height:420 }),
+  poster:   () => ({ type:"poster", title:"Make a poster", task:"", heading:"" }),
+  pixels:   () => ({ type:"pixels", title:"", task:"", w:8, h:8, depth:1 }),
+  boardgame:() => ({ type:"boardgame", title:"", task:"", squares:36,
+                     questions:[{ q:"", options:["True","False"], answers:[0], hint:"", why:"" }] }),
+  quest:    () => ({ type:"quest", title:"", task:"", theme:"islands", goal:30,
+                     worlds:[{ name:"", questions:[{ q:"", options:["",""], answers:[0], why:"" }] }] }),
+  swipe:    () => ({ type:"swipe", title:"", task:"", left:"No", right:"Yes",
+                     cards:[{ text:"", side:"right", why:"" }, { text:"", side:"left", why:"" }] }),
+  boss:     () => ({ type:"boss", title:"", boss:"The Quiz Goblin", look:"goblin", hits:8, hearts:3,
+                     questions:[{ q:"", options:["",""], answers:[0], hint:"", why:"" }] }),
+  storyboard:() => ({ type:"storyboard", title:"", task:"", panels:6, names:[], timing:true, minSecs:0, maxSecs:0 }),
   keywords: () => ({ type:"keywords", title:"", task:"",
                      words:[{ word:"", hint:"" }, { word:"", hint:"" }] }),
   label:    () => ({ type:"label", title:"", task:"", image:"", spots:[] }),
@@ -649,7 +686,7 @@ const BLANK = {
   /* A trace table, a conversion table, a table of outputs. Two columns and
      two rows to start with, the first row a heading, and every cell in the
      body a box for them to fill in: that is the common case, and a cell is
-     turned back into a given one with the button beside it. */
+     turned back into words they read from the bar above the grid. */
   table:    () => ({ type:"table", title:"", task:"",
                      head:["", ""],
                      rows:[ [{t:"",fill:true},{t:"",fill:true}],
@@ -729,8 +766,8 @@ function codeTaskLabel(entry){
 }
 
 const LABEL = { text:"Paragraph", picture:"Image", pastelink:"Paste a link", ide:"Python task", question:"Written answer", quiz:"Quiz", image:"Screenshot",
-                embed:"Video", link:"Link to a site", mc:"Multiple choice", blanks:"Fill the gaps", order:"Put in order",
-                short:"Short answer", page:"Page", extension:"Extension tasks", group:"Group", choice:"Choice", frame:"Embedded page", binary:"Binary conversion", binadd:"Binary addition", notes:"Notes", helper:"Photoshop help", mindmap:"Mind map", board:"Whiteboard", label:"Label a picture", keywords:"Keyword definitions", code:"Coding task", web:"Web page", scratch:"Block coding",
+                embed:"Video", video:"Video file", link:"Link to a site", mc:"Multiple choice", blanks:"Fill the gaps", order:"Put in order",
+                short:"Short answer", page:"Page", extension:"Extension tasks", group:"Group", choice:"Choice", frame:"Embedded page", pdfview:"PDF", binary:"Binary conversion", binadd:"Binary addition", notes:"Notes", helper:"Photoshop help", mindmap:"Mind map", revise:"Revision", board:"Whiteboard", storyboard:"Storyboard", poster:"Poster", pixels:"Pixel studio", boardgame:"Board game", swipe:"Swipe", quest:"Quest", boss:"Boss battle", label:"Label a picture", keywords:"Keyword definitions", code:"Coding task", web:"Web page", scratch:"Block coding",
                 password:"Password checker", caesar:"Caesar cipher", exam:"Exam question",
                 table:"Table", hotspot:"Click the right spot" };
 
@@ -823,7 +860,7 @@ function tidyIntoPages(){
    the top level, where the lesson page, the marking and the markbook have
    always looked for them, and questionsPage says what the page around them
    was called. So this puts the page back round them as the lesson opens. */
-const LEAD_READING = ["text","picture","embed","link","frame"];
+const LEAD_READING = ["text","picture","video","embed","link","frame","pdfview"];
 function tidyAssessment(){
   const info = lesson.questionsPage || null;
   delete lesson.questionsPage;
@@ -934,7 +971,7 @@ function fitsQuestions(b){
 /* Drafts written by the older builder had one question per quiz. */
 function migrate(arr){
   (arr || []).forEach(b => {
-      if (b.type === "quiz" && b.questions){
+      if ((b.type === "quiz" || b.type === "boss" || b.type === "boardgame") && b.questions){
       b.questions.forEach(q => { if (!q.answers) q.answers = [q.answer === undefined ? 0 : q.answer]; });
     }
     if (b.type === "text" && b.body !== undefined && b.html === undefined){
@@ -1011,6 +1048,12 @@ function compile(){
      home page group by, and neither of those has the specification. */
   if (lesson.subunit) out.subunit = lesson.subunit;
   if (lesson.homework) out.homework = true;
+  if (lesson.cover) out.cover = true;
+  /* The other units a cover lesson suits, beside the one it is filed in. The
+     console's cover hub suggests it in each of them and puts it in each of
+     their topics. Only a cover lesson has them. */
+  const alsoFor = lesson.cover ? coverUnitsKept() : [];
+  if (alsoFor.length) out.coverUnits = alsoFor;
   /* The lesson's slides (author-slides.js), one deck kept whole. */
   const slides = window.compileSlides ? window.compileSlides(lesson) : null;
   if (slides) out.slides = slides;
@@ -1174,6 +1217,7 @@ function compileOne(b, id, target){
   /* "can be skipped" is remembered on whatever the task compiles to */
   const push = (x) => {
     if (x && b && b.required === false) x.required = false;
+    if (x && b && b.confused) x.confused = b.confused;
     /* Which bank task this copy came from. It has to survive compiling: the
        builder reopens a lesson from exactly this JSON, so a link dropped
        here is a link gone, and the next save would give the task a
@@ -1183,6 +1227,13 @@ function compileOne(b, id, target){
        reopening the lesson would find every task back to None. */
     if (x && b && GATE_TYPES.includes(b.type) && ["attempted","partial","full"].includes(b.gate))
       x.gate = b.gate;
+    /* In a cover lesson, a task that shows the next one with it rather than
+       waiting for Understood. Only the off ones are written down, so every
+       cover lesson made before this keeps one task at a time. */
+    if (x && b && b.coverHold === false) x.coverHold = false;
+    /* And whether two wrong tries are enough to carry on. Written either
+       way once chosen, because left alone it depends on the kind of task. */
+    if (x && b && (b.coverTries === true || b.coverTries === false)) x.coverTries = b.coverTries;
     target.push(x);
   };
   if (b.type === "page"){
@@ -1214,7 +1265,7 @@ function compileOne(b, id, target){
     if (opts.length < 2) return;                     // nothing to choose between
     push({ type:"choice", id, title: b.title || "", task: b.task || "",
            prompt: b.prompt ? (window.cleanRichText ? window.cleanRichText(b.prompt) : b.prompt) : "",
-           options: opts });
+           options: opts, swap: b.swap === true ? true : undefined });
     return;
   }
   if (b.type === "extension"){
@@ -1358,6 +1409,8 @@ function compileOne(b, id, target){
       const blk = { type:"scratch", id };
       if (b.title) blk.title = b.title;
       if (b.task) blk.task = b.task;
+      if (b.instructions && (/<img/i.test(b.instructions) || String(b.instructions).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim()))
+        blk.instructions = b.instructions;
       if (b.project && typeof b.project === "object"){
         blk.project = b.project;
         if (b.own && Object.keys(b.own).length) blk.own = b.own;
@@ -1392,14 +1445,110 @@ function compileOne(b, id, target){
       push(keepArrays({ type:"notes", id, title: b.title || "", task: b.task || "",
         starter: b.starter || "" }));
     else if (b.type === "helper")
-      push({ type:"helper", id, title: b.title || "", task: b.task || "", topic: "photoshop" });
+      push(keepArrays({ type:"helper", id, title: b.title || "", task: b.task || "", topic: "photoshop",
+             floating: b.floating === true ? true : undefined }));
     else if (b.type === "mindmap")
       push(keepArrays({ type:"mindmap", id, title: b.title || "", task: b.task || "",
         centre: b.centre || "", lockCentre: b.lockCentre === true,
         starter: Array.isArray(b.starter) ? b.starter : [] }));
+    else if (b.type === "revise"){
+      /* Which kinds a student may pick. All of them when none is ticked:
+         a resource with nothing to choose would be a task nobody can do. */
+      const ALL = ["cards","mindmap","poster","quiz","photo"];
+      const kinds = (Array.isArray(b.kinds) ? b.kinds : []).filter(k => ALL.indexOf(k) >= 0);
+      push(keepArrays({ type:"revise", id, title: b.title || "", task: b.task || "",
+        kinds: kinds.length ? ALL.filter(k => kinds.indexOf(k) >= 0) : ALL }));
+    }
     else if (b.type === "board")
       push(keepArrays({ type:"board", id, title: b.title || "", task: b.task || "",
         height: Number(b.height) || 420 }));
+    else if (b.type === "poster")
+      push(keepArrays({ type:"poster", id, title: b.title || "", task: b.task || "",
+        heading: b.heading || "" }));
+    else if (b.type === "pixels"){
+      /* Frames are strings of hex digits, one a square, cut or padded to the
+         grid, so a hand-written lesson with a short row still saves whole. */
+      const w = Math.max(2, Math.min(32, parseInt(b.w, 10) || 8)), h = Math.max(2, Math.min(32, parseInt(b.h, 10) || 8));
+      const frame = (f) => { const t = String(f || "").toLowerCase().replace(/[^0-9a-f]/g, "").slice(0, w * h); return t + "0".repeat(w * h - t.length); };
+      const animated = b.frames === true;
+      push(keepArrays({ type:"pixels", id, title: b.title || "", task: b.task || "",
+        w, h, depth: Math.max(1, Math.min(4, parseInt(b.depth, 10) || 1)),
+        depthChoice: b.depthChoice === true ? true : undefined,
+        target: b.target ? frame(b.target) : undefined,
+        clue: b.target && b.clue === "binary" ? "binary" : undefined,
+        frames: animated ? true : undefined,
+        maxFrames: animated ? Math.max(2, Math.min(24, parseInt(b.maxFrames, 10) || 8)) : undefined,
+        fps: animated ? Math.max(1, Math.min(24, parseInt(b.fps, 10) || 6)) : undefined,
+        viewOnly: animated && !b.target && b.viewOnly === true ? true : undefined,
+        start: Array.isArray(b.start) && b.start.length ? b.start.slice(0, animated ? 24 : 1).map(frame) : undefined,
+        binary: b.binary === false ? false : b.binary === "open" ? "open" : undefined,
+        topic: lesson.assessment ? b.topic : "" }));
+    }
+    else if (b.type === "boss")
+      push({ type:"boss", id, title: b.title || "", task: b.task || "",
+        boss: b.boss || "The Boss", look: ["goblin","dragon","robot","ghost"].includes(b.look) ? b.look : "goblin",
+        hits: Math.max(1, Math.min(30, parseInt(b.hits, 10) || 8)),
+        hearts: Math.max(1, Math.min(10, parseInt(b.hearts, 10) || 3)),
+        questions: (b.questions || []).map(q => {
+          const opts = (q.options || []);
+          const answers = (q.answers !== undefined ? q.answers : [q.answer || 0])
+            .map(Number).filter(x => !isNaN(x) && x >= 0 && x < opts.length);
+          return { q: q.q || "", options: opts.filter(x => x !== ""),
+                   answers: answers.length ? answers : [0], hint: q.hint || "", why: q.why || "" };
+        }).filter(q => q.q && q.options.length > 1) });
+    else if (b.type === "boardgame")
+      push({ type:"boardgame", id, title: b.title || "", task: b.task || "",
+        squares: Math.max(20, Math.min(48, parseInt(b.squares, 10) || 36)),
+        goal: parseInt(b.goal, 10) > 0 ? Math.min(500, parseInt(b.goal, 10)) : undefined,
+        /* the same shape as a quiz's questions, because the editor is the quiz's */
+        questions: (b.questions || []).map(q => {
+          const opts = (q.options || []);
+          const answers = (q.answers !== undefined ? q.answers : [q.answer || 0])
+            .map(Number).filter(x => !isNaN(x) && x >= 0 && x < opts.length);
+          return { q: q.q || "", options: opts.filter(x => x !== ""),
+                   answers: answers.length ? answers : [0], hint: q.hint || "", why: q.why || "" };
+        }).filter(q => q.q && q.options.length > 1) });
+    else if (b.type === "quest")
+      push({ type:"quest", id, title: b.title || "", task: b.task || "",
+        theme: ["islands","space","city","snow"].includes(b.theme) ? b.theme : "islands",
+        goal: parseInt(b.goal, 10) > 0 ? Math.min(500, parseInt(b.goal, 10)) : undefined,
+        hazard: String(b.hazard || "").trim() || undefined,
+        worlds: (b.worlds || []).map(w => ({
+          name: String((w && w.name) || "").trim(),
+          questions: ((w && w.questions) || []).map(q => {
+            const opts = (q.options || []).map(o => String(o == null ? "" : o));
+            const keep = opts.map((o, i) => i).filter(i => opts[i].trim() !== "");
+            const want = Number((q.answers || [0])[0]) || 0;
+            return { q: String(q.q || "").trim(), options: keep.map(i => opts[i]),
+                     answers: [Math.max(0, keep.indexOf(want))], why: String(q.why || "").trim() || undefined };
+          }).filter(q => q.q && q.options.length > 1)
+        })).filter(w => w.questions.length) });
+    else if (b.type === "swipe")
+      push({ type:"swipe", id, title: b.title || "", task: b.task || "",
+        left: String(b.left || "").trim() || "No", right: String(b.right || "").trim() || "Yes",
+        cards: (b.cards || []).filter(c => c && String(c.text || "").trim())
+          .map(c => keepArrays({ text: String(c.text).trim(), side: c.side === "left" ? "left" : "right",
+                                 why: String(c.why || "").trim() })) });
+    else if (b.type === "storyboard")
+      push(keepArrays({ type:"storyboard", id, title: b.title || "", task: b.task || "",
+        panels: Math.max(2, Math.min(b.flip === true ? 24 : 12, Number(b.panels) || 6)),
+        /* namesText is what the editor types into, and only exists once the
+           task has been opened there. Reopened and saved without that, the
+           list it came with has to come through untouched. */
+        names: b.namesText !== undefined
+          ? String(b.namesText).split("\n").map(x => x.trim()).filter(Boolean)
+          : (Array.isArray(b.names) ? b.names : []),
+        timing: b.timing !== false,
+        /* The drawings in a demo are written by a script, not in this editor,
+           so these only have to come through a save untouched. */
+        flip: b.flip === true ? true : undefined,
+        demo: b.demo === true ? true : undefined,
+        starter: Array.isArray(b.starter) && b.starter.length ? b.starter : undefined,
+        keys: Array.isArray(b.keys) && b.keys.length ? b.keys : undefined,
+        speeds: Array.isArray(b.speeds) && b.speeds.length ? b.speeds : undefined,
+        fps: Number(b.fps) || undefined,
+        minSecs: Number(b.minSecs) || undefined,
+        maxSecs: Number(b.maxSecs) || undefined }));
     else if (b.type === "label")
       push(keepArrays({ type:"label", id, title: b.title || "", task: b.task || "",
         image: b.image || "",
@@ -1423,6 +1572,9 @@ function compileOne(b, id, target){
         x: pct(b.x, 50), y: pct(b.y, 50), r: Math.max(1, Math.min(50, Number(b.r) || 8)),
         w: rect ? Math.max(1, pct(b.w, 16)) : undefined,
         h: rect ? Math.max(1, pct(b.h, 16)) : undefined,
+        /* an oval's half-height, and how far either shape is turned */
+        ry: !rect && Number(b.ry) > 0 ? Math.max(1, Math.min(100, Math.round(Number(b.ry) * 10) / 10)) : undefined,
+        rot: Number(b.rot) ? Math.round(Number(b.rot) * 10) / 10 : undefined,
         ratio: Number(b.ratio) > 0 ? Math.round(Number(b.ratio) * 10000) / 10000 : undefined,
         topic: lesson.assessment ? b.topic : "" }));
     }
@@ -1453,6 +1605,7 @@ function compileOne(b, id, target){
              width: (b.size === "custom") ? String(b.width || "") : "",
              align: (b.align === "centre" || b.align === "right") ? b.align : "",
              beside: (b.beside === "left" || b.beside === "right") ? b.beside : "",
+             full: b.full === true ? true : undefined,
              frame: b.frame === false ? false : undefined }));
     else if (b.type === "pastelink")
       push(keepArrays({ type:"pastelink", id, heading: b.heading || "",
@@ -1476,11 +1629,12 @@ function compileOne(b, id, target){
     {
       const blk = { type:"image", id, title: b.title || "", task: b.task || "",
                     compare: b.compare === true ? true : undefined,
-                    psd: b.psd === true ? true : undefined };
+                    psd: b.psd === true ? true : undefined,
+                    blend: b.blend === true && b.psd !== true ? true : undefined };
       /* A checklist only means something on a task that takes a file: a
          plain screenshot has nothing in it to tick a line off. */
-      if (b.psd === true && Array.isArray(b.checks) && b.checks.length){
-        const checks = savedChecks(b.checks, PSD_CHECKS);
+      if ((blk.psd || blk.blend) && Array.isArray(b.checks) && b.checks.length){
+        const checks = savedChecks(b.checks, blk.blend ? BLEND_CHECKS : PSD_CHECKS);
         if (checks.length){
           blk.checks = checks;
           if (b.checkMode === "one" || b.checkMode === "choose") blk.checkMode = b.checkMode;
@@ -1489,12 +1643,36 @@ function compileOne(b, id, target){
       }
       push(keepArrays(blk));
     }
+    else if (b.type === "video")
+      /* As a picture: only what differs from the ordinary settings is written. */
+      push(keepArrays({ type:"video", id, title: b.title || "", url: String(b.url || "").trim(),
+             caption: b.caption || "", note: b.note || "",
+             size: (b.size && b.size !== "full") ? b.size : "",
+             width: (b.size === "custom") ? String(b.width || "") : "",
+             align: (b.align === "centre" || b.align === "right") ? b.align : "",
+             sound: (b.sound === "muted" || b.sound === "off") ? b.sound : "",
+             autoplay: b.autoplay === true ? true : undefined,
+             loop: b.loop === true ? true : undefined,
+             controls: b.controls === false ? false : undefined,
+             start: Number(b.start) > 0 ? Number(b.start) : undefined,
+             end: Number(b.end) > 0 ? Number(b.end) : undefined,
+             frame: b.frame === false ? false : undefined }));
     else if (b.type === "embed")
       push(keepArrays({ type:"embed", id, url: toEmbed(b.url), title: b.title || "",
              note: b.note || "", confirm: b.confirm === true }));
     else if (b.type === "frame")
       push(keepArrays({ type:"frame", id, url: b.url || "", heading: b.heading || "", task: b.task || "",
              width: b.width || "100%", height: b.height || 520, confirm: b.confirm === true }));
+    /* The pages are the PDF: they are all that is kept of it. name and cut
+       only tell the builder what was chosen and whether it was cut short,
+       so reopening it can still say so. */
+    else if (b.type === "pdfview")
+      push(keepArrays({ type:"pdfview", id, heading: b.heading || "", task: b.task || "",
+             pages: (Array.isArray(b.pages) ? b.pages : []).filter(p => p && (p.imgId || p.src))
+               .map(p => p.imgId ? { imgId: p.imgId, w: +p.w || 0, h: +p.h || 0 }
+                                 : { src: p.src, w: +p.w || 0, h: +p.h || 0 }),
+             name: b.name || "", cut: +b.cut > 0 ? +b.cut : undefined,
+             url: String(b.url || "").trim(), alt: b.alt || "" }));
     else if (b.type === "link")
       push(keepArrays({ type:"link", id, url: b.url || "", title: b.title || "Open this",   // the button needs words
              heading: b.heading || "", task: b.task || "", confirm: b.confirm === true,
@@ -1533,7 +1711,16 @@ function compileOne(b, id, target){
           const text = String(o.t == null ? "" : o.t);
           /* fill is written down only when it is on, and the answer only
              where there is one, so a big table stays a small lesson. */
-          out.push(o.fill ? (text ? { t: text, fill: true } : { fill: true }) : { t: text });
+          const kept = o.fill ? (text ? { t: text, fill: true } : { fill: true }) : { t: text };
+          /* A picture travels as its id; an address only where there is
+             no id, which is offline, or a file whose pictures were not
+             uploaded. Other answers only go with an answer to sit beside. */
+          if (o.imgId) kept.imgId = String(o.imgId);
+          else if (String(o.url || "").trim()) kept.url = String(o.url).trim();
+          if (o.full === true && (kept.imgId || kept.url)) kept.full = true;
+          const also = (Array.isArray(o.also) ? o.also : []).map(x => String(x == null ? "" : x).trim()).filter(Boolean);
+          if (o.fill && text && also.length) kept.also = also;
+          out.push(kept);
         }
         return out;
       });
@@ -1647,6 +1834,16 @@ function isShut(b){
   if (bankRoot) return b !== bankRoot && b.folded === true;
   if (b.type === "page") return viewAll && b.collapsed === true;
   return viewAll || b.folded === true;
+}
+/* render() draws every card again, so a card that has just been opened is
+   found again by its block afterwards and everything under its top line
+   grows into place. Only if it did open: folding one away is left instant,
+   because what matters then is the list closing up under the pointer. */
+function revealOpened(b){
+  if (!window.hubMotion || isShut(b)) return;
+  const c = [...document.querySelectorAll(".bcard")].find(x => x.__block === b);
+  if (!c) return;
+  [...c.children].filter(x => !x.classList.contains("bhead")).forEach(x => window.hubMotion.reveal(x));
 }
 /* One task open at a time on a page. The preview beside it already shows the
    whole page, so there is nothing to compare against by keeping two open. */
@@ -2295,15 +2492,18 @@ function gateChoices(b){
     ["attempted","Attempted","They have answered at least one question, right or wrong."],
     ["pass","Pass mark","They finish the quiz and get enough right. You choose how many below."]];
   const code = b.type === "ide" || b.type === "web" || b.type === "scratch";
+  const short = b.type === "short";
   const out = [none, ["attempted","Attempted", code
     ? "They have changed the code or run it, whether or not it works yet."
+    : short ? "They have typed an answer and pressed Check answer, right or wrong."
     : "They have had a go, right or wrong."]];
   if (code && !(Array.isArray(b.checks) && b.checks.some(c => String(c.label || "").trim()))) return out;
   if (code || b.type === "blanks")
     out.push(["partial","Partial", code ? "At least one line on the checklist is ticked."
                                         : "At least one gap is right."]);
   out.push(["full","Full", code ? "Every line on the checklist is ticked. Lines you tick by hand only count once you have ticked them."
-                              : b.type === "blanks" ? "Every gap is right." : "They get it right."]);
+                              : b.type === "blanks" ? "Every gap is right."
+                              : short ? "They get it right and press Check answer." : "They get it right."]);
   return out;
 }
 function setGate(b, level){
@@ -2346,6 +2546,83 @@ function askGate(b){
     done.addEventListener("click", closeModal);
     box.appendChild(done);
   });
+}
+/* The eye in a cover lesson. On, the task after this one stays hidden until
+   this is done and Understood or Finished is pressed, which is how every
+   cover lesson has always worked. Off, the next task shows with it and this
+   one has no Understood at all, which is how a drawing and the quiz about it
+   sit on screen together. Either way Continue still asks for this task to be
+   done, as lesson.html decides. */
+function askCoverHold(b, arr){
+  openModal(box => {
+    box.appendChild(el("h2","","When does the next task appear?"));
+    box.appendChild(el("p","modal-text",
+      "In a cover lesson a page opens one task at a time. To put the next task on screen " +
+      "beside this one, show it with this one. Students still have to do both before Continue moves them on."));
+    const rest = (arr || []).filter(x => x.type !== "extension");
+    if (rest[rest.length - 1] === b)
+      box.appendChild(el("p","modal-text", "This is the last task on the page, so there is no next task. " +
+        "This decides whether the extension tasks wait for it."));
+    const now = b.coverHold !== false;
+    const list = el("div","modepick");
+    [[true, "Wait for this task",
+      "The next task is hidden until this one is done and they press Understood or Finished."],
+     [false, "Show the next task with this one",
+      "The next task is there from the start, and this one has no Understood or Finished button."]]
+      .forEach(choice => {
+        const row = el("button","modepick-item gatepick" + (choice[0] === now ? " on" : ""));
+        row.type = "button";
+        row.setAttribute("aria-pressed", choice[0] === now ? "true" : "false");
+        row.appendChild(el("b","", choice[1]));
+        row.appendChild(el("span","", choice[2]));
+        row.addEventListener("click", () => {
+          if (choice[0]) delete b.coverHold; else b.coverHold = false;
+          saveDraft(); render(); schedulePreview();
+          askCoverHold(b, arr);
+        });
+        list.appendChild(row);
+      });
+    box.appendChild(list);
+    /* A task with its own Check, or the boss, also asks what two wrong tries
+       do. Left alone a short answer and a table give the answer to type in,
+       and the rest let them carry on (coverwork.js, carriesOn). */
+    if (coverTriesMatter(b)){
+      box.appendChild(el("h3","gatepick-head","After two wrong tries"));
+      const typed = b.type === "short" || b.type === "table";
+      const carry = window.coverWork.carriesOn(b);
+      const tries = el("div","modepick");
+      [[true, "Let them carry on",
+        typed ? "The answer is shown and they can move on." : "Two different wrong answers are enough to move on."],
+       [false, "They have to get it right",
+        typed ? "The answer is shown and they type it in."
+              : b.type === "boss" ? "They keep battling until they win." : "They keep trying until it is right."]]
+        .forEach(choice => {
+          const row = el("button","modepick-item gatepick" + (choice[0] === carry ? " on" : ""));
+          row.type = "button";
+          row.setAttribute("aria-pressed", choice[0] === carry ? "true" : "false");
+          row.appendChild(el("b","", choice[1]));
+          row.appendChild(el("span","", choice[2]));
+          row.addEventListener("click", () => {
+            b.coverTries = choice[0];
+            saveDraft(); render(); schedulePreview();
+            askCoverHold(b, arr);
+          });
+          tries.appendChild(row);
+        });
+      box.appendChild(tries);
+      scrollBody(box);
+    }
+    const done = el("button","btn-primary modal-cta","Done");
+    done.addEventListener("click", closeModal);
+    box.appendChild(done);
+  });
+}
+/* The tasks where two wrong tries mean anything in a cover lesson: a short
+   answer, a table, labels, a spot on a picture, a picture to copy and the
+   boss. Asked by kind rather than whether answers are set yet, so the choice
+   is there while the task is still being written. */
+function coverTriesMatter(b){
+  return !!b && (["short","table","label","hotspot","boss"].indexOf(b.type) >= 0 || (b.type === "pixels" && !!b.target));
 }
 /* The pass mark, as a percentage or a number of questions. This used to sit
    under every quiz, set to 70% whether anyone wanted one or not. */
@@ -2393,7 +2670,7 @@ function pageLockTools(b, tools){
   /* Home learning has none: it is done at home, where there is no teacher
      to open a page, so lesson.html never locks one. An assessment's pages
      are gone through one after another in the one sitting, so none either. */
-  if (lesson.homework || lesson.assessment) return;
+  if (lesson.homework || lesson.cover || lesson.assessment) return;
   const isFirst = lesson.blocks.indexOf(b) === 0;
   if (isFirst) b.startLocked = false;     // students must be able to begin
   const locked = b.startLocked !== false;
@@ -2479,6 +2756,7 @@ function card(b, i, arr){
       e.stopPropagation();
       toggleShut(b, arr);
       saveDraft(); render();
+      revealOpened(b);
     });
     head.appendChild(fold);
   }
@@ -2503,6 +2781,7 @@ function card(b, i, arr){
       if (e.target.closest("button") || e.target.closest(".bgrip")) return;
       toggleShut(b, arr);
       saveDraft(); render();
+      revealOpened(b);
     });
   }
   /* Something a student would get stuck on, marked on the line itself. */
@@ -2533,7 +2812,22 @@ function card(b, i, arr){
      open one after another by exactly this, so it gets the button too. Lit
      up while a level is set, so a teacher can see which tasks are holding
      their page from the outline. */
-  if (onAPage && b !== bankRoot && GATE_TYPES.includes(b.type)
+  /* A cover lesson opens a page one task at a time whatever the task, and
+     the levels below mean nothing there, so its eye is on every task and
+     asks only whether the next task waits for this one. Extension tasks
+     already sit apart from the rest, so they have none. */
+  if (lesson.cover && onAPage && b !== bankRoot && b.type !== "extension"){
+    const waits = b.coverHold !== false;
+    const gb = el("button","btn-ghost bmini gatebtn" + (waits ? " on" : ""));
+    gb.type = "button";
+    gb.innerHTML = EYE_SHUT;
+    gb.title = waits ? "The next task waits until Understood or Finished is pressed on this one"
+                     : "The next task is shown with this one";
+    gb.setAttribute("aria-label", gb.title);
+    gb.addEventListener("click", (e) => { e.stopPropagation(); askCoverHold(b, arr); });
+    tools.appendChild(gb);
+  }
+  else if (onAPage && b !== bankRoot && GATE_TYPES.includes(b.type)
       && !(lesson.assessment && !lesson.practical)){
     const level = gateLevel(b);
     const gb = el("button","btn-ghost bmini gatebtn" + (level === "none" ? "" : " on"));
@@ -2787,24 +3081,29 @@ function setMode(assess, practical){
   saveDraft(); render(); schedulePreview();
   if (typeof paintBuildBar === "function") paintBuildBar();
 }
-/* The four kinds of work, in the order they are offered. Home learning is
-   a lesson in every way except that students see it as home learning and
-   nothing in it is ever locked. */
+/* The kinds of work, in the order they are offered. Home learning is a lesson
+   in every way except that students see it as home learning and nothing in it
+   is ever locked. Cover is nothing locked as well, but each page has to be
+   earned by having a go at it, because nobody in the room can check. */
 const KINDS = [
-  { id:"lesson",    name:"Lesson",               icon:"lessons",
+  { id:"lesson",    name:"Lesson",               icon:"lessons",  short:"Pages you teach through.",
     about:"Pages a class works through, opened one at a time as you teach." },
-  { id:"assess",    name:"Assessment",           icon:"work",
+  { id:"assess",    name:"Assessment",           icon:"work",     short:"A test that marks itself.",
     about:"Questions marked as they are answered, with a Strength, a Target and response tasks." },
-  { id:"practical", name:"Practical assessment", icon:"practice",
+  { id:"practical", name:"Practical assessment", icon:"practice", short:"Work you mark by hand.",
     about:"Built like a lesson, sat a page at a time, and marked by you." },
-  { id:"home",      name:"Home learning",        icon:"home",
-    about:"A lesson done at home. Every page is open from the start." }
+  { id:"home",      name:"Home learning",        icon:"home",     short:"Done at home, on one page.",
+    about:"A lesson done at home. Every question is on one page, the way an assessment's are." },
+  { id:"cover",     name:"Cover lesson",         icon:"eye",      short:"Runs without you.",
+    about:"Runs without you. Students earn each page by having a go, and finish on a card they show the cover teacher." }
 ];
 function kindNow(){
-  return lesson.practical ? "practical" : lesson.assessment ? "assess" : lesson.homework ? "home" : "lesson";
+  return lesson.practical ? "practical" : lesson.assessment ? "assess" : lesson.homework ? "home"
+       : lesson.cover ? "cover" : "lesson";
 }
 function setKind(id){
   lesson.homework = id === "home";
+  lesson.cover = id === "cover";
   setMode(id === "assess", id === "practical");
   paintBuildBar();
 }
@@ -2875,7 +3174,7 @@ function rubricPopup(){
     box.appendChild(el("h2","","Levels"));
     box.appendChild(el("p","modal-text",
       "Put the lowest level first. Students see them in this order, left to right, while they work. " +
-      "Give each one the grade range it stands for: the markbook shows it, and students see it only if you choose the grade range for them."));
+      "Give each one the grade range it stands for: the mark book shows it, and students see it only if you choose the grade range for them."));
     /* What students are told before the levels themselves, which is how this
        practical in particular is meant to be worked through. Left empty, the
        rubric opens with no line under its heading at all. */
@@ -3018,7 +3317,28 @@ const PSD_CHECKS = [
 /* Kinds no longer offered, by name, so a line made with one still says
    what it is in the builder rather than showing an empty dropdown. */
 const RETIRED_CHECKS = { psdSmart: "Smart objects" };
-const isPsdKind = (kind) => /^psd/.test(String(kind || ""));
+/* What a Blender file can be checked for, counted from its objects
+   (runBlendChecks in blend.js). Faces are counted as modelled, before
+   modifiers, so a Subdivision Surface does not turn a cube into a
+   thousand faces' worth of work. */
+const BLEND_CHECKS = [
+  ["blendMeshes",    "Models (mesh objects)",          "count"],
+  ["blendMaterials", "Different materials",            "count"],
+  ["blendTextured",  "Materials with a texture",       "count"],
+  ["blendModified",  "Objects with a modifier",        "count"],
+  ["blendModKinds",  "Different kinds of modifier",    "count"],
+  ["blendLights",    "Lights",                         "count"],
+  ["blendCameras",   "Cameras",                        "count"],
+  ["blendText",      "3D text objects",                "count"],
+  ["blendAnimated",  "Animated objects",               "count"],
+  ["blendKeys",      "Keyframes",                      "count"],
+  ["blendFrames",    "Frames in the animation",        "count"],
+  ["blendFaces",     "Faces across all the models",    "count"],
+  ["blendObjects",   "Objects of any kind",            "count"]
+];
+/* The checklists ticked from a file rather than from code: every line
+   counts something, so every one takes how many. */
+const isFileKind = (kind) => /^(psd|blend)/.test(String(kind || ""));
 const USES_OPTIONS = ["for loop","while loop","if","else","elif","input","print",
                       "list","function","variable","comment","random","turtle"];
 
@@ -3146,7 +3466,7 @@ function checkFields(c, row, kinds, repaint){
   };
 
   const kind = c.kind || kinds[0][0];
-  if (isPsdKind(kind)){ howMany(); return; }
+  if (isFileKind(kind)){ howMany(); return; }
   if (kinds === SCRATCH_CHECKS){
     if (kind === "block"){ whichBlock(); howMany(); }
     else if (kind === "runCount") needs("How many times", "count", "1");
@@ -3206,7 +3526,7 @@ function settleKind(c, scratch){
   }
   if (picksFromList(c.kind) && !c.value) c.value = USES_OPTIONS[0];
   if ((c.kind === "usesCount" || c.kind === "codeCount" ||
-       c.kind === "lineCount" || c.kind === "runCount" || isPsdKind(c.kind)) && !String(c.count || "").trim())
+       c.kind === "lineCount" || c.kind === "runCount" || isFileKind(c.kind)) && !String(c.count || "").trim())
     c.count = "1";
 }
 
@@ -3282,9 +3602,10 @@ function logicSentence(more){
   return out;
 }
 
-function checklistPopup(block, isWeb, psd){
+function checklistPopup(block, isWeb, fromFile){
   const isScratch = block.type === "scratch";
-  const kinds = psd ? PSD_CHECKS : isScratch ? SCRATCH_CHECKS : isWeb ? WEB_CHECKS : PY_CHECKS;
+  const kinds = fromFile === "blend" ? BLEND_CHECKS : fromFile ? PSD_CHECKS
+              : isScratch ? SCRATCH_CHECKS : isWeb ? WEB_CHECKS : PY_CHECKS;
   /* Which cards are open. Held against the checks themselves rather than
      against their positions, so moving one up or down does not open a
      different line than the one that was being edited. Nothing about it is
@@ -3295,8 +3616,9 @@ function checklistPopup(block, isWeb, psd){
   openModal(box => {
     box.classList.add("narrow", "checkmodal");
     box.appendChild(el("h2","","Checklist"));
-    box.appendChild(el("p","modal-text", psd
-      ? "Each line is ticked from the Photoshop file the student chooses, or by you when you mark it. " +
+    box.appendChild(el("p","modal-text", fromFile
+      ? "Each line is ticked from the " + (fromFile === "blend" ? "Blender" : "Photoshop") +
+        " file the student chooses, or by you when you mark it. " +
         "Keep the wording plain, it is what they read when they are stuck."
       : "Each line becomes something the student can tick off. Keep the wording plain, " +
         "it is what they read when they are stuck."));
@@ -3323,7 +3645,7 @@ function checklistPopup(block, isWeb, psd){
        rather the Run button was the only thing that ticks anything. */
     const liveBtn = el("button","btn-ghost bmini2");
     liveBtn.type = "button";
-    liveBtn.hidden = !!psd;          // a file is chosen, not typed: nothing to tick as they type
+    liveBtn.hidden = !!fromFile;          // a file is chosen, not typed: nothing to tick as they type
     const paintLive = () => {
       const on = block.checksLive !== false;
       liveBtn.textContent = "Tick off as they type: " + (on ? "on" : "off");
@@ -3565,7 +3887,7 @@ function checklistPopup(block, isWeb, psd){
         /* A block coding line is about the project, and a Photoshop line
            about the file: neither has lines of text for a condition to
            narrow down to, so neither has any. */
-        if (!Array.isArray(c.more) || isScratch || psd) c.more = [];
+        if (!Array.isArray(c.more) || isScratch || fromFile) c.more = [];
         c.more.forEach((m, mi) => {
           const mr = el("div","morecond" + (m.group ? " grouped" : ""));
           const top = el("div","brow condtop");
@@ -3637,7 +3959,7 @@ function checklistPopup(block, isWeb, psd){
           saveDraft(); paint();
         });
         /* on the same row as the box it adds a condition to, not under it */
-        if (!isScratch && !psd) mainRow.appendChild(addMore);
+        if (!isScratch && !fromFile) mainRow.appendChild(addMore);
         if (c.more.length){
           const sum = el("div","logicline");
           sum.appendChild(el("span","logiclead","Ticked when"));
@@ -3668,7 +3990,7 @@ function checklistPopup(block, isWeb, psd){
            appears under the line. Nought offers it as soon as the line is
            not ticked. */
         const after = el("label","hintafter");
-        if (psd) after.hidden = true;             // there is no Run to count
+        if (fromFile) after.hidden = true;             // there is no Run to count
         after.appendChild(document.createTextNode("Offer after "));
         const hnum = el("input");
         hnum.type = "number"; hnum.min = "0"; hnum.max = "99"; hnum.className = "stepnum";
@@ -3699,7 +4021,7 @@ function checklistPopup(block, isWeb, psd){
                      value: picksFromList(first) ? USES_OPTIONS[0] : "" };
       if (isScratch) settleKind(made, true);
       /* a Photoshop line counts something, and starts at one */
-      if (psd){ delete made.value; made.count = "1"; }
+      if (fromFile){ delete made.value; made.count = "1"; }
       block.checks.push(made);
       /* whatever was just added is the thing being written, so it opens */
       open.clear();
@@ -3755,7 +4077,7 @@ function markingSetup(into){
     body.appendChild(el("p","bhelp",
       "Students sit this like any practical and hand it in at the end. " +
       "You give a Strength and a Target, filled in for you from their checklists, and they " +
-      "get the response tasks. Each level has a grade range, which you see in the markbook."));
+      "get the response tasks. Each level has a grade range, which you see in the mark book."));
     if (!lesson.rubric) lesson.rubric = [];
     const w = el("div","bfield");
     const n = lesson.rubric.filter(g => g.name).length;
@@ -3789,7 +4111,7 @@ function markingSetup(into){
       ? "The rubric shows each level's grade range instead of its name." +
         (missing ? " " + missing + (missing === 1 ? " level has" : " levels have") +
                    " no grade range yet, so students see " + (missing === 1 ? "its name" : "their names") + " instead." : "")
-      : "The rubric shows each level by name. Grade ranges stay in the markbook."));
+      : "The rubric shows each level by name. Grade ranges stay in the mark book."));
     body.appendChild(show);
   } else {
     const w = el("div","bfield");
@@ -3914,7 +4236,7 @@ function checklistSentences(into){
   const tasks = [];
   const walk = (blocks) => (blocks || []).forEach(b => {
     if (!b) return;
-    if ((b.type === "ide" || b.type === "web" || (b.type === "image" && b.psd === true)) && Array.isArray(b.checks)
+    if ((b.type === "ide" || b.type === "web" || (b.type === "image" && (b.psd === true || b.blend === true))) && Array.isArray(b.checks)
         && b.checks.some(c => String(c.label || "").trim())) tasks.push(b);
     if (Array.isArray(b.blocks)) walk(b.blocks);
     if (b.type === "choice") (b.options || []).forEach(o => walk(o.blocks));
@@ -3933,7 +4255,7 @@ function checklistSentences(into){
   tasks.forEach((b, n) => {
     const card2 = el("div","bcard");
     const top = el("div","bhead");
-    const name = plainWords(b.title || b.task || "") || (b.type === "image" ? "Photoshop task " : "Coding task ") + (n + 1);
+    const name = plainWords(b.title || b.task || "") || (b.type === "image" ? (b.blend === true ? "Blender task " : "Photoshop task ") : "Coding task ") + (n + 1);
     /* A coding task in a chain is a level of its own. A Photoshop task is
        one task holding every level, so each of its lines says which. */
     const levels = b.type === "image"
@@ -4282,6 +4604,13 @@ function openLessonOptions(){
     w3.appendChild($("lUnit"));
     w3.appendChild($("lSub"));
     secWhere.appendChild(w3);
+    /* A cover lesson can suit more units than the one it is filed in. */
+    const alsoBox = el("div","bfield coverunits");
+    secWhere.appendChild(alsoBox);
+    const paintAlso = () => paintCoverUnits(alsoBox);
+    /* The unit picker's own handler runs first, and "+ New unit" waits on a
+       pop-up, so this looks again once it has had its turn. */
+    w3.addEventListener("change", () => setTimeout(paintAlso, 0));
     box.appendChild(secWhere);
 
     /* ---- how it behaves ---- */
@@ -4331,8 +4660,8 @@ function openLessonOptions(){
     secVer.appendChild(ver);
     box.appendChild(secVer);
 
-    const repaint = () => { paintKinds(); paintHow(); };
-    paintKinds(); paintHow();
+    const repaint = () => { paintKinds(); paintHow(); paintAlso(); };
+    paintKinds(); paintHow(); paintAlso();
 
     const go = el("button","btn-primary modal-cta","Done");
     go.addEventListener("click", closeModal);
@@ -4406,7 +4735,7 @@ function voiceField(){
       ["On: under the summary of their marks, each student is asked one of the ticked questions "
        + "about how the half term went, picked at random. It is optional, with a Skip button, and "
        + "their answer is saved the moment they pick it.",
-       "Their answers are in the Student Voice tab of the markbook, one question at a time."]);
+       "Their answers are in the Student Voice tab of the mark book, one question at a time."]);
     if (row) w.replaceChild(fresh, row); else w.insertBefore(fresh, list);
     row = fresh;
     list.hidden = !on();
@@ -4612,9 +4941,10 @@ function versionPopup(editing){
         await saveToSite();
         return;
       }
-      msg.textContent = "Making it…";
-      try{ await makeVersion(name, note, code); closeModal(); }
-      catch(e){ msg.textContent = e.message; }
+      const b = hubMotion.busy(go, "Making it");
+      msg.textContent = "";
+      try{ await makeVersion(name, note, code); await b.done("Made"); closeModal(); }
+      catch(e){ b.fail(); msg.textContent = e.message; }
     });
     box.appendChild(go);
     const no = el("button","btn-ghost modal-stay","Cancel");
@@ -4746,7 +5076,7 @@ function askPasscode(b){
 /* Every locked page that has not got a passcode yet, by its number. */
 function pagesMissingPasscode(){
   const out = [];
-  if (lesson.homework) return out;        // nothing locks in home learning
+  if (lesson.homework || lesson.cover) return out;   // nothing locks in either
   if (lesson.assessment) return out;      // nor in a marked assessment
   lesson.blocks.forEach((b, i) => {
     if (b.type !== "page" || i === 0) return;
@@ -4831,6 +5161,61 @@ let cat = { units: [], years: [], points: [] };
    and exam questions out of the way until then. */
 /* What the year group now chosen is working towards, or "" for KS3 and for
    a lesson with no year group picked yet. */
+/* ---- the other units a cover lesson suits ----
+   Picked from every KS3 unit, any year group, since cover is about what
+   suits the room rather than where a lesson was written. The unit it is
+   filed in is always its first and is never repeated here. */
+function coverUnitsKept(){
+  const seen = new Set([lesson.unit || ""]);
+  return (lesson.coverUnits || []).filter(u => u && !seen.has(u) && seen.add(u));
+}
+function ks3UnitsForCover(){
+  const levelOf = (y) => { const x = (cat.years || []).find(v => v.name === y); return x ? String(x.level || "KS3") : "KS3"; };
+  return (cat.units || []).filter(u => u.name && u.year && levelOf(u.year) === "KS3");
+}
+function paintCoverUnits(box){
+  box.innerHTML = "";
+  box.hidden = !lesson.cover;
+  if (!lesson.cover) return;
+  box.appendChild(el("label","","Also suitable for"));
+  const row = el("div","coverunits-row");
+  const kept = coverUnitsKept();
+  kept.forEach(name => {
+    const chip = el("span","topicunit", name);
+    const x = el("button","topicunit-x","✕");
+    x.type = "button";
+    x.title = "Take " + name + " off";
+    x.addEventListener("click", () => {
+      lesson.coverUnits = coverUnitsKept().filter(u => u !== name);
+      saveDraft(); paintCoverUnits(box);
+    });
+    chip.appendChild(x);
+    row.appendChild(chip);
+  });
+  const pick = el("select","topicadd");
+  pick.setAttribute("aria-label", "Add a unit it suits");
+  const first = document.createElement("option");
+  first.value = ""; first.textContent = "+ Add a unit";
+  pick.appendChild(first);
+  const byYear = new Map();
+  ks3UnitsForCover().filter(u => u.name !== lesson.unit && kept.indexOf(u.name) < 0).forEach(u => {
+    if (!byYear.has(u.year)) byYear.set(u.year, []);
+    byYear.get(u.year).push(u);
+  });
+  byYear.forEach((us, y) => {
+    const g = document.createElement("optgroup");
+    g.label = y;
+    us.forEach(u => { const o = document.createElement("option"); o.value = u.name; o.textContent = u.name; g.appendChild(o); });
+    pick.appendChild(g);
+  });
+  pick.addEventListener("change", () => {
+    if (!pick.value) return;
+    lesson.coverUnits = coverUnitsKept().concat([pick.value]);
+    saveDraft(); paintCoverUnits(box);
+  });
+  row.appendChild(pick);
+  box.appendChild(row);
+}
 function specLevel(){
   const y = (cat.years || []).find(x => x.name === lesson.year);
   const level = y ? String(y.level || "KS3") : "";
@@ -4937,6 +5322,9 @@ function paintSpecPickers(us, sub){
 }
 function paintPickers(){
   const ys = $("lYear"), us = $("lUnit"), sub = $("lSub");
+  /* Here rather than where the catalogue is read, because a unit made in
+     this builder is added to the list afterwards and has to take its place. */
+  if (window.lessonOrder) window.lessonOrder.sortUnits(cat.units);
   const years = (cat.years || []).map(y => y.name);
   (cat.units || []).forEach(u => { if (u.year && years.indexOf(u.year) < 0) years.push(u.year); });
   ys.innerHTML = "";
@@ -5532,6 +5920,8 @@ const BANK_TYPES = [
   ["text","Paragraph","Words, with formatting"],
   ["picture","Image","Show a picture from a link"],
   ["embed","Video","Embed a clip"],
+  ["video","Video file","Play an .mp4 on the page"],
+  ["pdfview","PDF","Show a PDF, such as a knowledge organiser"],
   ["notes","Notes","Their own notes, with formatting"],
   ["helper","Photoshop help","A help chat they can ask"]
 ];
@@ -6163,9 +6553,10 @@ async function bankGroupEdit(g){
       if (!specLevel()){ msg.textContent = "Pick a GCSE or A Level year group first."; return; }
       row.title = name.value.trim();
       row.task = note.value.trim();
-      msg.textContent = "Saving\u2026";
-      try{ await bankGroupSave(row); closeModal(); }
-      catch(e){ msg.textContent = e.message; }
+      const b = hubMotion.busy(go, "Saving");
+      msg.textContent = "";
+      try{ await bankGroupSave(row); await b.done("Saved"); closeModal(); }
+      catch(e){ b.fail(); msg.textContent = e.message; }
     });
     box.appendChild(go); box.appendChild(msg);
     const no = el("button","btn-ghost modal-stay","Cancel");
@@ -6787,6 +7178,8 @@ on("moreBtn", "click", (e) => {
                  ["JSON", () => $("jsonBtn").click()],
                  ["Import a lesson", () => $("importLesson").click()],
                  ["Import a page", () => $("importPage").click()],
+                 /* pictures live in the database, so there are none offline */
+                 ...(OFFLINE ? [] : [["Pictures", () => $("picLibBtn").click()]]),
                  [delWord, () => $("delLesson").click()]];
   if (window.openMenu) window.openMenu(b, m, "More", items);
   else m.hidden = false;
@@ -6816,11 +7209,14 @@ on("copyBtn", "click", () => {
       const was = lesson.title, wasId = lesson.savedAs, wasCode = lesson.code;
       lesson.title = name; lesson.savedAs = null;
       lesson.code = "";                      // a copy is a new lesson and needs its own code
-      msg.textContent = "Saving\u2026";
+      const b = hubMotion.busy(go, "Saving");
+      msg.textContent = "";
       try{
         await saveToSite();
+        await b.done("Saved");
         closeModal(); showTitle();
       }catch(e){
+        b.fail();
         lesson.title = was; lesson.savedAs = wasId; lesson.code = wasCode;
         msg.textContent = e.message;
       }
@@ -6922,7 +7318,7 @@ on("jsonBtn", "click", () => {
     box.appendChild(save);
     const copy = el("button","btn-primary modal-cta","Copy to clipboard");
     copy.addEventListener("click", async () => {
-      try{ await navigator.clipboard.writeText(JSON.stringify(compile(), null, 2)); copy.textContent = "Copied \u2713"; }
+      try{ await navigator.clipboard.writeText(JSON.stringify(compile(), null, 2)); copy.textContent = "Copied \u2713"; hubMotion.pop(copy); }
       catch(e){ copy.textContent = "Select it and press Ctrl+C"; }
     });
     box.appendChild(copy);
@@ -6982,18 +7378,46 @@ function shrinkPicture(source, cb){
   }
 }
 
-/* Shrink it, send it, and come back with the id to point at. */
-function uploadPicture(source, alt, cb){
+/* Full quality: the file exactly as it was chosen, not drawn through a
+   canvas. For a picture students copy into Photoshop and work on, where a
+   1400px JPEG of a photograph is visibly worse than the one the teacher
+   had. Stored once, not per student, so a few at 3MB is still nothing
+   against 5GB. The cap is what fits under Vercel's 4.5MB request body
+   with the rest of the JSON beside it. */
+const PIC_FULL_MAX = 4000000;       // base64 length, about 3MB of picture
+function rawPicture(source, cb){
+  const take = (url) => {
+    const m = /^data:(image\/(?:png|jpeg|gif|webp));base64,/i.exec(url);
+    if (!m){ cb(null, "Full quality works for PNG, JPEG, GIF and WebP pictures. Turn it off to upload this one."); return; }
+    if (url.length - m[0].length > PIC_FULL_MAX){
+      cb(null, "That picture is over 3MB, too big to keep at full quality. Turn Full quality off, or save it smaller."); return;
+    }
+    const probe = new Image();
+    probe.onload = () => cb({ data: url, mime: m[1].toLowerCase(),
+                              width: probe.naturalWidth, height: probe.naturalHeight, full: true }, null);
+    probe.onerror = () => cb(null, "That file is not a picture this can read.");
+    probe.src = url;
+  };
+  if (typeof source === "string"){ take(source); return; }
+  const reader = new FileReader();
+  reader.onerror = () => cb(null, "That file could not be read.");
+  reader.onload = () => take(String(reader.result));
+  reader.readAsDataURL(source);
+}
+
+/* Shrink it (unless full is asked for), send it, and come back with the id
+   to point at. */
+function uploadPicture(source, alt, cb, full){
   if (OFFLINE){ cb(null, "Pictures are uploaded to the database, and there is no server in offline mode. Use an address instead."); return; }
-  shrinkPicture(source, async (made, why) => {
+  (full ? rawPicture : shrinkPicture)(source, async (made, why) => {
     if (!made){ cb(null, why); return; }
     const API = (window.HUB && window.HUB.API) || "";
     try{
       const r = await fetch(API + "/api/teacher/upload-image", { method:"POST",
         headers: window.teacherAuth.json(),
-        body: JSON.stringify({ data: made.data, mime: made.mime,
+        body: JSON.stringify({ data: made.data, mime: made.mime, full: made.full === true,
                                width: made.width, height: made.height, alt: alt || "" }) });
-      if (authFailed(r.status, () => uploadPicture(source, alt, cb))) return;
+      if (authFailed(r.status, () => uploadPicture(source, alt, cb, full))) return;
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "That picture could not be saved.");
       cb({ id: d.id, width: made.width, height: made.height }, null);
@@ -7098,6 +7522,11 @@ function importPopup(opts){
     });
     box.appendChild(go);
     box.appendChild(msg);
+    if (opts.onCancel){
+      const no = el("button","btn-ghost modal-stay","Cancel");
+      no.addEventListener("click", opts.onCancel);
+      box.appendChild(no);
+    }
     scrollBody(box);
   });
 }
@@ -7144,18 +7573,75 @@ function saidDropped(dropped){
        + " left out, because nothing here can make " + names + ".";
 }
 
+/* ---------- pictures carried inside a file ----------
+   A lesson written outside the builder (a help sheet read from Word, a
+   picture on a starter) has nowhere to put its pictures but inside the
+   file, as data: addresses. Saved like that, a few screenshots take a
+   lesson past the 900KB the server allows, and a picture belongs in the
+   images table and travels as its id. So each one is uploaded here, the
+   way the Documents button uploads a Word file's, before the lesson is
+   opened. Offline there is no table, and they stay where they are. */
+const DATA_PIC = /^data:image\/[a-z+.-]+;base64,/i;
+async function uploadCarriedPictures(data, msg){
+  if (OFFLINE || !window.slidePicture) return;
+  const found = [];
+  const walk = (v) => {
+    if (Array.isArray(v)){ v.forEach(walk); return; }
+    if (!v || typeof v !== "object") return;
+    if (v.type === "picture" && DATA_PIC.test(String(v.url || ""))) found.push({ block: v, src: v.url });
+    /* A table's rows are lists of cells, and a cell with a picture keeps it
+       the way a picture task does, so it takes an id the same way. */
+    if (v.type === "table" && Array.isArray(v.rows))
+      v.rows.forEach(row => (Array.isArray(row) ? row : []).forEach(cell => {
+        if (cell && typeof cell === "object" && DATA_PIC.test(String(cell.url || ""))) found.push({ block: cell, src: cell.url });
+      }));
+    Object.keys(v).forEach(k => {
+      const s = v[k];
+      if (typeof s === "string" && s.indexOf('src="data:image') >= 0)
+        (s.match(/src="data:image\/[^"]+"/g) || []).forEach(m => found.push({ holder: v, key: k, src: m.slice(5, -1) }));
+      else if (s && typeof s === "object") walk(s);
+    });
+  };
+  walk(data);
+  if (!found.length) return;
+  /* One upload per picture, however many places it is used. */
+  const ids = {};
+  const distinct = found.map(f => f.src).filter((s, i, all) => all.indexOf(s) === i);
+  /* A picture marked full in the file goes up exactly as it is in there,
+     not redrawn and squeezed the way slidePicture() does everything else. */
+  const fullSrc = new Set(found.filter(f => f.block && f.block.full === true).map(f => f.src));
+  const sendRaw = (src) => new Promise((resolve, reject) =>
+    uploadPicture(src, "", (made, why) => made ? resolve({ imgId: made.id }) : reject(new Error(why)), true));
+  for (let i = 0; i < distinct.length; i++){
+    if (msg) msg.textContent = "Uploading picture " + (i + 1) + " of " + distinct.length + "…";
+    if (fullSrc.has(distinct[i])){ ids[distinct[i]] = (await sendRaw(distinct[i])).imgId; continue; }
+    const blob = await (await fetch(distinct[i])).blob();
+    const made = await window.slidePicture(blob);
+    if (!made || !made.imgId) throw new Error("A picture in that file could not be uploaded. Try again.");
+    ids[distinct[i]] = made.imgId;
+  }
+  found.forEach(f => {
+    const id = ids[f.src];
+    if (f.block){ f.block.imgId = id; f.block.url = ""; return; }
+    f.holder[f.key] = f.holder[f.key].split('src="' + f.src + '"').join('data-img="' + id + '"');
+  });
+}
+
 /* ---------- a whole lesson ---------- */
-function importLessonFile(){
+/* back: where Cancel goes, for the new-lesson pop-up that opened it. */
+function importLessonFile(back){
   const start = () => importPopup({
+    onCancel: back,
     title: "Import a lesson",
     help: "A lesson file, the kind the JSON button writes. It opens here for you to "
         + "look at and then save, so nothing on the site changes until you press Save.",
     example: '{ "title": "The CPU", "year": "Year 10", "unit": "1.1 Systems architecture",\n  "blocks": [ { "type": "page", "title": "Starter", "blocks": [] } ] }',
-    take: async (data) => {
+    take: async (data, msg) => {
       if (!data || typeof data !== "object" || Array.isArray(data))
         throw new Error("A lesson file is one object with a title and a list of blocks in it.");
       if (!Array.isArray(data.blocks))
         throw new Error("That file has no blocks in it, so it is not a lesson.");
+      await uploadCarriedPictures(data, msg);
       const check = blocksFromImport(data);          // throws if there is nothing usable
       const made = fromCompiled(data, {});
       made.blocks = check.blocks;
@@ -7186,6 +7672,7 @@ function importLessonFile(){
       render(); schedulePreview();
       dirty = true;
       closeModal();
+      modeChosen = true;
       say("Lesson imported", "“" + (lesson.title || "Untitled lesson") + "” is open here"
           + (intoVersion ? " as the “" + (lesson.versionName || "Version") + "” version of “" + parentTitle() + "”." : ".")
           + saidDropped(check.dropped)
@@ -7217,7 +7704,8 @@ function importPageFile(){
     help: "A page, or just a list of tasks, which is added to the end of this lesson. "
         + "A list of tasks with no page round it gets one.",
     example: '{ "type": "page", "title": "Memory", "blocks": [\n  { "type": "text", "html": "<p>RAM is volatile.</p>" }\n] }',
-    take: async (data) => {
+    take: async (data, msg) => {
+      await uploadCarriedPictures(data, msg);
       const got = blocksFromImport(data);
       /* One page arrives as a page. Anything else is tasks, and tasks go on
          a page, because that is what a lesson is made of. */
@@ -7329,6 +7817,9 @@ async function saveImportedTask(t, level){
 }
 on("importLesson", "click", () => { $("moreMenu").hidden = true; importLessonFile(); });
 on("importPage", "click", () => { $("moreMenu").hidden = true; importPageFile(); });
+/* Every uploaded picture, where each is used, and a way to delete the
+   ones nothing uses any more: author-pictures.js. */
+on("picLibBtn", "click", () => { $("moreMenu").hidden = true; if (window.pictureLibrary) window.pictureLibrary.open(); });
 on("bankImport", "click", importTasksFile);
 
 /* ---------- publishing straight to the site ----------
@@ -7440,6 +7931,8 @@ async function downloadForFolder(){
     /* a practice one is a practical too, and is listed as one */
     (lesson.assessment || lesson.practical) ? { assessment: true } : {},
     lesson.homework ? { homework: true } : {},
+    lesson.cover ? { cover: true } : {},
+    lesson.cover && coverUnitsKept().length ? { coverUnits: coverUnitsKept() } : {},
     lesson.versionOf ? { versionOf: lesson.versionOf, versionName: lesson.versionName || "",
                          versionNote: lesson.versionNote || "", versionCode: lesson.versionCode || "" } : {},
     { code: code });
@@ -7468,7 +7961,7 @@ async function downloadForFolder(){
       box.appendChild(snippet);
       const copy = el("button","btn-ghost","Copy that");
       copy.addEventListener("click", async () => {
-        try{ await navigator.clipboard.writeText(snippet.textContent); copy.textContent = "Copied ✓"; }
+        try{ await navigator.clipboard.writeText(snippet.textContent); copy.textContent = "Copied ✓"; hubMotion.pop(copy); }
         catch(e){ copy.textContent = "Select it and press Ctrl+C"; }
       });
       box.appendChild(copy);
@@ -7484,7 +7977,7 @@ async function downloadForFolder(){
        the passcodes down. */
     const gates = [];
     lesson.blocks.forEach((blk, i) => {
-      if (!lesson.homework && blk.type === "page" && i > 0 && blk.startLocked !== false && blk.passCode)
+      if (!lesson.homework && !lesson.cover && blk.type === "page" && i > 0 && blk.startLocked !== false && blk.passCode)
         gates.push("Page " + (i + 1) + ": " + blk.passCode);
     });
     if (gates.length){
@@ -7518,7 +8011,9 @@ async function saveToSite(){
   }
   if (!signedIn()){ askForKey(saveToSite, "Sign in to save this lesson to the site."); return; }
   const btn = $("saveSite");
-  btn.disabled = true; btn.textContent = "Saving\u2026";
+  /* The button says it is saving and then draws a tick, rather than its
+     words changing, and it cannot be pressed again until it is done. */
+  const busy = hubMotion.busy(btn, "Saving");
   try{
     const r = await fetch(API + "/api/teacher/save-lesson", {
       method:"POST",
@@ -7529,11 +8024,12 @@ async function saveToSite(){
                              data: Object.assign(compile(), { savedAt: new Date().toISOString() }) })
     });
     const d = await r.json().catch(() => ({}));
-    if (authFailed(r.status, saveToSite)){ btn.disabled = false; btn.textContent = "Save to the site"; return; }
+    if (authFailed(r.status, saveToSite)){ busy.reset(); return; }
     if (!r.ok) throw new Error(d.error || "Could not save it.");
     lesson.savedAs = d.id;
     dirty = false;                       // saved, and nothing changed since
     builderSaved();
+    await busy.done("Saved");
     if (lesson.versionOf){
       say("Saved as a version", "It is under \u201C" + parentTitle() + "\u201D in the lesson hub, behind the "
           + "Versions button. Give it to a class from your teacher console.");
@@ -7543,8 +8039,7 @@ async function saveToSite(){
             ? "Students in classes that already have this lesson will see the new version straight away."
             : "It's in your teacher console under " + lesson.unit + ". Press Publish there when a class should see it.");
     }
-  }catch(e){ say("Could not save", e.message); }
-  finally{ btn.disabled = false; btn.textContent = "Save to the site"; }
+  }catch(e){ busy.fail(); say("Could not save", e.message); }
 }
 on("saveSite", "click", () => {
   /* On a narrow screen Save is a button in the corner rather than a wide
@@ -7589,13 +8084,15 @@ on("delLesson", "click", () => {
         const go = el("button","btn-primary modal-cta","Delete for ever");
         go.style.background = "var(--red)";
         go.addEventListener("click", async () => {
-          if (inp.value.trim().toUpperCase() !== "DELETE"){ msg.textContent = "Type DELETE to confirm."; return; }
-          msg.textContent = "Deleting\u2026";
+          if (inp.value.trim().toUpperCase() !== "DELETE"){ msg.textContent = "Type DELETE to confirm."; hubMotion.nudge(inp); return; }
+          const b = hubMotion.busy(go, "Deleting");
+          msg.textContent = "";
           try{
             const r = await fetch(API + "/api/teacher/delete-lesson", { method:"POST",
               headers: window.teacherAuth.json(),
               body: JSON.stringify({ id }) });
             if (!r.ok) throw new Error((await r.json()).error || "Could not delete it.");
+            await b.done("Deleted");
             closeModal();
             lesson = { title:"", intro:"", unit:"", assessment:false, topics:{}, blocks:[] };
             previewReset = true;
@@ -7606,7 +8103,7 @@ on("delLesson", "click", () => {
             say("Deleted", version
               ? "The “" + version + "” version has gone. “" + parent + "” is still there."
               : "The lesson has been removed from the site.");
-          }catch(e){ msg.textContent = e.message; }
+          }catch(e){ b.fail(); msg.textContent = e.message; }
         });
         const no = el("button","btn-ghost modal-stay","Keep it");
         no.addEventListener("click", closeModal);
@@ -7632,6 +8129,7 @@ async function loadUnitsAndYears(){
       file.lessons.forEach(l => { if (l.year && years.indexOf(l.year) < 0) years.push(l.year); });
       cat = { years: years.map(name => ({ name })), units: file.units.filter(u => u.name),
               lessons: file.lessons.map(l => ({ lesson_id: l.id, title: l.title, unit: l.unit,
+                                                cover: !!l.cover, cover_units: l.coverUnits || [],
                                                 version_of: l.versionOf || "" })) };
     }catch(e){ cat = { years: [], units: [], lessons: [] }; }
     paintPickers();
@@ -7768,6 +8266,8 @@ function fromCompiled(data, meta){
                 practice: window.progressMath.rubricRun(data),
                 rubricShow: data.rubricShow === "grade" ? "grade" : "level",
                 homework: !!data.homework,
+                cover: !!data.cover,
+                coverUnits: data.cover && Array.isArray(data.coverUnits) ? data.coverUnits.map(String) : [],
                 /* The two sentences for everything wrong and everything right
                    were saved but never read back, so reopening an assessment
                    emptied both boxes and the next save threw them away. */
@@ -7810,7 +8310,10 @@ function fromCompiled(data, meta){
     const made = backOne(b);
     if (made && b && b.fromTask) made.fromTask = b.fromTask;
     if (made && b && b.required === false) made.required = false;
+    if (made && b && b.confused) made.confused = b.confused;
     if (made && b && ["attempted","partial","full"].includes(b.gate)) made.gate = b.gate;
+    if (made && b && b.coverHold === false) made.coverHold = false;
+    if (made && b && (b.coverTries === true || b.coverTries === false)) made.coverTries = b.coverTries;
     /* A checklist line saved with no kind (switched over from Teacher before
        that was put right) is repaired as it opens, so the lesson is fixed by
        opening it and saving it again. */
@@ -7837,7 +8340,7 @@ function fromCompiled(data, meta){
                                      task:b.task || "",
                                      blocks:(b.blocks || []).map(back) };
     if (b.type === "choice") return { type:"choice", title:b.title || "", task:b.task || "",
-                                      prompt:b.prompt || "",
+                                      prompt:b.prompt || "", swap:b.swap === true ? true : undefined,
                                       options:(b.options || []).map(o => ({
                                         label:o.label || "",
                                         blocks:(o.blocks || []).map(back) })) };
@@ -8023,7 +8526,7 @@ function paintKindChip(){
    Asked once, when a new piece of work is started, in both layouts. After
    that the kind is changed in Lesson options, where it sits with everything
    else that is about the lesson as a whole rather than one press away. */
-function kindCard(k, picked, onPick){
+function kindCard(k, picked, onPick, short){
   const b = el("button","kindcard" + (picked ? " on" : ""));
   b.type = "button";
   b.setAttribute("role", "radio");
@@ -8033,27 +8536,39 @@ function kindCard(k, picked, onPick){
   b.appendChild(ico);
   const words = el("span","kindcard-words");
   words.appendChild(el("b","", k.name));
-  words.appendChild(el("span","", k.about));
+  words.appendChild(el("span","", short ? k.short : k.about));
   b.appendChild(words);
   b.addEventListener("click", () => onPick(k));
   return b;
 }
+/* Nothing is picked to start with: a new lesson is a Lesson underneath, and
+   showing that as already chosen read as a choice made for you. Picking one
+   goes straight on to Lesson options, which holds everything else a new
+   lesson needs (title, year, unit, a cover lesson's topic). Import is another
+   way in rather than a kind, so it is drawn differently, and its Cancel
+   comes back here. */
 function modePicker(){
   openModal(box => {
     box.classList.add("kindpop");
     box.appendChild(el("h2","","What are you making?"));
-    box.appendChild(el("p","modal-text","You can change this later in Lesson options."));
     const list = el("div","kindgrid");
     list.setAttribute("role", "radiogroup");
-    KINDS.forEach(k => list.appendChild(kindCard(k, k.id === kindNow(), (pick) => {
+    KINDS.forEach(k => list.appendChild(kindCard(k, false, (pick) => {
       setKind(pick.id);
       modeChosen = true;
       closeModal();
-    })));
+      $("optionsBtn").click();
+    }, true)));
     box.appendChild(list);
+    const imp = el("button","kindimport");
+    imp.type = "button";
+    const ico = el("span","kindcard-ico");
+    ico.innerHTML = window.hubUI ? window.hubUI.icon("upload", 20) : "";
+    imp.appendChild(ico);
+    imp.appendChild(el("span","","Import a lesson"));
+    imp.addEventListener("click", () => importLessonFile(modePicker));
+    box.appendChild(imp);
   });
-  const first = document.querySelector(".kindgrid .kindcard.on") || document.querySelector(".kindgrid .kindcard");
-  if (first) first.focus();
 }
 on("modeChip", "click", () => $("optionsBtn").click());
 

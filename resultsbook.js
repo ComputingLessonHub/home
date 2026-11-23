@@ -24,7 +24,14 @@
    changing while the marks are moved.
 
    The table is drawn with the markbook's own pieces from markbook.js, so
-   cells pick, copy and sort the same way as on every other markbook. */
+   cells pick, copy and sort the same way as on every other markbook.
+
+   MEAs (each student's target grade range) are a column of boxes in the
+   markbook. A column copied from Arbor is pasted into the first box and
+   fills down the table in the order it is sorted. One grade column is
+   compared with them, in the column beside: A above the range, O on it,
+   B a grade below it, S two or more below, ready to copy back into Arbor.
+   MEAs are kept in this browser only. */
 (function(){
   const BANDS = ["1-3", "4-5", "6-7", "8-9"];
   const CUT_KEYS = ["4-5", "6-7", "8-9"];
@@ -38,7 +45,9 @@
   const CLOSE_ENOUGH = 10;
 
   let ctx = null;
-  let pick = { mine: true, years: [], classes: [], unit: "", lessons: [] };
+  /* view is which columns each assessment shows: "grade", "mark" or
+     "all". Grades first, since that is what a teacher reports. */
+  let pick = { mine: true, years: [], classes: [], unit: "", lessons: [], view: "grade" };
   let book = null;                // { rows, students, boundaries } for bookKey
   let bookKey = "", fetching = "";
   const lessonJson = {};          // id -> the lesson, for a practical's rubric
@@ -57,6 +66,14 @@
      what is picked straight away but leaves the row alone until it shuts,
      because redrawing the row would shut it under the pointer. */
   let drop = null;               // { wrap, panel, btn, dirty }
+  /* MEAs by username, lower case, as they were pasted: "5-6", "7". */
+  let mea = {};
+  try{ mea = JSON.parse(localStorage.getItem("hub_mea") || "{}") || {}; }catch(e){ mea = {}; }
+  /* Which grade column the MEAs are compared with, as a column key. */
+  let meaAgainst = "";
+  /* What the last paste did, said under the table until the next one:
+     { words, over, text, from, group }, or null. */
+  let meaSaid = null;
 
   function el(tag, cls, text){
     const e = document.createElement(tag);
@@ -83,7 +100,7 @@
      year group is everybody who sat any version of it. */
   function assessmentsOf(unit){
     const list = lessonsIn(unit).filter(l => Number(l.assessment) && !l.version_of);
-    list.sort((a, b) => (a.position || 0) - (b.position || 0));
+    if (window.lessonOrder) window.lessonOrder.sort(list);
     return list;
   }
   function familyOf(id){
@@ -410,6 +427,23 @@
     if (list.length > 1)
       box.appendChild(tickDrop("Assessments", list.map(l => ({ value: l.lesson_id, label: titleOf(l.lesson_id) })), pick.lessons,
         (v) => { pick.lessons = v; ticked(); }, ""));
+    /* Which columns each assessment has. Only the table changes, so
+       nothing is asked of the server. */
+    const views = el("div", "resview");
+    views.setAttribute("role", "group");
+    views.setAttribute("aria-label", "Columns");
+    [["mark", "Mark"], ["grade", "Grade"], ["all", "All"]].forEach(([v, words]) => {
+      const b = el("button", "chip-filter" + (pick.view === v ? " on" : ""), words);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(pick.view === v));
+      b.addEventListener("click", () => {
+        pick.view = v; remember();
+        views.querySelectorAll("button").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
+        paintTable();
+      });
+      views.appendChild(b);
+    });
+    box.appendChild(field("Columns", views));
   }
 
   /* Asked for once the picking has settled, so ticking four classes in a
@@ -537,7 +571,7 @@
     x.addEventListener("click", shutDrawer);
     head.appendChild(x);
     side.appendChild(head);
-    side.appendChild(el("p", "resdrawer-note", "Worked out from everyone in the year group who has sat it, not only the classes picked. The grades in the markbook change as you change the marks."));
+    side.appendChild(el("p", "resdrawer-note", "Worked out from everyone in the year group who has sat it, not only the classes picked. The grades in the mark book change as you change the marks."));
     const graded = gradedLessons();
     if (graded.length > 1){
       const sel = el("select", "sel resselect");
@@ -773,6 +807,148 @@
     return card;
   }
 
+  /* ---------- MEAs ---------- */
+  const MEA_SAYS = { A: "above their MEA", O: "on their MEA", B: "one grade below their MEA", S: "two or more grades below their MEA" };
+  /* The grade numbers in an MEA, as the four grades this page gives: an
+     MEA of 5-6 spans 4-5 and 6-7, and on either is on target. */
+  function meaBands(text){
+    const nums = (String(text || "").match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 9);
+    if (!nums.length) return null;
+    const band = (n) => n <= 3 ? 0 : n <= 5 ? 1 : n <= 7 ? 2 : 3;
+    return [band(Math.min.apply(null, nums)), band(Math.max.apply(null, nums))];
+  }
+  function meaLetter(band, text){
+    const m = meaBands(text);
+    if (!m || band < 0) return "";
+    if (band > m[1]) return "A";
+    if (band >= m[0]) return "O";
+    return m[0] - band === 1 ? "B" : "S";
+  }
+  /* The columns an MEA can be compared with: every grade, and Combined. */
+  function meaChoices(){
+    const out = pick.lessons.map(id => ({ key: "g:" + id, label: titleOf(id) }));
+    if (pick.lessons.length > 1) out.push({ key: "combined", label: "Combined grade" });
+    return out;
+  }
+  /* A test to start with, the first one there is: an MEA is a grade for
+     the subject, which a test measures more squarely than a practical,
+     and Combined would hide which assessment a letter came from. */
+  function meaKey(){
+    const list = meaChoices();
+    if (!list.some(c => c.key === meaAgainst)){
+      const test = pick.lessons.find(id => kindOf(id) === "test");
+      meaAgainst = test ? "g:" + test : list.length ? list[0].key : "";
+    }
+    return meaAgainst;
+  }
+  function bandFor(r, key){
+    if (key === "combined") return r.combined;
+    const c = r.cells[key.slice(2)];
+    return c ? c.band : -1;
+  }
+  function saveMea(){
+    try{ localStorage.setItem("hub_mea", JSON.stringify(mea)); }catch(e){}
+  }
+  function setMea(r, text){
+    const v = String(text || "").trim();
+    if (v) mea[low(r.username)] = v; else delete mea[low(r.username)];
+  }
+  /* A column pasted into one box fills it and the boxes below it, in the
+     order the table is in. Arbor copies a student with no MEA as an empty
+     line, which empties that box, so every line after it still lands
+     beside the right student.
+
+     More lines than students means Arbor has somebody this class does not,
+     and every letter from the line where they should be onwards sits
+     beside the wrong student. That is said in red, with a way to put them
+     in the table for now, and the paste is kept so it can be made again
+     once they are. It starts again from the same student, not the same
+     row number, since the one put in may sort above them. */
+  function pasteMea(rows, from, text){
+    const lines = String(text || "").split(/\r?\n/);
+    if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+    const fits = Math.min(lines.length, rows.length - from);
+    for (let i = 0; i < fits; i++) setMea(rows[from + i], lines[i].split("\t")[0]);
+    saveMea();
+    const over = lines.length - fits;
+    meaSaid = { over, text, fromUser: low(rows[from].username), group: (rows[from + fits - 1] || rows[from]).group,
+      words: (fits === 1 ? "1 MEA" : fits + " MEAs") + " pasted, from " + rows[from].name + " down." };
+    if (over) meaSaid.words = (over === 1 ? "1 more MEA was" : over + " more MEAs were") +
+      " pasted than there are students" + (from ? " below " + rows[from].name : "") +
+      ". Arbor has " + (over === 1 ? "a student" : over + " students") +
+      " this class does not have here, so the letters from there down are next to the wrong students." +
+      " Find who is missing in Arbor and add them here.";
+    paintTable();
+  }
+  /* The last paste made again, after the table has changed under it. */
+  function pasteAgain(){
+    if (!meaSaid || !meaSaid.text) return paintTable();
+    const rows = orderedRows();
+    const from = rows.findIndex(r => low(r.username) === meaSaid.fromUser);
+    if (from < 0) return paintTable();
+    pasteMea(rows, from, meaSaid.text);
+  }
+  /* The rows in the order the table shows them. */
+  function orderedRows(){
+    const rows = tableRows();
+    sortRows(rows);
+    return rows;
+  }
+  /* Students Arbor has and the class does not, put in the table only so
+     the MEAs line up with Arbor. Nothing is saved: they are gone when the
+     page is reloaded, and they never reach the class. Each has a username
+     made the way the school's are, surname then first initial, so sorting
+     by username puts them where Arbor's surname order has them. */
+  let extras = [];
+  function addMissing(){
+    const said = meaSaid;
+    const groups = pick.classes.slice();
+    ctx.openModal(box => {
+      box.appendChild(el("h2", "", "Add the missing student"));
+      box.appendChild(el("p", "modal-text",
+        "They are added to this table for now so the MEAs line up with Arbor. They are not added to the class."));
+      const field = (label, input) => { const l = el("label", "resadd-field"); l.appendChild(el("span", "", label)); l.appendChild(input); box.appendChild(l); return input; };
+      let groupPick = null;
+      if (groups.length > 1){
+        groupPick = el("select", "sel resselect");
+        groups.forEach(g => { const o = el("option", "", g); o.value = g; groupPick.appendChild(o); });
+        if (groups.indexOf(said.group) >= 0) groupPick.value = said.group;
+        field("Class", groupPick);
+      }
+      const first = field("First name", el("input", "resadd-in"));
+      const last = field("Surname", el("input", "resadd-in"));
+      first.type = last.type = "text";
+      const msg = el("p", "hint", "");
+      const go = el("button", "btn-primary modal-cta", "Add and paste again");
+      go.type = "button";
+      const add = () => {
+        const f = first.value.trim(), s = last.value.trim();
+        if (!f || !s){ msg.textContent = "Their first name and surname are both needed."; return; }
+        const letters = (t) => low(t).replace(/[^a-z]/g, "");
+        let username = letters(s) + letters(f).charAt(0);
+        /* never the same as somebody already in the table */
+        const taken = new Set(orderedRows().map(r => low(r.username)));
+        for (let n = 2; taken.has(username); n++) username = letters(s) + letters(f).charAt(0) + n;
+        extras.push({ username: username, display_name: f + " " + s, group_name: groupPick ? groupPick.value : groups[0] });
+        ctx.closeModal();
+        pasteAgain();
+      };
+      go.addEventListener("click", add);
+      [first, last].forEach(i => i.addEventListener("keydown", (e) => { if (e.key === "Enter"){ e.preventDefault(); add(); } }));
+      const no = el("button", "btn-ghost modal-stay", "Cancel");
+      no.type = "button";
+      no.addEventListener("click", () => ctx.closeModal());
+      box.appendChild(go); box.appendChild(no); box.appendChild(msg);
+      setTimeout(() => first.focus(), 0);
+    });
+  }
+  function removeExtra(username){
+    extras = extras.filter(x => x.username !== username);
+    delete mea[low(username)];
+    saveMea();
+    pasteAgain();
+  }
+
   /* ---------- the markbook ---------- */
   /* One row per student in the classes picked, whether or not they have sat
      anything, the same as every markbook: a gap is worth seeing. */
@@ -780,6 +956,10 @@
     const byUser = new Map();
     (book.students || []).forEach(st => byUser.set(low(st.username), {
       username: st.username, name: st.display_name || st.username, group: st.group_name, cells: {} }));
+    /* the ones put in only to line the MEAs up, for the classes on screen */
+    const shown = new Set(pick.classes.map(low));
+    extras.filter(x => shown.has(low(x.group_name)) && !byUser.has(low(x.username))).forEach(x => byUser.set(low(x.username), {
+      username: x.username, name: x.display_name, group: x.group_name, cells: {}, extra: true }));
     pick.lessons.forEach(id => {
       const fam = familyOf(id), kind = kindOf(id), outOf = outOfFor(id);
       const json = lessonJson[id];
@@ -817,6 +997,8 @@
       if (k === "name") return low(r.name);
       if (k === "group") return low(r.group);
       if (k === "combined") return r.combined;
+      if (k === "mea"){ const m = meaBands(mea[low(r.username)]); return m ? m[0] * 4 + m[1] : -1; }
+      if (k === "vsmea") return "SBOA".indexOf(meaLetter(bandFor(r, meaKey()), mea[low(r.username)]) || "-");
       const id = k.slice(2), c = r.cells[id];
       if (k.indexOf("m:") === 0) return c ? c.pct : -1;
       return c ? c.band : -2;
@@ -827,6 +1009,46 @@
       return c ? c * d : low(a.username).localeCompare(low(b.username));
     });
   }
+  /* One student's MEA, a box to type or paste into. It keeps the mouse to
+     itself, since the table takes a press as the start of picking cells
+     and would never let the box have the caret. Enter and the arrow keys
+     move down and up the column, the way a spreadsheet does. */
+  function meaCell(r, rows, text){
+    const td = el("td", "resmea-cell");
+    td.dataset.copy = text;
+    const box = el("input", "resmea-in");
+    box.type = "text";
+    box.value = text;
+    box.maxLength = 12;
+    box.setAttribute("aria-label", "MEA for " + r.name);
+    box.addEventListener("mousedown", (e) => e.stopPropagation());
+    box.addEventListener("paste", (e) => {
+      const got = (e.clipboardData || window.clipboardData).getData("text");
+      if (!/[\r\n]/.test(got.replace(/\r?\n$/, ""))) return;       // one value: the box takes it as typed
+      e.preventDefault();
+      pasteMea(rows, rows.indexOf(r), got);
+    });
+    box.addEventListener("change", () => {
+      setMea(r, box.value);
+      saveMea();
+      meaSaid = null;
+      const keep = rows.indexOf(r);
+      paintTable();
+      focusMea(keep + 1);
+    });
+    box.addEventListener("keydown", (e) => {
+      const i = rows.indexOf(r);
+      if (e.key === "Enter" || e.key === "ArrowDown"){ e.preventDefault(); if (box.value !== (mea[low(r.username)] || "")) box.blur(); focusMea(i + 1); }
+      else if (e.key === "ArrowUp"){ e.preventDefault(); focusMea(i - 1); }
+    });
+    td.appendChild(box);
+    return td;
+  }
+  function focusMea(i){
+    const boxes = document.querySelectorAll("#mbHolder .resmea-in");
+    if (boxes[i]){ boxes[i].focus(); boxes[i].select(); }
+  }
+
   /* The markbook's own column heading: pressed to sort, unless the press
      was the end of picking cells. An assessment's columns carry its name
      on a line of its own above Mark or Grade, cut to two lines, so the
@@ -835,10 +1057,21 @@
   function headCell(label, key, opts){
     const o = opts || {};
     const th = el("th", "mbsort" + (sort.key === key ? " on" : "") + (o.over ? " resth" : ""));
-    if (o.over) th.appendChild(el("span", "resth-name", o.over));
+    /* An assessment's name would make every column as wide as its title,
+       so the heading is a symbol, a test's or a practical's, and the name
+       is in the tooltip over it. */
+    if (o.over){
+      const mark = el("span", "resth-icon" + (o.practical ? " practical" : ""));
+      mark.innerHTML = window.hubUI ? window.hubUI.icon(o.practical ? "devices" : "clipboard", 16) : "";
+      mark.setAttribute("aria-label", (o.practical ? "Practical: " : "Test: ") + o.tip);
+      mark.setAttribute("role", "img");
+      mark.addEventListener("mouseenter", () => showTip(mark, o.tip));
+      mark.addEventListener("mouseleave", hideTip);
+      th.appendChild(mark);
+    }
     th.appendChild(el("span", o.over ? "resth-what" : "", label + (sort.key === key ? (sort.dir === 1 ? " ↑" : " ↓") : "")));
     th.dataset.copy = o.copy || label;
-    if (o.tip) th.title = o.tip;
+    if (o.tip && !o.over) th.title = o.tip;
     th.addEventListener("click", (e) => {
       if (e.shiftKey || window.markbook.dragged()) return;
       if (sort.key === key) sort.dir = -sort.dir;
@@ -847,21 +1080,52 @@
     });
     return th;
   }
+  /* One tooltip for the page, the same look as the one over Continue in a
+     lesson. It hangs from the page rather than from the heading, because
+     the table scrolls inside a box that would cut it off. It sits under the
+     symbol, kept inside the window, with its arrow still on the symbol. */
+  let tip = null;
+  function showTip(over, words){
+    if (!tip){ tip = el("span", "tip restip"); document.body.appendChild(tip); }
+    tip.textContent = words;
+    tip.hidden = false;
+    const r = over.getBoundingClientRect(), w = tip.offsetWidth;
+    const mid = r.left + r.width / 2;
+    const left = Math.max(16 + w / 2, Math.min(window.innerWidth - 16 - w / 2, mid));
+    tip.style.left = left + "px";
+    tip.style.top = (r.bottom + 10) + "px";
+    tip.style.setProperty("--arrow", (mid - left + w / 2) + "px");
+  }
+  function hideTip(){ if (tip) tip.hidden = true; }
   function columns(){
     const cols = [];
+    const view = pick.view === "mark" || pick.view === "all" ? pick.view : "grade";
     pick.lessons.forEach(id => {
       const kind = kindOf(id), over = shortTitle(id), full = titleOf(id);
-      if (kind !== "rubric") cols.push({ id: id, what: "mark", label: "Mark", over: over, key: "m:" + id,
-                                         tip: full, copy: full + " mark" });
-      cols.push({ id: id, what: kind === "rubric" ? "range" : "grade", label: "Grade", over: over, key: "g:" + id,
+      const practical = kind !== "test";
+      /* A rubric practical has no mark, only the range of the level
+         reached, so it keeps that under Mark rather than vanishing. */
+      if (kind !== "rubric" && view !== "grade") cols.push({ id: id, what: "mark", label: "Mark", over: over, key: "m:" + id,
+                                         tip: full, copy: full + " mark", practical: practical });
+      if (view !== "mark" || kind === "rubric") cols.push({ id: id, what: kind === "rubric" ? "range" : "grade", label: "Grade", over: over, key: "g:" + id, practical: practical,
                   tip: full + (kind === "rubric" ? ": the range of the level reached" : ""), copy: full + " grade" });
     });
-    if (pick.lessons.length > 1) cols.push({ what: "combined", label: "Combined", key: "combined",
+    if (pick.lessons.length > 1 && view !== "mark") cols.push({ what: "combined", label: "Combined", key: "combined",
       tip: "The average of the grades, to the nearest grade" });
+    /* The MEAs and how the grade compares sit at the end, the boxes to
+       paste into and the letters beside them to copy back into Arbor. */
+    if (pick.lessons.length){
+      const against = meaChoices().find(c => c.key === meaKey());
+      cols.push({ what: "mea", label: "MEA", key: "mea", tip: "Paste a column of MEAs from Arbor into the first box. It fills down in the order the table is in." });
+      cols.push({ what: "vsmea", label: "vs MEA", key: "vsmea", copy: "vs MEA",
+        tip: (against ? against.label + " against their MEA. " : "") + "A above, O on, B one grade below, S two or more below" });
+    }
     return cols;
   }
   function cellText(r, col){
     if (col.what === "combined") return r.combined >= 0 ? BANDS[r.combined] : "";
+    if (col.what === "mea") return mea[low(r.username)] || "";
+    if (col.what === "vsmea") return meaLetter(bandFor(r, meaKey()), mea[low(r.username)]);
     const c = r.cells[col.id];
     if (!c) return "";
     if (col.what === "mark") return c.score + " / " + c.outOf;
@@ -869,13 +1133,14 @@
     return c.band >= 0 ? BANDS[c.band] : "";
   }
   function paintTable(){
+    hideTip();                     // its heading is about to be replaced
     const holder = $("mbHolder");
     if (!holder || !book) return;
     holder.innerHTML = "";
     const graded = gradedLessons();
     const bar = el("div", "mbbar");
     const said = el("div", "resbook-head");
-    said.appendChild(el("h3", "resbook-title", "Markbook"));
+    said.appendChild(el("h3", "resbook-title", "Mark book"));
     const count = el("span", "resbook-count");
     said.appendChild(count);
     bar.appendChild(said);
@@ -906,12 +1171,29 @@
       const t = holder.querySelector(".mbtable");
       if (!t) return;
       copyAll.textContent = (await window.markbook.copyTable(t)) ? "Copied" : "Press Ctrl+C";
+      if (window.hubMotion) window.hubMotion.pop(copyAll);
       setTimeout(() => { copyAll.textContent = "Copy all"; }, 1600);
     });
     const excel = el("button", "btn-ghost bmini2", "Save for Excel");
     excel.type = "button";
     excel.addEventListener("click", () => saveExcel(rows, cols));
     tools.appendChild(copyAll); tools.appendChild(excel);
+    /* Which grade the MEAs are measured against, when there is a choice. */
+    const choices = meaChoices();
+    if (choices.length > 1){
+      const lab = el("label", "resmea-against");
+      lab.appendChild(el("span", "", "MEA against"));
+      const sel = el("select", "sel resselect");
+      sel.setAttribute("aria-label", "Which grade to compare with the MEA");
+      choices.forEach(c => { const o = el("option", "", c.label); o.value = c.key; sel.appendChild(o); });
+      sel.value = meaKey();
+      sel.addEventListener("change", () => { meaAgainst = sel.value; paintTable(); });
+      lab.appendChild(sel);
+      tools.insertBefore(lab, tools.firstChild);
+    }
+    const copyMea = el("button", "btn-ghost bmini2", "Copy vs MEA");
+    copyMea.type = "button";
+    copyMea.title = "Copy the A, O, B and S column, top to bottom, ready to paste into Arbor";
 
     const table = el("table", "mbtable restable");
     const head = el("tr");
@@ -926,10 +1208,27 @@
          short, so each says its whole self on hover. */
       const user = el("td", "", r.username || ""); user.title = r.username || "";
       const name = el("td", "", r.name); name.title = r.name;
+      if (r.extra){
+        tr.className = "resextra";
+        name.title = r.name + " is only here to line the MEAs up with Arbor. They are not in the class.";
+        const x = el("button", "btn-ghost iconbtn resextra-x", "✕");
+        x.type = "button";
+        x.title = "Take " + r.name + " out of the table";
+        x.setAttribute("aria-label", x.title);
+        x.addEventListener("mousedown", (e) => e.stopPropagation());
+        x.addEventListener("click", () => removeExtra(r.username));
+        name.insertBefore(x, name.firstChild);       // before the name, which can be cut short
+      }
       tr.appendChild(user); tr.appendChild(name);
       tr.appendChild(el("td", "", r.group || ""));
       cols.forEach(c => {
-        const td = el("td", c.what === "combined" ? "rescombined" : "", cellText(r, c));
+        const text = cellText(r, c);
+        if (c.what === "mea"){
+          tr.appendChild(meaCell(r, rows, text));
+          return;
+        }
+        const td = el("td", c.what === "combined" ? "rescombined" : c.what === "vsmea" ? "resmea-letter" + (text ? " l-" + text : "") : "", text);
+        if (c.what === "vsmea" && text) td.title = r.name + " is " + MEA_SAYS[text];
         /* the mark alone, the same as the markbook: "7 / 10" pasted into
            Excel is text, and "7/10" turns into a date */
         if (c.what === "mark" && r.cells[c.id]) td.dataset.copy = String(r.cells[c.id].score);
@@ -940,6 +1239,30 @@
     const scroll = el("div", "mbscroll");
     scroll.appendChild(table);
     holder.appendChild(scroll);
+    if (meaSaid){
+      const note = el("div", "warnline resmea-said" + (meaSaid.over ? " bad" : ""));
+      note.setAttribute("role", meaSaid.over ? "alert" : "status");
+      note.appendChild(el("span", "", meaSaid.words));
+      if (meaSaid.over){
+        const add = el("button", "btn-ghost bmini2", "Add the missing student");
+        add.type = "button";
+        add.addEventListener("click", addMissing);
+        note.appendChild(add);
+      }
+      /* above the table, which fills the window, or it is never seen */
+      holder.insertBefore(note, scroll);
+    }
+    /* The letters column, top to bottom, picked the way a drag would pick
+       it, so if the clipboard is switched off Ctrl+C still takes it. */
+    const vsAt = 3 + cols.findIndex(c => c.what === "vsmea");
+    copyMea.disabled = !rows.length;
+    copyMea.addEventListener("click", async () => {
+      const ok = await window.markbook.sheet.copyRange(table, [1, vsAt], [rows.length, vsAt]);
+      copyMea.textContent = ok ? "Copied" : "Press Ctrl+C";
+      if (window.hubMotion) window.hubMotion.pop(copyMea);
+      setTimeout(() => { copyMea.textContent = "Copy vs MEA"; }, 1600);
+    });
+    tools.insertBefore(copyMea, copyAll);
     window.markbook.selectable(table);
     if (!rows.length) holder.appendChild(el("p", "hint", "There are no students in these classes yet."));
     holder.appendChild(el("p", "subnote mbhint", "Click a cell, then drag or Shift-click to pick more. Ctrl+C copies them."));
@@ -948,7 +1271,7 @@
     const head = ["Username", "Display name", "Class"];
     cols.forEach(c => {
       if (c.what === "mark") head.push(titleOf(c.id) + " mark", titleOf(c.id) + " out of");
-      else head.push(c.what === "combined" ? "Combined grade" : titleOf(c.id) + " grade");
+      else head.push(c.what === "combined" ? "Combined grade" : c.what === "mea" ? "MEA" : c.what === "vsmea" ? "vs MEA" : titleOf(c.id) + " grade");
     });
     const out = [head];
     rows.forEach(r => {

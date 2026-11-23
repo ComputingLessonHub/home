@@ -76,7 +76,7 @@
   const SECTION = {
     homeView:"home", hubView:"hub", hubUnitsView:"hub", hubCompView:"hub", hubPointView:"hub",
     hubPointLessonsView:"hub", hubLessonsView:"hub", classesView:"classes", classView:"classes",
-    studentsView:"classes", coverView:"classes", unitsView:"classes", partsView:"classes",
+    studentsView:"classes", coverView:"classes", partsView:"classes",
     lessonsView:"classes", progressView:"classes", timetableView:"classes", studentView:"classes", practiceView:"practice", resultsView:"results",
     pwView:"pw", keepView:"keep", keyView:"home", whoView:"home"
   };
@@ -172,6 +172,11 @@
     if (view === "keyView" || view === "whoView") rail.setAttribute("inert", ""); else rail.removeAttribute("inert");
     document.body.classList.toggle("has-rail", !!want);
     const here = SECTION[view] || "";
+    /* The highlight slides from the screen that was current to the new one,
+       so it is plain which item the change came from. */
+    const was = rail.querySelector(".rail-item.on");
+    const now = rail.querySelector('.rail-item[data-go="' + here + '"]');
+    if (was && now && was !== now && window.hubMotion && !rail.hidden) window.hubMotion.glide(was, now, rail);
     rail.querySelectorAll(".rail-item").forEach(b => {
       const hit = b.dataset.go === here;
       b.classList.toggle("on", hit);
@@ -239,7 +244,8 @@
   window.removeFromClass = function(l){
     const id = l.lesson_id;
     const mine = assigns.find(a => a.lesson_id === id && a.group_name.toLowerCase() === cls.toLowerCase());
-    const was = mine ? { published: !!mine.published, release: mine.release_at || "", close: mine.close_on || "" } : null;
+    const was = mine ? { published: !!mine.published, release: mine.release_at || "", close: mine.close_on || "",
+                         shownIn: mine.shown_in || "" } : null;
     const others = assigns.filter(a => a.lesson_id === id && a.group_name.toLowerCase() !== cls.toLowerCase());
     const group = cls;
     openModal(box => {
@@ -250,23 +256,27 @@
       const msg = el("p","hint","");
       const yes = el("button","btn-primary modal-cta","Remove from " + cls);
       yes.addEventListener("click", async () => {
-        msg.textContent = "Removing…";
+        const b = hubMotion.busy(yes, "Removing");
+        msg.textContent = "";
         try{
           await catPost({ op:"unassign", id: id, group: group });
           await loadCatalogue();
+          await b.done("Removed");
           closeModal(); paintLessonGrid();
           UI.toast("Removed from " + group, { action:"Undo", onAction: async () => {
             try{
-              await catPost({ op:"assign", id: id, groups: [group] });
+              /* back under the unit it was under, not the one it is filed in */
+              await catPost(was && was.shownIn ? { op:"assign", id: id, groups: [group], shownIn: was.shownIn }
+                                               : { op:"assign", id: id, groups: [group] });
               if (was && was.published)
                 await catPost({ op:"class-publish", id: id, group: group, published: true,
-                                releaseAt: was.release, closeOn: was.close });
+                                releaseAt: was.release, closeOn: was.close, openEnded: !was.close });
               await loadCatalogue();
               if (cls === group) paintLessonGrid();
               UI.toast("Back with " + group);
             }catch(e){ UI.toast("Could not put it back: " + e.message, { kind:"error" }); }
           } });
-        }catch(e){ msg.textContent = e.message; }
+        }catch(e){ b.fail(); msg.textContent = e.message; }
       });
       const no = el("button","btn-ghost modal-stay","Keep it");
       no.addEventListener("click", closeModal);
@@ -351,66 +361,18 @@
     seen.observe(node);
   }
 
-  /* A teacher's own order for the lessons in a unit. Offered to the server
-     first; if it will not keep it, this browser does, and says so. */
-  function localOrder(){ try{ return JSON.parse(localStorage.getItem("hub_lesson_order") || "{}"); }catch(e){ return {}; } }
-  function applyOrder(list, key){
-    const order = localOrder()[key];
-    if (!order || !order.length) return list;
-    const at = (id) => { const i = order.indexOf(id); return i < 0 ? 9999 : i; };
-    return list.slice().sort((a, b) => at(a.lesson_id) - at(b.lesson_id));
-  }
-  async function saveOrder(key, ids){
-    const all = localOrder(); all[key] = ids;
-    try{ localStorage.setItem("hub_lesson_order", JSON.stringify(all)); }catch(e){}
-    try{
-      await catPost({ op:"reorder", kind:"lesson", unit: key, names: ids });
-      UI.toast("Order saved");
-    }catch(e){
-      UI.toast("Order kept in this browser. The server does not store lesson order yet, so students still see them by number.");
-    }
-  }
-  function sortableCards(grid, ids, onDrop){
-    const cards = () => Array.from(grid.children).filter(c => c.classList.contains("lessonpill"));
-    let from = null;
-    cards().forEach((card, i) => {
-      card.draggable = true;
-      card.addEventListener("dragstart", (e) => {
-        if (e.target.closest && e.target.closest("button")) { e.preventDefault(); return; }
-        from = i; card.classList.add("dragging");
-        if (e.dataTransfer){ e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }
-      });
-      card.addEventListener("dragend", () => { card.classList.remove("dragging"); window.dragLine.hide(); from = null; });
-    });
-    grid.addEventListener("dragover", (e) => {
-      if (from === null) return;
-      e.preventDefault();
-      window.dragLine.mark(grid, cards(), e, { across: true });
-    });
-    grid.addEventListener("dragleave", (e) => { if (window.dragLine.left(grid, e)) window.dragLine.hide(); });
-    grid.addEventListener("drop", (e) => {
-      e.preventDefault();
-      const hit = window.dragLine.mark(grid, cards(), e, { across: true });
-      window.dragLine.hide();
-      const f = from; from = null;
-      if (f === null) return;
-      let at = hit.slot > f ? hit.slot - 1 : hit.slot;
-      at = Math.max(0, Math.min(ids.length - 1, at));
-      if (at === f) return;
-      const moved = ids.slice();
-      moved.splice(at, 0, moved.splice(f, 1)[0]);
-      onDrop(moved);
-    });
-  }
-
+  /* Lessons are always in the order of their numbers (lessonorder.js).
+     They could once be dragged into a teacher's own order, kept in that
+     browser alone, which put them out of number order for that teacher and
+     nobody else. */
   const baseLessonCards = lessonCards;
   window.lessonCards = function(list, box, opts){
     if (!on("richCards")) return baseLessonCards.apply(this, arguments);
-    const o = opts || {};
+    opts = opts || {};
     box.innerHTML = "";
-    if (!list.length){ box.appendChild(el("p","hint","No lessons here yet, press “+ Build a new lesson”.")); return; }
+    if (!list.length){ box.appendChild(el("p","hint","No lessons here yet, press “+ Build new”.")); return; }
     inOrder(list, (l) => titleOf(l.lesson_id));
-    if (o.orderKey) list = applyOrder(list, o.orderKey);
+    suggestedFirst(list, opts.suggest);
     const grid = el("div","lessongrid richgrid");
     list.forEach(l => {
       const id = l.lesson_id;
@@ -424,7 +386,11 @@
       const alts = versionsOf(id);
       if (alts.length) head.appendChild(el("span","statechip open", alts.length + " version" + (alts.length === 1 ? "" : "s")));
       if (l.assessment) head.appendChild(el("span","statechip shut","Assessment"));
+      if (l.cover) head.appendChild(el("span","statechip open","Cover"));
+      if (opts.suggest && opts.suggest(l)) head.appendChild(suggestedPill());
       card.appendChild(head);
+      /* The cover hub's line, the same as the plain cards (admin.html). */
+      if (opts.where) card.appendChild(unitsLine("p", "lp-from", l, opts.where, opts.here));
 
       /* pages, tasks and when, filled in once the lesson has been read */
       const meta = el("p","rc-meta");
@@ -475,7 +441,8 @@
       acts.appendChild(give);
       acts.appendChild(edit);
       acts.appendChild(pv);
-      const more = overflowMenu([["Delete lesson", () => whichVersion(id, "Which one do you want to delete?",
+      const more = overflowMenu([["Download lesson JSON", () => downloadLessonJson(id)],
+                                 ["Delete lesson", () => whichVersion(id, "Which one do you want to delete?",
                                                                       (v) => deleteLesson(v))]]);
       more.classList.add("rc-more");
       more.addEventListener("click", (e) => e.stopPropagation());
@@ -493,18 +460,6 @@
       grid.appendChild(card);
     });
     box.appendChild(grid);
-    if (o.orderKey && list.length > 1){
-      box.appendChild(el("p","hint rc-hint","Drag the cards to put them in order."));
-      sortableCards(grid, list.map(l => l.lesson_id), (moved) => {
-        saveOrder(o.orderKey, moved).then(() => {});
-        window.lessonCards(list, box, o);
-      });
-    }
-  };
-  /* A unit's own list is the one place lessons can be put in order. */
-  window.paintHub = function(){
-    const list = lessonsOfUnit(hubUnit);
-    window.lessonCards(list, $("hubList"), { orderKey: (hubYear || "") + "\u0000" + (hubUnit || "") });
   };
 
   /* ================= lesson hub: search ================= */
@@ -555,9 +510,9 @@
   const baseStepTitle = stepTitle;
   const KIND = { page:"Page", text:"Reading", picture:"Picture", pastelink:"Paste a link", ide:"Python code",
     web:"Web page", question:"Written answer", quiz:"Quiz", extension:"Extension tasks", group:"Group",
-    choice:"Choice", image:"Screenshot", embed:"Video", frame:"Embedded page", link:"Link to a site",
+    choice:"Choice", image:"Screenshot", embed:"Video", video:"Video file", frame:"Embedded page", pdfview:"PDF", link:"Link to a site",
     mc:"Multiple choice", blanks:"Fill the gaps", order:"Put in order", keywords:"Keyword definitions",
-    notes:"Notes", mindmap:"Mind map", board:"Whiteboard", label:"Label a picture", binary:"Binary conversion",
+    notes:"Notes", mindmap:"Mind map", board:"Whiteboard", storyboard:"Storyboard", label:"Label a picture", binary:"Binary conversion",
     binadd:"Binary addition", password:"Password checker", caesar:"Caesar cipher", short:"Short answer",
     table:"Table", exam:"Exam question", python:"Python code" };
   window.stepTitle = function(b, i){

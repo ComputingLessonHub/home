@@ -9,13 +9,18 @@
 <title>Computing Lesson Hub</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="motion.css">
+<script src="motion.js"></script>
 <script src="icons.js"></script>
 <script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
 <script src="config.js"></script>
+<script src="signin.js"></script>
 <script src="lessonfile.js"></script>
 <script src="lessonorder.js"></script>
 <script src="practice.js"></script>
 <script src="settings.js"></script>
+<link rel="stylesheet" href="gcse-home.css">
+<script src="gcse-home.js"></script>
 </head>
 <body>
 
@@ -33,39 +38,39 @@
     <h1 id="headline">Sign in</h1>
   </div>
 
-  <!-- Username first, then Continue, then the password underneath it.
-       Both boxes are in the one form from the start, the password folded
-       away rather than missing, so a password manager still sees a username
-       and a password together and fills them as it always has. A student
-       with no password yet never sees the password box at all: Continue
-       signs them in and asks them to pick one. -->
+  <!-- Username and password together, always. There used to be a Continue
+       step that sent the username alone, and an account with no password
+       yet was signed in by that, so anyone who could guess a username could
+       take it. A first sign-in now uses the class starting password, which
+       the teacher gives out and the site never shows. -->
   <section class="station signin" id="loginCard">
     <form id="loginForm" class="signin-form" autocomplete="on" novalidate>
       <div class="signin-field">
         <label for="u">Username</label>
         <input type="text" id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false">
       </div>
-      <div class="signin-pass" id="passWrap">
+      <div class="signin-pass open" id="passWrap">
         <div class="signin-pass-inner">
           <div class="signin-field">
             <label for="p">Password</label>
-            <input type="password" id="p" name="password" autocomplete="current-password" tabindex="-1">
+            <input type="password" id="p" name="password" autocomplete="current-password">
           </div>
         </div>
       </div>
       <div class="signin-acts">
-        <button class="btn-primary" id="loginBtn" type="submit">Continue</button>
+        <button class="btn-primary" id="loginBtn" type="submit">Sign in</button>
         <button class="crumb" id="forgotUserBtn" type="button">Forgot username?</button>
-        <button class="crumb" id="forgotBtn" type="button" hidden>Forgot password?</button>
+        <button class="crumb" id="forgotBtn" type="button">Forgot password?</button>
       </div>
       <p class="err" id="loginErr" role="alert"></p>
     </form>
   </section>
 
   <div class="tabs" id="tabs" hidden>
-    <button class="on" id="tabLessons">Lessons</button>
-    <button id="tabResults">Assessments &amp; STAR Feedback</button>
-    <button id="tabPractice">Practice</button>
+    <button class="on" id="tabLessons"><span data-icon="lessons" data-size="18"></span><span>Lessons</span></button>
+    <button id="tabResults"><span data-icon="star" data-size="18"></span><span>Assessments</span></button>
+    <button id="tabHome"><span data-icon="home" data-size="18"></span><span>Home Learning</span></button>
+    <button id="tabPractice"><span data-icon="practice" data-size="18"></span><span>Practice</span></button>
     <button class="btn-ghost iconbtn refresh" id="refTab" title="Check for anything new">&#8635;</button>
   </div>
   <div id="view-lessons" hidden>
@@ -99,9 +104,9 @@
            heading instead of centred the way a one line pop-up message is. -->
       <div class="set-group" style="text-align:left">
         <span class="set-label">How to sign in</span>
-        <p class="modal-text">Type in your computer username and press Continue, then type your password underneath.</p>
-        <p class="modal-text">If this is your first time, you will be asked to pick a password of your own
-          straight after pressing Continue.</p>
+        <p class="modal-text">Type in your computer username and your password, then press Sign in.</p>
+        <p class="modal-text">If this is your first time, use the starting password your teacher gives you.
+          You will then be asked to pick a password of your own.</p>
         <p class="modal-text">If you have forgotten your password, press Forgot password and put your
           hand up, so your teacher can let you back in.</p>
       </div>
@@ -163,6 +168,23 @@
   </div>
 </div>
 
+<!-- Forgot password, in a class with a cover lesson on today. The teacher in
+     the room cannot approve a new password, so the lesson is offered with
+     only a name, and the reset is still there underneath for anyone who
+     would rather wait for it. -->
+<div class="modal-back no-print" id="coverModal" hidden>
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cvTitle" id="cvForm" autocomplete="off">
+    <h2 id="cvTitle" style="margin-top:0">No need to sign in today</h2>
+    <p class="modal-text">For this lesson, just type in your full name and complete the lesson without needing to sign in.</p>
+    <p class="modal-text"><b id="cvLesson"></b></p>
+    <div class="field"><label for="cvFirst">First name</label><input type="text" id="cvFirst" maxlength="40" autocomplete="off" autocapitalize="words"></div>
+    <div class="field"><label for="cvLast">Surname</label><input type="text" id="cvLast" maxlength="40" autocomplete="off" autocapitalize="words"></div>
+    <p class="err" id="cvErr" role="alert"></p>
+    <button class="btn-primary modal-cta" id="cvGo" type="submit">Open the lesson</button>
+    <button class="btn-ghost modal-stay" id="cvReset" type="button">Reset my password instead</button>
+  </form>
+</div>
+
 <div class="modal-back no-print" id="pwModal" hidden>
   <div class="modal" role="dialog" aria-modal="true">
     <h2 style="margin-top:0">Choose your password</h2>
@@ -216,8 +238,36 @@ let openTab = "lessons";
 /* The sandbox sends a student back here with ?tab=practice on the address, so
    they land on the list they came from rather than on their lessons. */
 try{
-  if (new URLSearchParams(location.search).get("tab") === "practice") openTab = "practice";
+  const wantedTab = new URLSearchParams(location.search).get("tab");
+  if (wantedTab === "practice" || wantedTab === "homework") openTab = wantedTab;
 }catch(e){}
+
+/* A home learning link from a teacher: index.html?open=<lesson>. It comes here
+   rather than to the lesson so that a student who is not signed in is asked
+   to, and goes on to the lesson as soon as they are. A session that has run
+   out counts as not signed in: the lesson would open, but nothing done in it
+   could be saved. Up here so that a student who is signed in leaves before
+   the home page is drawn, and for the same reason as openTab above. */
+let wantedLesson = "";
+try{ wantedLesson = new URLSearchParams(location.search).get("open") || ""; }catch(e){}
+function openWantedLesson(){
+  if (!wantedLesson) return false;
+  location.replace("lesson.html?id=" + encodeURIComponent(wantedLesson));
+  return true;
+}
+function sessionLasting(){
+  const token = localStorage.getItem("hub_token");
+  if (!token || !localStorage.getItem("hub_name")) return false;
+  try{
+    const inside = token.slice(0, token.lastIndexOf(".")).replace(/-/g, "+").replace(/_/g, "/");
+    const exp = JSON.parse(atob(inside)).exp;
+    return !exp || Date.now() < exp;
+  }catch(e){ return true; }       // not one we can read: the server will say
+}
+if (wantedLesson){
+  if (OFFLINE || sessionLasting()) openWantedLesson();   // offline there is nothing to sign in to
+  else ["hub_token","hub_name","hub_group"].forEach(k => localStorage.removeItem(k));
+}
 
 /* Nothing about lessons is shown until a student has signed in.
    One view at a time, rather than every view unhidden at once: they were all
@@ -340,7 +390,7 @@ function renderAuth(){
     if (help) help.hidden = false;
     $("loginCard").hidden = false;
     resetSignIn();
-    $("headline").textContent = "Sign in";
+    $("headline").textContent = wantedLesson ? "Sign in to open your home learning" : "Sign in";
     signedInView(false);
   }
 }
@@ -363,48 +413,38 @@ on("helpFix", "click", () => {
   try{ window.hubClearStrays(); }catch(e){}
   setTimeout(() => location.reload(), 700);
 });
+/* A sign-in that has run out, or that a teacher has signed out, shows the
+   sign-in card rather than a home page that cannot save anything. Only the
+   sign-in goes: hub_user stays, so the same student signing back in keeps
+   the work this computer is holding for them (see the sign-in below). */
+/* `loaded` is false as the page starts, when nothing has been fetched yet
+   and forgetEverything() would reach variables not declared until further
+   down: that threw, and took the rest of this script with it. */
+function signInRanOut(loaded){
+  ["hub_token","hub_name","hub_group"].forEach(k => localStorage.removeItem(k));
+  if (loaded) forgetEverything();
+  const u = $("u"), who = localStorage.getItem("hub_user");
+  if (u && who && !u.value) u.value = who;
+}
+if (!OFFLINE && localStorage.getItem("hub_token") && window.hubSignIn
+    && window.hubSignIn.expired(localStorage.getItem("hub_token"))) signInRanOut(false);
 renderAuth();
+/* Once a week, a fresh 28 days (signin.js). */
+if (!OFFLINE && window.hubSignIn) window.hubSignIn.renew().then(r => {
+  if (r === "refused"){ signInRanOut(true); renderAuth(); }
+});
 
-/* ---- signing in, a box at a time ----
-   Continue first tries the username on its own. The server signs in a
-   student who has no password yet (and tells us they must pick one), and
-   answers everyone else, real username or not, with the same "enter your
-   password", so this shows nothing about which usernames exist. That answer
-   is what opens the password box. */
-var passOpen = false;      // var: renderAuth runs above this line and resets it
-function openPassword(focus){
-  if (!passOpen){
-    passOpen = true;
-    $("passWrap").classList.add("open");
-    $("p").tabIndex = 0;
-    $("forgotBtn").hidden = false;
-    $("loginBtn").textContent = "Sign in";
-  }
-  if (focus) setTimeout(() => { try{ $("p").focus(); }catch(e){} }, 120);
-}
-function closePassword(){
-  passOpen = false;
-  $("passWrap").classList.remove("open");
-  $("p").tabIndex = -1;
-  $("forgotBtn").hidden = true;
-  $("loginBtn").textContent = "Continue";
-}
+/* ---- signing in ----
+   Username and password together. Nothing is sent until both are there and
+   the password is a length a stored password can be, because anything else is
+   certainly wrong and every request is paid for. Too short or too long gets
+   the same words as a wrong password, so the rule is not given away. */
+const WRONG_SIGN_IN = "That username or password isn't right.";
 /* Back to the start, for the next student on a shared computer. */
 function resetSignIn(){
-  closePassword();
   try{ $("p").value = ""; }catch(e){}
   $("loginErr").textContent = "";
 }
-/* A password manager that fills both boxes, as the page loads or when a
-   name is picked from its list, has answered the question Continue asks:
-   the box opens to show what it put there. */
-function noticeFilled(){ if ($("p").value) openPassword(false); }
-[300, 1000, 2500].forEach(ms => setTimeout(noticeFilled, ms));
-on("p", "input", noticeFilled);
-on("p", "change", noticeFilled);
-/* A different username while the box is still empty starts again; one the
-   password manager changed together with the password keeps both. */
-on("u", "input", () => { if (passOpen && !$("p").value){ closePassword(); $("loginErr").textContent = ""; } });
 
 on("loginForm", "submit", (e) => { e.preventDefault(); signIn(); });
 let signingIn = false;
@@ -413,25 +453,24 @@ async function signIn(){
   $("loginErr").textContent = "";
   if (!ready){ $("loginErr").textContent = "Site not connected to its server yet (config.js)."; return; }
   const username = $("u").value.trim();
+  const password = $("p").value;
   if (!username){ $("loginErr").textContent = "Type your username first."; $("u").focus(); return; }
-  if (passOpen && !$("p").value){ $("loginErr").textContent = "Type your password."; $("p").focus(); return; }
+  if (!password){ $("loginErr").textContent = "Type your password."; $("p").focus(); return; }
+  /* 4, not 12: a teacher can give a student a password that short, and the
+     server checks the same. */
+  if (password.length < 4 || password.length > 200){ $("loginErr").textContent = WRONG_SIGN_IN; $("p").focus(); return; }
   const btn = $("loginBtn");
   const label = btn.textContent;
   signingIn = true;
-  btn.disabled = true;
-  btn.textContent = passOpen ? "Signing in…" : "Checking…";
+  /* The dots in the button say it is working; the words under it are kept
+     for what went wrong. */
+  const busy = hubMotion.busy(btn, "Signing in");
   try{
     const r = await fetch(API + "/api/login", {
       method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ username: username, password: passOpen ? $("p").value : "" })
+      body: JSON.stringify({ username: username, password: password })
     });
     const d = await r.json();
-    /* Turned away without a password: they have one, so ask for it. */
-    if (!r.ok && !passOpen && r.status !== 503 && r.status < 500){
-      btn.disabled = false; signingIn = false;
-      openPassword(true);
-      return;
-    }
     if (!r.ok) throw new Error(d.error || "Sign-in failed.");
     /* Shared computers: if this is a DIFFERENT student from the last one to
        sign in here, drop the cached work so nobody sees someone else's answers.
@@ -446,13 +485,15 @@ async function signIn(){
     localStorage.setItem("hub_group", d.group || "");
     renderAuth();
     if (d.mustSet) forcePassword(d.name);
-    else loadLessons();
+    else if (!openWantedLesson()) loadLessons();
   }catch(e){
+    busy.fail();
     $("loginErr").textContent = e.message === "Failed to fetch" ? "Could not reach the server. Try again in a moment." : e.message;
   }finally{
+    busy.reset();
     signingIn = false;
     btn.disabled = false;
-    if (btn.textContent === "Checking…" || btn.textContent === "Signing in…") btn.textContent = passOpen ? "Sign in" : label;
+    if (btn.textContent === "Signing in…") btn.textContent = label;
   }
 }
 
@@ -526,6 +567,9 @@ async function fetchLessons(){
     : Promise.resolve(null);
   try{
     catalogue = await catalogueComing;
+    /* The lessons and the results are both grouped under units in this
+       list's order, so it is put in number order before either is drawn. */
+    if (catalogue && window.lessonOrder) window.lessonOrder.sortUnits(catalogue.units);
 
     const byId = {};
     (catalogue.lessons || []).forEach(c => {
@@ -554,6 +598,9 @@ async function fetchLessons(){
     lastById = byId;
     loadedOk = true;
     paintLessons(byId);
+    /* A GCSE or A Level student gets the sectioned home page, drawn from
+       what has just arrived. Everyone else is left exactly as they were. */
+    try{ if (window.gcseHome) window.gcseHome.loaded(); }catch(e){ console.error("GCSE home failed:", e); }
   }catch(e){
     console.error("lesson list failed:", e);
     box.innerHTML = '<p class="hint">Could not load the lesson list. Pull down or press refresh to try again.</p>';
@@ -598,9 +645,16 @@ function paintLessons(byId){
   const cat = (catalogue && catalogue.lessons) || [];
   // published, not locked for this class, and known in the lesson files
   /* the server already filtered by class. Assessments of every kind are
-     opened from Assessments & STAR Feedback, where their marks and feedback
+     opened from Assessments, where their marks and feedback
      come back, and not from here. */
   let visible = cat.filter(c => byId[c.lesson_id] && !lockedLessons.has(c.lesson_id) && !c.assessment);
+  /* Lessons and Home Learning are one list, drawn twice: the same Active and
+     Past, the same units, and only what is in it differs. */
+  const homeTab = openTab === "homework";
+  /* The GCSE home page has no Home Learning tab: homework is in this list,
+     marked as such. */
+  const gcse = !!(window.gcseHome && window.gcseHome.on);
+  if (!gcse) visible = visible.filter(c => !!c.homework === homeTab);
   /* A lesson is in the past once its closing date has gone by, or once the
      student has finished it. Closed lessons can still be opened and edited.
      Half finished work does not hold one back: the date closes it either way. */
@@ -615,7 +669,10 @@ function paintLessons(byId){
   visible = visible.filter(c => showing === "done" ? isPast(c) : !isPast(c));
 
   if (!visible.length){
-    box.innerHTML = '<p class="hint">' + (showing === "done"
+    box.innerHTML = '<p class="hint">' + (homeTab
+      ? (showing === "done" ? "Nothing here yet. Home learning moves here once you finish it, or once it closes."
+                            : "You have no home learning to do right now.")
+      : showing === "done"
       ? "Nothing here yet, lessons move here once they close, or once you finish them."
       : (cat.length ? "No lessons are open right now. Your teacher will publish them when you need them."
                     : "No lessons have been published yet.")) + '</p>';
@@ -763,8 +820,11 @@ on("refTab", "click", async () => {
   }catch(e){}
   btn.disabled = false;
 });
-on("tabLessons", "click", () => switchTab("lessons"));
+/* The list is drawn again here and not in switchTab, which also runs as the page
+   starts, before the lesson list's own variables exist. */
+on("tabLessons", "click", () => { switchTab("lessons"); loadLessons(); });
 on("tabResults", "click", () => switchTab("results"));
+on("tabHome", "click", () => { switchTab("homework"); loadLessons(); });
 on("tabPractice", "click", () => switchTab("practice"));
 let resultsLoaded = false;
 
@@ -779,6 +839,8 @@ function forgetEverything(){
   lockedLessons = new Set();
   markingLessons = new Set();
   catalogue = null;
+  myResults = null;
+  try{ if (window.gcseHome) window.gcseHome.reset(); }catch(e){}
   showing = "active";
   openTab = "lessons";
   const list = $("lessonList"), res = $("resultList");
@@ -790,8 +852,10 @@ function switchTab(which){
   openTab = which;
   $("tabLessons").classList.toggle("on", which === "lessons");
   $("tabResults").classList.toggle("on", which === "results");
+  $("tabHome").classList.toggle("on", which === "homework");
   $("tabPractice").classList.toggle("on", which === "practice");
-  $("view-lessons").hidden = which !== "lessons";
+  const listing = which === "lessons" || which === "homework";
+  $("view-lessons").hidden = !listing;
   $("view-results").hidden = which !== "results";
   $("view-practice").hidden = which !== "practice";
   /* Nothing on the Practice tab comes from the server, so there is nothing
@@ -862,9 +926,12 @@ on("npGo", "click", async () => {
       body: JSON.stringify({ action:"set-password", newPassword: a }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not save it.");
+    /* Choosing a password signs out every other browser, and this one is
+       handed the sign-in that still works. */
+    if (d.token) localStorage.setItem("hub_token", d.token);
     $("pwModal").hidden = true;
     $("np1").value = $("np2").value = "";
-    loadLessons();
+    if (!openWantedLesson()) loadLessons();
   }catch(e){ $("npMsg").textContent = e.message; }
 });
 
@@ -890,8 +957,12 @@ document.addEventListener("keydown", (e) => {
 
 /* ---- forgot password ----
    Check the username, let them choose the new password there and then, and
-   hold it until their teacher approves it, no emails, no teacher typing. */
+   hold it until their teacher approves it, no emails, no teacher typing.
+   Unless their class has a cover lesson on: then the teacher in the room
+   cannot approve it, and they are offered the lesson with just their name.
+   And not from a home learning link, where there is no teacher at all. */
 let rsUser = "", rsTicket = "", rsPoll = null, rsDeadline = 0;
+let coverOn = null;
 
 on("forgotBtn", "click", async () => {
   const u = $("u").value.trim();
@@ -901,7 +972,7 @@ on("forgotBtn", "click", async () => {
   $("forgotBtn").textContent = "Checking…";
   try{
     const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ action:"check-username", username: u }) });
+      body: JSON.stringify({ action:"forgot", username: u }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not check that.");
     if (!d.exists){
@@ -910,13 +981,75 @@ on("forgotBtn", "click", async () => {
       return;
     }
     rsUser = u;
-    $("rsWho").textContent = "Signing in as " + u + ". Choose a new password, then your teacher will approve it.";
-    $("rsStep1").hidden = false; $("rsStep2").hidden = true;
-    $("rsMsg").textContent = ""; $("rp1").value = ""; $("rp2").value = "";
-    $("resetModal").hidden = false;
-    $("rp1").focus();
+    /* Here from a home learning link, so most likely at home. A reset waits
+       for a teacher to approve it within five minutes, and there is no
+       teacher to do that, so it would only run out. Nor is a cover lesson
+       today anything to do with it. The username is still checked first, so
+       a typo is caught before they are sent to their teacher about it. */
+    if (wantedLesson){
+      say("Ask your teacher to reset your password",
+          "Your teacher cannot approve a new password from here. See or email your teacher before your next lesson, " +
+          "and ask them to reset your password for the Lesson Hub.");
+      return;
+    }
+    if (d.cover && d.cover.k) openCover(d.cover);
+    else openReset();
   }catch(e){ $("loginErr").textContent = e.message; }
   finally{ $("forgotBtn").textContent = "Forgot password?"; }
+});
+function openReset(){
+  $("rsWho").textContent = "Signing in as " + rsUser + ". Choose a new password, then your teacher will approve it.";
+  $("rsStep1").hidden = false; $("rsStep2").hidden = true;
+  $("rsMsg").textContent = ""; $("rp1").value = ""; $("rp2").value = "";
+  $("resetModal").hidden = false;
+  $("rp1").focus();
+}
+
+/* hub_guest holds the key, and lesson.html?guest=1 saves through it. The same name with the same key is the same student coming
+   back to their work; a different name is the next child at this computer,
+   who starts afresh. */
+function savedGuest(){
+  try{ return JSON.parse(localStorage.getItem("hub_guest") || "null"); }catch(e){ return null; }
+}
+function newGuestId(){
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+function openCover(cover){
+  coverOn = cover;
+  $("cvLesson").textContent = cover.title || "";
+  $("cvLesson").parentElement.hidden = !cover.title;
+  const had = savedGuest();
+  const mine = had && had.key === cover.k && String(had.as || "").toLowerCase() === rsUser.toLowerCase();
+  $("cvFirst").value = mine ? (had.first || "") : "";
+  $("cvLast").value = mine ? (had.last || "") : "";
+  $("cvErr").textContent = "";
+  $("coverModal").hidden = false;
+  $("cvFirst").focus();
+}
+on("cvForm", "submit", (e) => {
+  e.preventDefault();
+  const first = $("cvFirst").value.trim(), last = $("cvLast").value.trim();
+  if (!first){ $("cvErr").textContent = "Type your first name."; $("cvFirst").focus(); return; }
+  if (!last){ $("cvErr").textContent = "Type your surname."; $("cvLast").focus(); return; }
+  const name = first + " " + last;
+  const had = savedGuest();
+  const same = had && had.key === coverOn.k && String(had.name).toLowerCase() === name.toLowerCase();
+  try{
+    localStorage.setItem("hub_guest", JSON.stringify({
+      key: coverOn.k, id: same ? had.id : newGuestId(), first: first, last: last, name: name,
+      group: coverOn.group, lesson: coverOn.lesson, as: rsUser }));
+  }catch(err){
+    $("cvErr").textContent = "This browser will not save your work. Try a different one, or ask your teacher.";
+    return;
+  }
+  location.href = "lesson.html?id=" + encodeURIComponent(coverOn.lesson) + "&guest=1";
+});
+on("cvReset", "click", () => { $("coverModal").hidden = true; openReset(); });
+on("coverModal", "mousedown", (e) => { if (e.target === $("coverModal")) $("coverModal").hidden = true; });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("coverModal").hidden){ $("coverModal").hidden = true; $("p").focus(); }
 });
 on("rsCancel", "click", () => { $("resetModal").hidden = true; });
 on("rsGiveUp", "click", stopReset);
@@ -928,18 +1061,21 @@ on("rsGo", "click", async () => {
   const a = $("rp1").value, b = $("rp2").value;
   if (a.length < 12 || a.length > 25){ $("rsMsg").textContent = "It must be 12 to 25 characters long."; return; }
   if (a !== b){ $("rsMsg").textContent = "The two boxes don't match."; return; }
-  $("rsMsg").textContent = "Sending to your teacher…";
+  const busy = hubMotion.busy($("rsGo"), "Sending to your teacher");
+  $("rsMsg").textContent = "";
   try{
     const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
       body: JSON.stringify({ action:"reset-request", username: rsUser, newPassword: a }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not send it.");
     rsTicket = d.ticket;
+    busy.reset();
     $("rsStep1").hidden = true; $("rsStep2").hidden = false;
+    hubMotion.arrive($("rsStep2"));
     rsDeadline = Date.now() + 5*60*1000;
     tickCountdown();
     rsPoll = setInterval(pollReset, 5000);
-  }catch(e){ $("rsMsg").textContent = e.message; }
+  }catch(e){ busy.fail(); $("rsMsg").textContent = e.message; }
 });
 function tickCountdown(){
   const left = Math.max(0, Math.ceil((rsDeadline - Date.now())/1000));

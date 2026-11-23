@@ -193,10 +193,12 @@ function form(box, opts){
   async function attempt(){
     const k = kIn.value.trim();
     if (!k){ msg.textContent = "Type the teacher key first."; kIn.focus(); return; }
-    go.disabled = true;
-    msg.textContent = "Checking…";
+    const busy = window.hubMotion ? window.hubMotion.busy(go, "Checking") : null;
+    if (!busy) go.disabled = true;
+    msg.textContent = "";
     try{
       await signIn(k, cIn.value.trim());
+      if (busy) await busy.done("Signed in", 300);
       msg.textContent = "";
       if (opts.close) opts.close();
       if (opts.then) opts.then();
@@ -204,6 +206,7 @@ function form(box, opts){
       if (e.needCode){ cw.hidden = false; cIn.focus(); }
       msg.textContent = e.message === "Failed to fetch" ? "Could not reach the server." : e.message;
       cIn.value = "";
+      if (busy) busy.fail();
       go.disabled = false;
     }
   }
@@ -238,10 +241,12 @@ function goFromConsole(url){
 function cameFromConsole(){
   try{ return sessionStorage.getItem(FROM) === "1"; }catch(e){ return false; }
 }
+/* Always the console itself, never history.back(). A page with frames in it
+   (the Preview above all) adds steps to the tab's history as the frame moves
+   about, some before this page could count them, so Back only stepped about
+   inside the frame and Console took several presses. The console reopens on
+   the screen it was showing, which it keeps in this tab's sessionStorage. */
 function backToConsole(){
-  let ref = "";
-  try{ ref = new URL(document.referrer).origin === location.origin ? document.referrer : ""; }catch(e){}
-  if (cameFromConsole() && ref && history.length > 1){ history.back(); return; }
   location.href = "admin.html";
 }
 /* A Console button for the left end of a page's top bar. */

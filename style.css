@@ -17,6 +17,11 @@
   --text-lg:16px; --text-xl:18px; --text-2xl:20px; --text-3xl:24px; --text-4xl:28px;
   --text-5xl:34px; --text-6xl:44px; --text-7xl:56px;
   --rad-xs:4px; --rad-sm:8px; --rad-md:12px; --rad-lg:16px; --rad-pill:999px;
+  /* The progress grid's five bands, red to green. The same pale colours and
+     the same dark writing in every theme on purpose: they are read against
+     each other as a scale, and dark text on them stays readable on a dark
+     page as well as a light one. */
+  --heat-ink:#1d1d1f; --heat-0:#E8A0A0; --heat-1:#F2C29A; --heat-2:#F2DD9A; --heat-3:#C9E3A6; --heat-4:#9FD3A8;
 }
 
 
@@ -51,6 +56,10 @@
   --amber:#2F6BAE;
   --amber-dark:#255A96;
   --amber-ink:#FFFFFF;
+  /* Photoshop help's own colour, so its button is never taken for Continue,
+     which is the blue above. White on it reads at 7.6:1. */
+  --help:#6B3FA0;
+  --help-ink:#FFFFFF;
   --mint:#2E7D5B;
   --mint-dim:#D6E8DF;
   --red:#CF1111;
@@ -90,6 +99,8 @@ html[data-bg=blue]{--bg:#E2EDF7; --bar:#D0E2F0; --panel:#FFFFFF; --panel-2:#F4F9
 html[data-bg=green]{--bg:#DDEDD5; --bar:#CBE2C0; --panel:#FFFFFF; --panel-2:#F2F8EF; --line:#CBDEC4; --line-2:#AECBA4}
 html[data-bg=peach]{--bg:#FAEADC; --bar:#F1DCC6; --panel:#FFFFFF; --panel-2:#FDF6F0; --line:#EFD9C7; --line-2:#DEC0A6}
 html[data-bg=yellow]{--bg:#F9F0CB; --bar:#EDE0AC; --panel:#FFFFFF; --panel-2:#FCF8E9; --line:#E9DDAF; --line-2:#D6C588}
+/* on a dark page the help colour lightens, and its writing goes dark */
+html[data-bg=dark], html[data-bg=night]{--help:#B79BE0; --help-ink:#1A1426}
 html[data-bg=dark]{--bg:#23262E; --bar:#2C303A; --panel:#2C303A; --panel-2:#333846; --line:#3D434F; --line-2:#4C5464;
   --text:#EAEBEF; --muted:#A9AFBC; --dim:#7E8595; --amber:#E39B52; --amber-ink:#221A0F;
   --mint:#5BBE94; --mint-dim:#2C5847; --red:#DE7C74; --red-dim:#54312E}
@@ -189,6 +200,10 @@ input:focus,textarea:focus{outline:none; border-color:var(--amber); box-shadow:0
 body.lesson{
   height:100dvh; display:grid;
   grid-template-rows:auto auto auto 1fr auto;
+  /* One column no wider than the window. Left to size itself, the column
+     grew by a docked document's margin on the brief, 1476px on an 839px
+     screen, instead of the brief giving the document its room. */
+  grid-template-columns:minmax(0, 1fr);
   overflow:hidden;
 }
 /* Held to their rows, so the stage keeps the one that stretches when the
@@ -258,6 +273,30 @@ body.lesson > .dock{grid-row:5}
   padding:4px 20px; background:var(--panel); border-top:1px solid var(--line);
 }
 .dock .mid{flex:1; text-align:center; min-width:0}
+/* "Keep working on this task", in the middle of the bar beside Continue.
+   It fades by itself after eight seconds (WAIT_SECONDS in lesson.html). A
+   fade is not movement, so it is allowed through the blanket rule that
+   stops every transition for prefers-reduced-motion, which every school
+   machine reports: without that it would simply vanish. */
+.wait-note{display:inline-flex; flex-direction:column; align-items:center; gap:1px; max-width:100%;
+  padding:7px 16px; border:1.5px solid var(--amber); border-radius:var(--rad-md);
+  background:var(--panel-2); color:var(--text); line-height:1.3; opacity:1; transition:opacity .6s ease}
+.wait-note[hidden]{display:none}
+.wait-note.fading{opacity:0}
+.wait-title{font-size:var(--text-md); font-weight:700}
+.wait-text{font-size:var(--text-sm); color:var(--muted)}
+.mid:has(> .wait-note:not([hidden])) > .dock-rubric{display:none}
+@media (prefers-reduced-motion:reduce){ .wait-note.fading{transition:opacity .6s ease !important} }
+/* On a phone the middle of the bar is a few words wide, so the note sits
+   just above the bar instead, across the screen. */
+@media (max-width:640px){
+  .dock{position:relative}
+  .wait-note{position:absolute; left:12px; right:12px; bottom:calc(100% + 8px); z-index:35;
+    box-shadow:0 8px 22px rgba(0,0,0,.18)}
+  /* The tip over Continue would sit on top of the note here, hiding the very
+     words it repeats, so while the note shows it says it alone. */
+  .dock:has(.wait-note:not([hidden])) #nextTip{display:none}
+}
 .btn-continue{border-radius:var(--rad-md)}
 .btn-continue:disabled{background:var(--line); border-color:var(--line); color:var(--dim)}
 #backBtn:disabled{opacity:.35}
@@ -321,9 +360,6 @@ iframe.embed{
 }
 .opt:hover{background:var(--panel-2)}
 .opt input{width:20px; height:20px; margin-top:1px; flex:none; accent-color:var(--amber)}
-
-.opt.right{border-color:var(--mint); background:rgba(65,199,164,.08)}
-.opt.wrong{border-color:var(--red); background:rgba(232,97,90,.08)}
 
 .feedback{margin:12px 0; padding:11px 14px; border-radius:var(--rad-md); font-size:var(--text-lg); line-height:1.45; border:1px solid var(--line)}
 .feedback[hidden]{display:none}
@@ -536,6 +572,9 @@ details.answers pre{white-space:pre-wrap; font-family:var(--mono); font-size:var
   display:grid; place-items:center; backdrop-filter:blur(3px);
 }
 .modal-back[hidden]{display:none}
+/* Signing back in is asked from on top of the rocket (z-index 400) as well
+   as from the lesson. */
+.modal-back.signin-again{z-index:450}
 .modal{ border:1px solid var(--line-2); border-radius:var(--rad-lg);
   padding:34px 32px 28px; max-width:440px; width:100%; text-align:center;
   box-shadow:0 24px 60px rgba(0,0,0,.5);
@@ -622,6 +661,15 @@ details.answers pre{white-space:pre-wrap; font-family:var(--mono); font-size:var
   box-shadow:0 2px 6px rgba(0,0,0,.18);
 }
 .shot-full-btn:hover{border-color:rgba(0,0,0,.5); box-shadow:0 3px 10px rgba(0,0,0,.28)}
+/* Any picture a student reads, holding the same button over its corner
+   (zoomablePictures in lesson.html). Inline in a paragraph it stays inline;
+   a picture task's picture keeps the whole width of its figure. */
+.zoomwrap{position:relative; display:inline-block; max-width:100%; vertical-align:bottom}
+.zoomwrap.block{display:block; width:fit-content}
+.picfig.sized .zoomwrap{width:100%}
+.zoomwrap > img{max-width:100%}
+.zoomwrap .shot-full-btn{opacity:.85}
+.zoomwrap:hover .shot-full-btn, .zoomwrap .shot-full-btn:focus-visible{opacity:1}
 .shot-full-btn:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
 html[data-bg=dark] .shot-full-btn,html[data-bg=night] .shot-full-btn{
   background:var(--panel-2); color:var(--text); border-color:var(--line-2); box-shadow:0 2px 6px rgba(0,0,0,.45)}
@@ -744,6 +792,76 @@ html[data-bg=dark] .shot-full-btn:hover,html[data-bg=night] .shot-full-btn:hover
 .ps-facts{display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 12px; margin:0}
 .ps-facts dt{color:var(--ps-dim)}
 .ps-facts dd{margin:0; overflow-wrap:anywhere}
+/* The same window for a Blender file, in Blender's greys and its blue for
+   what is picked. Three classes so these beat the Photoshop ones above. */
+.shot-viewer.ps-win.bl-win{
+  --ps-app:#232323; --ps-panel:#303030; --ps-head:#2a2a2a; --ps-line:#1d1d1d; --ps-field:#3d3d3d;
+  --ps-text:#d9d9d9; --ps-dim:#999; --ps-sel:#334d80; --ps-work:#393939; --ps-hover:#3a3a3a;
+  --ps-chip:#3a4a63; --ps-chip-ink:#e8eefa; --bl-orange:#e87d0d;
+  --bl-mesh:#f19c4b; --bl-light:#e9d35b; --bl-camera:#a3b8d8; --bl-text:#8fc98f; --bl-tool:#79a8e8;
+  --bl-view:#393939; --bl-btn:#545454; --bl-btn-ink:#e6e6e6; --bl-bar:rgba(30,30,30,.75);
+  --bl-dim-out:rgba(0,0,0,.45); --bl-frame-line:rgba(255,255,255,.55); --bl-shadow:rgba(0,0,0,.8);
+}
+.bl-logo{width:26px; background:var(--bl-orange); border:0; color:#fff}
+.bl-logo svg{width:16px; height:16px; display:block}
+.bl-title{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ps-bright)}
+.bl-ob{min-height:30px}
+.bl-ico{flex:none; width:18px; height:18px; display:flex; align-items:center; justify-content:center; color:var(--bl-mesh)}
+.bl-ico svg{width:15px; height:15px; display:block}
+.bl-ico.k-light{color:var(--bl-light)}
+.bl-ico.k-camera,.bl-ico.k-empty{color:var(--bl-camera)}
+.bl-ico.k-text{color:var(--bl-text)}
+.bl-tags{flex:none; display:flex; align-items:center; gap:4px; margin-left:auto}
+.bl-tag{display:flex; color:var(--bl-tool)}
+.bl-tag svg{width:13px; height:13px; display:block}
+.bl-tag.bl-key{color:var(--bl-light)}
+.bl-swatch{flex:none; display:inline-block; width:12px; height:12px; border-radius:50%; border:1px solid rgba(255,255,255,.35)}
+.bl-props-name{display:block; margin-bottom:6px; color:var(--ps-bright)}
+.bl-mat{display:flex; align-items:flex-start; gap:8px; padding:4px 0}
+.bl-mat .bl-swatch{width:14px; height:14px; margin-top:2px}
+.bl-mat-words{min-width:0; overflow-wrap:anywhere}
+.bl-mat-words b{display:block; font-weight:600; color:var(--ps-bright)}
+.bl-mat-words span{display:block; font-size:12px; color:var(--ps-dim)}
+/* The tabs over the middle of the window, and the 3D view under them. */
+.bl-tab{border:0; border-right:1px solid var(--ps-line); background:transparent; color:var(--ps-dim); font:inherit; cursor:pointer}
+.bl-tab.on{background:var(--ps-panel); color:var(--ps-bright)}
+.bl-tab-note{display:flex; align-items:center; min-width:0; padding:0 10px; color:var(--ps-dim); font-size:12px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.bl-space{flex:1; min-height:0; position:relative}
+.bl-space[hidden],.ps-canvas[hidden]{display:none}
+.bv{position:absolute; inset:0; overflow:hidden; background:var(--bl-view)}
+.bv-canvas{display:block; width:100%; height:100%; touch-action:none; outline:none}
+.bv-bar{position:absolute; top:8px; left:50%; transform:translateX(-50%); display:flex; flex-wrap:wrap; justify-content:center;
+  gap:2px; max-width:calc(100% - 200px); padding:3px; border-radius:6px; background:var(--bl-bar)}
+.bv-btn{border:0; padding:5px 10px; border-radius:4px; background:var(--bl-btn); color:var(--bl-btn-ink); font:inherit; font-size:12px; cursor:pointer}
+.bv-btn.on{background:var(--ps-sel); color:var(--ps-bright)}
+.bv-label{position:absolute; top:10px; left:12px; white-space:pre; color:var(--ps-text); font-size:12px; line-height:1.5;
+  pointer-events:none; text-shadow:0 1px 2px var(--bl-shadow)}
+.bv-nav{position:absolute; top:46px; right:8px; width:80px; height:80px; cursor:pointer}
+.bv-notes{position:absolute; left:12px; right:12px; bottom:8px; color:var(--ps-dim); font-size:12px; pointer-events:none;
+  text-shadow:0 1px 2px var(--bl-shadow)}
+.bv-frame{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none;
+  border:1px dashed var(--bl-frame-line); box-shadow:0 0 0 9999px var(--bl-dim-out)}
+.bv-frame[hidden]{display:none}
+.bv-none{margin:0; padding:24px; color:var(--ps-dim)}
+/* The timeline along the bottom of the view, as Blender's sits under its
+   3D view, with the notes moved up above it. */
+.bv-time{position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:10px; padding:6px 10px;
+  background:var(--bl-bar); color:var(--ps-text); font-size:12px}
+.bv-slider{flex:1; min-width:60px; accent-color:var(--bl-orange)}
+.bv-frame-no{flex:none; min-width:72px; color:var(--ps-bright); font-variant-numeric:tabular-nums}
+.bv-range{flex:none; color:var(--ps-dim)}
+.bv.has-time .bv-notes{bottom:46px}
+/* On a phone the label and the buttons would sit on top of each other, so
+   the buttons go to the bottom, above the notes. */
+@media (max-width:560px){
+  .bv-bar{top:auto; bottom:30px; max-width:calc(100% - 16px); flex-wrap:nowrap}
+  .bv-btn{padding:4px 7px; font-size:11px; white-space:nowrap}
+  .bv-nav{top:8px}
+  .bv.has-time .bv-bar{bottom:70px}
+  .bv.has-time .bv-notes{bottom:104px}
+  .bv-range{display:none}
+}
 /* Narrow, as in View Work's frame beside the marking column or on a phone:
    the panels go under the picture rather than squeezing it to a strip. */
 @media (max-width:760px){
@@ -1048,6 +1166,18 @@ html[data-bg=dark] .seg{background:#3D434F}
 .opt{background:var(--panel); border-color:var(--line-2); border-radius:var(--rad-md)}
 .opt:hover{border-color:var(--amber)}
 .opt.chosen{border-color:var(--amber); background:var(--panel-2); box-shadow:0 0 0 3px rgba(220,138,62,.15)}
+/* Marked, once a quiz answer is checked. These sit after .opt.chosen and name it
+   because the option a student picked carries both classes: up by the other
+   quiz rules, .chosen won and their own answer never turned red or green. The
+   :hover is for the same reason, or pointing at a marked option turned it blue. */
+.opt.right,.opt.right:hover,.opt.chosen.right{
+  border-color:var(--mint); background:var(--mint-dim);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--mint) 22%, transparent);
+}
+.opt.wrong,.opt.wrong:hover,.opt.chosen.wrong{
+  border-color:var(--red); background:var(--red-dim);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--red) 22%, transparent);
+}
 input[type=text],input[type=password],textarea,select{
   background:var(--panel); border:1.5px solid var(--line-2); color:var(--text); border-radius:var(--rad-md);
 }
@@ -1392,6 +1522,58 @@ body.spectating.embedded{padding-top:0}
 .marklock-words span{font-size:var(--text-base); color:var(--muted)}
 .lp-acts{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
 .lp-acts button{padding:9px 14px}
+/* Where a cover lesson is filed, or its topic, under its title. */
+.lp-from{margin:0 0 8px; font-size:var(--text-sm); color:var(--muted); line-height:1.35}
+/* "+2 more" after the unit: the rest are in its tooltip. */
+.units-more{font-weight:700; color:var(--text); white-space:nowrap; cursor:help;
+  border-bottom:1px dotted var(--dim); border-radius:2px}
+.units-more:focus-visible{outline:2px solid var(--amber); outline-offset:2px}
+/* A cover lesson that suits the unit on screen. */
+.statechip.suggested{background:color-mix(in srgb, var(--mint) 16%, var(--panel)); color:var(--mint);
+  border-color:color-mix(in srgb, var(--mint) 45%, transparent);
+  text-transform:uppercase; letter-spacing:.06em; font-weight:800; cursor:default}
+.ov-row .t .statechip.suggested{margin-left:8px; vertical-align:middle}
+/* The builder's Also suitable for, under the unit picker. */
+.coverunits-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+
+/* The cover hub: a unit's own cover lessons, then the year's and other
+   years', folded by topic. Up here with the cards, so the phone rules
+   further down still win. */
+.coverhead{display:flex; align-items:baseline; margin:22px 0 4px; font-size:var(--text-lg)}
+.topicfold{border:1.5px solid var(--line); border-radius:var(--rad-md); background:var(--panel);
+  margin:0 0 8px}
+.topicfold.on{border-color:var(--line-2)}
+.topichead{display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none;
+  border:0; padding:12px 14px; cursor:pointer; font:inherit; font-weight:700; color:var(--text)}
+.topichead:hover .topicname{color:var(--amber-dark)}
+.topicarrow{display:inline-block; color:var(--dim); transition:transform .15s ease}
+.topicfold.on .topicarrow{transform:rotate(90deg)}
+.topicname{flex:0 1 auto}
+.topicbody{padding:0 14px 14px}
+/* #hubList's own margin further down is an id, so it is matched here. */
+.topicbody .lessongrid, #hubList .topicbody .lessongrid{margin-top:0}
+/* Other topics holds a fold per topic, so it sits apart from the cards above. */
+.otherfold{margin-top:22px}
+.otherfold > .topichead .topicname{font-size:var(--text-lg)}
+.topicbody .ov-row:last-child{margin-bottom:0}
+/* Manage topics: each topic a block, its name and buttons on one line and
+   its units as chips underneath, with the picker that adds another. */
+.topiclist{display:flex; flex-direction:column; gap:8px; margin:6px 0 10px}
+.topicblock{border:1.5px solid var(--line); border-radius:var(--rad-md); background:var(--panel);
+  padding:8px 12px 10px; text-align:left}
+.topicrow{display:flex; align-items:center; gap:8px; min-height:40px}
+.topicrow .topicname{flex:1 1 auto; font-weight:700; min-width:0}
+.topicunits{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:4px}
+.topicunit{display:inline-flex; align-items:center; gap:4px; padding:4px 4px 4px 10px; border-radius:999px;
+  background:var(--panel-2); border:1px solid var(--line); font-size:var(--text-sm); font-weight:600; max-width:100%}
+.topicunit-x{border:0; background:none; cursor:pointer; color:var(--muted); font-size:var(--text-sm);
+  width:24px; height:24px; border-radius:50%; display:grid; place-items:center; padding:0}
+.topicunit-x:hover{background:var(--line); color:var(--text)}
+/* A set width: left to itself a select is as wide as its longest option,
+   "8.2 Digital Graphics (in Graphics & Animation)", while closed it only
+   ever says "+ Add a unit". The open list still shows the whole names. */
+.topicadd{width:9.5em; max-width:100%; padding:5px 8px; font-size:var(--text-sm); border-radius:999px}
+.topicnew{align-self:flex-start; margin:0 0 6px}
 .modal.wide{max-width:1500px; text-align:left}
 .modal.wide .toolrow{justify-content:flex-start}
 .stutable .statechip{margin-left:8px}
@@ -1813,6 +1995,21 @@ html.builder .loadscreen{z-index:90}
 .picfig{margin:0}
 .picimg{max-width:100%; height:auto; border-radius:var(--rad-md); border:1px solid var(--line); display:block}
 .piccap{margin:7px 0 0; color:var(--muted); font-size:var(--text-base); text-align:center}
+
+/* A PDF's pages, one under another, each the full width of the column.
+   width:100% is what lets a page drawn at 2200px fit a phone: the
+   width and height on the img give it its shape, and height:auto keeps
+   that shape at whatever width it gets. The zoom button's wrapper is
+   fit-content everywhere else, which here would shrink round nothing. */
+.pdfview{display:flex; flex-direction:column; gap:14px}
+.pdf-page{margin:0; min-width:0}
+.pdf-page .zoomwrap{width:100%}
+.pdf-img{width:100%; height:auto; background:#fff}
+.pdf-download{align-self:flex-start; text-decoration:none}
+/* the builder's row of the pages it has kept */
+.pdf-thumbs{display:flex; flex-wrap:wrap; gap:8px}
+.pdf-thumb{height:120px; width:auto; max-width:100%; background:#fff;
+  border-radius:var(--rad-sm); border:1px solid var(--line)}
 
 /* written answer: background, then the question itself */
 .q-context{font-size:var(--text-lg); line-height:1.55; color:var(--text); margin:0 0 9px}
@@ -2959,6 +3156,48 @@ html[data-bg=night] .st-target,html[data-bg=night] .st-target b{color:#F0938E}
 .quiz-score p{margin:0 0 12px; font-size:var(--text-lg); color:var(--text)}
 .quiz-score[data-verdict=correct] .btn-primary{display:none}
 
+/* A quiz keeps its feedback and its button in a column beside the options, so
+   neither can push the other out of sight. Measured against the quiz rather
+   than the screen, because a quiz can sit somewhere narrow on a wide screen.
+   Anything too narrow for two columns stacks, and rQuiz scrolls the button
+   into view. */
+.quiz-room{container-type:inline-size}
+.quiz-play{display:grid; grid-template-columns:minmax(0,1fr); gap:12px}
+.quiz-side{display:grid; gap:12px; min-width:0}
+.quiz-side .feedback{margin:0}
+.quiz-side .btn-primary{width:100%}
+@container (min-width:620px){
+  .quiz-play{grid-template-columns:minmax(0,1fr) minmax(230px,32%); gap:20px; align-items:start}
+  /* Long options or pictures can run past the bottom of the stage. The button
+     stays alongside instead of being left at the top of them. */
+  .quiz-side{position:sticky; top:10px}
+}
+
+/* Next question arrives once the feedback has had a couple of seconds to be
+   read, then glows until it is pressed. It holds its space while it waits, so
+   nothing on the page moves when it appears. Everything that hides it is in
+   the animation: where that does not run, the button is simply there, and a
+   student is never left without a way on. */
+.quiz-next{
+  --quiz-next:quiz-next-in .5s ease 1.5s backwards, quiz-next-glow 1.5s ease-in-out 2s infinite;
+  animation:var(--quiz-next);
+  padding-top:12px; padding-bottom:12px; font-size:var(--text-lg); font-weight:800;
+}
+@keyframes quiz-next-in{
+  from{opacity:0; pointer-events:none}
+  to{opacity:1; pointer-events:auto}
+}
+/* Slow and soft on purpose: well under the three flashes a second that can be
+   a danger to someone with photosensitive epilepsy. */
+@keyframes quiz-next-glow{
+  0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--amber) 55%, transparent)}
+  50%{box-shadow:0 0 18px 7px color-mix(in srgb, var(--amber) 70%, transparent)}
+}
+/* Every machine in the school reports prefers-reduced-motion, so without this
+   line the blanket rule near the top of the file stops both of these and a
+   student there sees neither the wait nor the glow. */
+@media (prefers-reduced-motion:reduce){ .quiz-next{animation:var(--quiz-next) !important} }
+
 /* --- adding a task under the ones already on a page ---
    A row of categories across the top; pressing one drops its tasks out
    underneath. Anything that will not fit on the line goes behind More at
@@ -3623,8 +3862,20 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
 .label-word{padding:7px 13px; background:var(--panel); border:1.5px solid var(--line-2);
   border-radius:var(--rad-pill); cursor:grab; font-size:var(--text-md)}
 .label-word:hover{border-color:var(--amber)}
+/* a word can be picked up from the side or out of a box, by a finger as well */
+.label-word,.label-spot[data-filled=yes]{touch-action:none; user-select:none; -webkit-user-select:none}
+.label-spot[data-filled=yes]{cursor:grab}
+.label-side.over .label-words{outline:2px dashed var(--amber); outline-offset:5px; border-radius:var(--rad-sm)}
+/* the word while it is moving, over everything else on the page */
+.label-flyer{position:fixed; z-index:10000; pointer-events:none; box-sizing:border-box;
+  display:flex; align-items:center; justify-content:center; padding:0 6px; overflow:hidden;
+  text-align:center; line-height:1.15; background:var(--panel); color:var(--text);
+  font-size:var(--text-sm); font-weight:600; border:1.5px solid var(--amber); border-radius:var(--rad-sm)}
+.label-flyer.held{cursor:grabbing; box-shadow:0 8px 20px rgba(0,0,0,.28)}
 .label-note{margin-top:10px; font-weight:600}
 .label-edit{cursor:crosshair; touch-action:none}
+.label-edit .label-spot{cursor:move}
+.label-edit .label-spot.chosen{border-style:solid; background:color-mix(in srgb, var(--amber) 12%, transparent)}
 .label-ghost{position:absolute; border:2px dashed var(--amber); border-radius:var(--rad-sm);
   background:color-mix(in srgb, var(--amber) 14%, transparent); pointer-events:none}
 
@@ -3651,17 +3902,6 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
 .label-edit img{user-select:none; -webkit-user-drag:none; pointer-events:none}
 .label-edit{position:relative; display:block; width:100%}
 
-/* a mind map on a phone: narrower nodes, and branches stacked */
-@media (max-width:640px){
-  .map-node.is-centre .map-text{min-width:0; width:100%}
-  .map-text{min-width:0}
-  .map-radial{flex-direction:column; align-items:stretch; gap:12px}
-  .map-left{text-align:left}
-  .map-left .map-node{flex-direction:row}
-  .map-left .map-limb{padding-left:18px; padding-right:0}
-  .map-left .map-limb::before{left:0; right:auto}
-  }
-
 /* labelling: a picture that reads well rather than filling the screen */
 
 .label-pic img{user-select:none; -webkit-user-drag:none}
@@ -3684,75 +3924,76 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
 
 /* =====================================================================
    MIND MAP
-   The middle sits in the centre. Branches grow outwards to left and
-   right, and each branch's own branches grow further out beside it,
-   joined by lines rather than indented like a list.
+   Every box is placed by layout() in tasks-extra.js, so nothing here
+   decides where anything goes, only how it looks. The sizes of the words
+   matter, though: layout() measures them with these fonts and sizes, so a
+   change here moves the boxes and the lines together, as it should.
+   --branch is the colour of the first branch a box belongs to.
    ===================================================================== */
-.map-holder{overflow-x:auto; padding:14px 0}
-.map-radial{display:flex; align-items:center; justify-content:center; min-width:min-content}
+.mindmap{text-align:left}
+.map-bar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px}
+.map-hint{margin:0; color:var(--muted); font-size:var(--text-sm)}
+.map-undo{flex:none; padding:6px 16px; font-size:var(--text-sm)}
+.map-holder{overflow-x:auto; overflow-y:hidden; padding:14px 6px; border:1px solid var(--line);
+  border-radius:var(--rad-lg); background-color:var(--panel);
+  background-image:radial-gradient(var(--line) 1px, transparent 1.4px); background-size:20px 20px}
+.map-sizer{position:relative; margin:0 auto}
+.map-board{position:absolute; left:0; top:0; transform-origin:0 0}
+.map-lines{position:absolute; left:0; top:0; pointer-events:none}
+.map-node{position:absolute; --branch:#8A8A85}
+/* look.css colours every box's border from --field-line, and with a longer
+   selector than this, so the branch colour is handed over through it. */
+.map-node .map-text{display:block; box-sizing:border-box; width:auto; min-width:0; max-width:none; min-height:0;
+  margin:0; resize:none; overflow:hidden; padding:8px 14px;
+  border:2px solid var(--branch); border-radius:14px; background:var(--panel); color:var(--text);
+  --field-line:var(--branch);
+  font-family:var(--body); font-size:15px; font-weight:500; line-height:21px; text-align:center;
+  box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.map-node.is-first .map-text{background:var(--panel); background:color-mix(in srgb, var(--branch) 13%, var(--panel)); font-weight:600}
+.map-node.is-deep .map-text{border-width:1.5px; font-size:14px; line-height:20px; padding:7px 12px}
+.map-node.is-centre .map-text{padding:11px 18px; border:3px solid var(--text); border-radius:18px; --field-line:var(--text);
+  font-size:19px; line-height:26px; font-weight:700}
+.map-node .map-text:focus{outline:none; box-shadow:0 0 0 3px var(--line-2);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--branch) 40%, transparent)}
+.map-node.is-centre .map-text:focus{box-shadow:0 0 0 3px var(--amber)}
+.map-node .map-text::placeholder{color:var(--muted); font-weight:400}
+.map-narrow .map-node .map-text{text-align:left}
+/* The cross sits on the box's own corner, so the pointer never leaves the
+   box on its way to it and it cannot vanish under them. Shown on hover and
+   while the box is being typed in, which is how a tablet reaches it. */
+.map-del{position:absolute; top:-9px; right:-9px; width:22px; height:22px; padding:0; border-radius:50%;
+  border:1.5px solid var(--line-2); background:var(--panel); color:var(--muted); font-size:11px; line-height:1;
+  display:none; place-items:center; cursor:pointer; z-index:2}
+.map-node:hover .map-del,.map-node:focus-within .map-del{display:grid}
+.map-del:hover{background:var(--red); border-color:var(--red); color:#FFFFFF}
+.map-add{position:absolute; width:26px; height:26px; padding:0; border-radius:50%;
+  border:2px solid var(--branch, var(--line-2)); background:var(--panel); color:var(--branch, var(--muted));
+  font-size:18px; font-weight:700; line-height:1; display:grid; place-items:center; cursor:pointer; opacity:.7}
+.map-add:hover,.map-add:focus-visible{opacity:1; background:var(--branch, var(--amber)); color:#FFFFFF}
+.map-add-root{--branch:var(--amber-dark); opacity:.9}
+.map-add[hidden]{display:none}
+.map-full{margin:8px 0 0; color:var(--red); font-size:var(--text-sm)}
 
-.map-centre{flex:none; display:flex; align-items:center; gap:8px; z-index:2}
-.map-grow{opacity:.55}
-.map-grow:hover{opacity:1}
-
-.map-node{display:flex; align-items:center; gap:4px}
-.map-text{height:38px; padding:0 12px; border:1.5px solid var(--line-2); border-radius:var(--rad-pill);
-  background:var(--panel); color:var(--text); font-family:var(--body); font-size:var(--text-md);
-  min-width:120px; max-width:200px}
-.map-node.is-centre .map-text{height:52px; font-size:var(--text-xl); font-weight:700; min-width:170px;
-  border-color:var(--amber); border-width:2.5px; text-align:center}
-
-
-.map-btn{width:26px; min-width:26px; height:26px; flex:0 0 auto; border-radius:50%;
-  border:1.5px solid var(--line-2); background:var(--panel); cursor:pointer; font-size:var(--text-sm);
-  color:var(--muted); padding:0; display:inline-flex; align-items:center; justify-content:center}
-.map-btn:hover{border-color:var(--amber); color:var(--amber-dark)}
-
-/* each side is a column of branches, joined to the middle by one spine */
-.map-side{position:relative; display:flex; flex-direction:column; gap:14px; justify-content:center}
-.map-side:not(:empty){padding:0 26px}
-.map-side:not(:empty)::before{content:""; position:absolute; top:22px; bottom:22px; width:2px;
-  background:var(--line-2)}
-.map-right:not(:empty)::before{left:12px}
-.map-left:not(:empty)::before{right:12px}
-
-/* a branch: itself, then its own branches beside it */
-.map-limb{position:relative; display:flex; align-items:center}
-.map-own{position:relative; flex:none}
-/* the line joining this branch back to the spine */
-.map-own::before{content:""; position:absolute; top:50%; width:14px; height:2px;
-  background:var(--line-2)}
-.map-right .map-own::before{left:-14px}
-.map-left .map-own::before{right:-14px}
-
-/* branches off a branch, further out rather than indented under it */
-.map-twigs{position:relative; display:flex; flex-direction:column; gap:10px; justify-content:center}
-.map-right .map-twigs{margin-left:26px; padding-left:14px}
-.map-left  .map-twigs{margin-right:26px; padding-right:14px; order:-1}
-.map-twigs::before{content:""; position:absolute; top:22px; bottom:22px; width:2px;
-  background:var(--line-2)}
-.map-right .map-twigs::before{left:0}
-.map-left  .map-twigs::before{right:0}
-/* and the line out to them from their branch */
-.map-limb.has-twigs > .map-own::after{content:""; position:absolute; top:50%; width:26px; height:2px;
-  background:var(--line-2)}
-.map-right .map-limb.has-twigs > .map-own::after{right:-26px}
-.map-left  .map-limb.has-twigs > .map-own::after{left:-26px}
-
-.map-left .map-limb{flex-direction:row}
-.map-left .map-node{flex-direction:row-reverse}
-
+/* =====================================================================
+   ADD AN IMAGE: the pop-up every drawing task shares (pictureKit in
+   tasks-extra.js). Three short steps, then Paste image, the thing they
+   will nearly always want, and Browse images under it, quieter.
+   ===================================================================== */
+.pic-modal{max-width:470px; text-align:left}
+.pic-modal h2{text-align:left}
+.pic-steps{list-style:none; margin:4px 0 20px; padding:0; display:flex; flex-direction:column; gap:12px}
+.pic-steps li{display:flex; align-items:center; gap:12px; font-size:var(--text-lg); line-height:1.45; color:var(--muted)}
+.pic-steps b{color:var(--text)}
+.pic-steps .paste-num{width:30px; height:30px; font-size:var(--text-md)}
+.pic-msg{margin:0 0 14px; padding:10px 12px; border-radius:var(--rad-md); background:var(--bg);
+  color:var(--text); font-size:var(--text-md); line-height:1.45}
+.pic-msg[hidden]{display:none}
+.pic-browse{display:block; width:100%; padding:12px; font-size:var(--text-lg)}
+.pic-modal.pic-over{outline:3px dashed var(--amber); outline-offset:-10px}
 @media (max-width:640px){
-  .map-radial{flex-direction:column; align-items:stretch; gap:14px}
-  .map-side:not(:empty){padding:0 0 0 20px}
-  .map-side:not(:empty)::before{left:6px; right:auto}
-  .map-left .map-node{flex-direction:row}
-  .map-left .map-own::before{left:-14px; right:auto}
-  .map-left .map-twigs{margin-right:0; margin-left:26px; padding-right:0; padding-left:14px; order:0}
-  .map-left .map-twigs::before{right:auto; left:0}
-  .map-left .map-limb.has-twigs > .map-own::after{left:auto; right:-26px}
-  .map-text{min-width:0; max-width:none}
-  .map-node.is-centre .map-text{min-width:0}
+  .map-bar{flex-direction:column; align-items:stretch}
+  .map-undo{align-self:flex-end}
+  .map-holder{padding:10px 4px}
 }
 
 /* the whiteboard tools: bigger marks, and colours that stay circles */
@@ -3777,12 +4018,6 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
 /* a picture pasted into writing */
 .rt-box img{max-width:100%; height:auto; border-radius:var(--rad-sm); margin:6px 0; cursor:pointer}
 .rt{position:relative}
-.rt-imgsize{position:absolute; z-index:20; display:flex; gap:4px; padding:4px;
-  background:var(--panel); border:1.5px solid var(--line-2); border-radius:var(--rad-md);
-  box-shadow:0 4px 12px rgba(0,0,0,.14)}
-.rt-imgsize button{padding:5px 10px; border:1px solid var(--line); border-radius:var(--rad-sm);
-  background:var(--panel-2); cursor:pointer; font-size:var(--text-sm); font-family:var(--body); color:var(--text)}
-.rt-imgsize button:hover{border-color:var(--amber)}
 
 /* In the top bar this button sits beside a lesson title that can be any
    length, and flex was shrinking the button rather than the title until its
@@ -3822,9 +4057,6 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
 .board-tool svg{width:17px; height:17px; fill:currentColor; display:block; pointer-events:none}
 .board-tool.on svg{fill:var(--amber-dark)}
 .board-canvas{cursor:crosshair}
-/* mind map tools take no room until they are wanted */
-.map-node{position:relative}
-.map-node:hover .map-tools,.map-node:focus-within .map-tools{opacity:1; pointer-events:auto}
 /* these tasks sit in the middle of the column */
 
 .labeltask .label-words,.labeltask .label-list{justify-content:center}
@@ -3844,10 +4076,7 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
   background:var(--panel); border:1.5px solid var(--amber); text-align:center;
 }
 
-/* mind map tools: no room taken, and reachable once shown */
 
-/* the whole branch keeps them alive, so the pointer can travel to them */
-.map-limb:hover .map-tools,.map-node:focus-within .map-tools{opacity:1; pointer-events:auto}
 
 /* notes and whiteboard, centred in the column */
 
@@ -3911,13 +4140,6 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
 .board-inner, .notes-inner{ width:80%; max-width:820px; min-width:0 }
 @media (max-width:900px){ .board-inner, .notes-inner{ width:100% } }
 
-/* the mind map tools have no gap to cross, so hover does not break */
-.map-tools{ position:absolute; left:100%; top:50%; transform:translateY(-50%);
-  margin:0; padding-left:6px; display:flex; gap:2px;
-  opacity:0; pointer-events:none; transition:opacity .12s ease .35s }
-.map-limb:hover .map-tools,.map-node:hover .map-tools,.map-node:focus-within .map-tools,
-.map-tools:hover{ opacity:1; pointer-events:auto; transition-delay:0s }
-.map-left .map-tools{ left:auto; right:100%; padding-left:0; padding-right:6px }
 
 /* =====================================================================
    LABELLING: the picture in the middle, its words in a column beside it
@@ -3932,8 +4154,9 @@ body.allmode .tracker,body.allmode .trackmeta,body.allmode .crumbbar{display:non
 /* the words themselves in two or three narrow columns */
 .label-side .label-words{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr));
   gap:6px; margin:0; justify-content:stretch }
+/* a long one wraps: cut short, a word cannot be read to be chosen */
 .label-side .label-word{ padding:6px 8px; font-size:var(--text-base); text-align:center;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  overflow-wrap:anywhere; display:flex; align-items:center; justify-content:center }
 /* and the button tucked under them, to the right */
 .label-side .btn-primary{ align-self:flex-end; margin:2px 0 0 }
 .label-note{ text-align:right; margin:0 }
@@ -4085,6 +4308,14 @@ html[data-build=compact] .buildbar .subtabs button{
 .kindcard-words b{font-size:var(--text-md); font-weight:800}
 .kindcard-words span{font-size:var(--text-sm); color:var(--muted); line-height:1.4}
 .modal.kindpop{max-width:700px}
+/* Import is a different way in, not a kind of lesson, so it is not drawn as
+   a card: a dashed strip under them, centred, with no description. */
+.kindimport{display:flex; align-items:center; justify-content:center; gap:10px; width:100%;
+  margin:12px 0 0; padding:10px 14px; border:1.5px dashed var(--line-2); border-radius:var(--rad-md);
+  background:transparent; font-family:var(--body); font-size:var(--text-md); font-weight:700;
+  color:var(--muted); cursor:pointer; transition:border-color .12s ease, color .12s ease}
+.kindimport:hover{border-color:var(--amber); color:var(--text)}
+.kindimport .kindcard-ico{width:30px; height:30px; background:none}
 @media (max-width:560px){ .kindgrid{grid-template-columns:1fr} }
 
 /* Lesson options: sections with a heading each, and settings as rows with a
@@ -4117,6 +4348,8 @@ html[data-build=compact] .buildbar .subtabs button{
 .gatepick span{font-size:var(--text-base); font-weight:500; color:var(--muted); line-height:1.4}
 .gatepick.on{border-color:var(--amber); background:color-mix(in srgb, var(--amber) 8%, transparent)}
 .gatepick.on b{color:var(--amber)}
+/* The cover eye's second question, under the first one's choices. */
+.gatepick-head{margin:18px 0 6px; font-size:var(--text-lg); text-align:left}
 .gatepass{margin-top:14px}
 .gatepass .stepper{align-items:center}
 .gateunit{font-weight:700; color:var(--muted); margin-left:4px}
@@ -4323,8 +4556,10 @@ html[data-build=compact][data-preview=full] .homebar{display:none}
 }
 /* A help bubble is left out of this because it is placed by measuring where
    its question mark is: a seventh of a second sliding up from 7px below puts
-   it somewhere it was never asked to be. */
-body > *:not(script):not(.modal-back):not(#hubTint):not(.confetti):not(.pdfshell):not(.helpbub){
+   it somewhere it was never asked to be. The floating Help button is left
+   out because this rule is the more specific (the #hubTint in it) and would
+   take the place of the pulse it has instead. */
+body > *:not(script):not(.modal-back):not(#hubTint):not(.confetti):not(.pdfshell):not(.helpbub):not(.hp-fab){
   animation:hub-arrive .34s cubic-bezier(.22,.61,.36,1);
 }
 /* the bars settle a little sooner than what sits underneath them */
@@ -5000,6 +5235,14 @@ html[data-build=compact] .pagestrip{top:var(--buildbar-h); margin:-14px -14px 12
    every card on the site, so taking the frame off has to say so as loudly. */
 .picfig.bare .picimg{border:none; border-radius:0 !important}
 
+/* A video file sits in the same figure as a picture, so it is placed by the
+   rules above. Unlike a picture it has no size of its own worth keeping, so
+   it always fills its figure: the whole line at Full width, or the width the
+   figure has been given. */
+.vidplay{display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:var(--rad-md)}
+.picfig.bare .vidplay{border:none; border-radius:0}
+.vidplay.vid-tap{cursor:pointer}
+
 /* a picture and the task beside it, sharing one line */
 .pg-pair{display:grid; grid-template-columns:var(--pic-col, auto) minmax(0,1fr);
   gap:22px; align-items:start;
@@ -5021,6 +5264,13 @@ html[data-build=compact] .pagestrip{top:var(--buildbar-h); margin:-14px -14px 12
   .pg-pair > .pg-item{margin-bottom:16px}
   .pg-pair > .pg-item:last-child{margin-bottom:0}
 }
+/* The same, for a row that is narrow because of what is docked beside the
+   lesson rather than the screen: lesson.html adds pg-stack when the row has
+   no room for the picture and a column of words. */
+.pg-pair.pg-stack{display:block}
+.pg-pair.pg-stack > .pg-item{margin-bottom:16px}
+.pg-pair.pg-stack > .pg-item:last-child{margin-bottom:0}
+.pg-pair.pg-stack .picfig{max-width:var(--pic-max, 100%)}
 
 /* The summary row in Manage lesson. It is one more page under the real ones,
    but it is not one of the teacher's own pages, so it says so: a dashed edge
@@ -5180,7 +5430,7 @@ button.who:focus-visible{outline:2px solid var(--amber); outline-offset:3px; bor
    :not(#hubTint) puts an id's worth of weight into it, so a plainer rule
    loses to it however late it comes. That same weight is why the line giving
    the bars a shorter .24s has never had any effect either. */
-html[data-arrive=off] body > *:not(script):not(.modal-back):not(#hubTint):not(.confetti):not(.pdfshell):not(.helpbub){
+html[data-arrive=off] body > *:not(script):not(.modal-back):not(#hubTint):not(.confetti):not(.pdfshell):not(.helpbub):not(.hp-fab){
   animation:none;
 }
 
@@ -5982,22 +6232,49 @@ html[data-build=compact] .homebar .title{flex:1 1 0; min-width:0}
 .tt-said[data-stage=all]{color:var(--mint)}
 .tt-said[data-stage=none]{color:var(--red)}
 
-/* the grid in the builder */
-.tt-edit-scroll{overflow-x:auto; margin:0 0 10px}
-.tt-edit{border-collapse:collapse}
-.tt-edit th, .tt-edit td{border:1px solid var(--line); padding:4px; vertical-align:middle}
-.tt-edit input{width:130px; min-width:0; font-size:var(--text-base); padding:7px 9px}
+/* A picture in a cell sits above its words or its box, no taller than a
+   few lines of the table, so a row of them still reads as a table rather
+   than a gallery. Full screen is a click away for a closer look. */
+.tt .tt-pic{display:block; max-width:100%; max-height:7.5rem; width:auto; height:auto; margin:0 auto; object-fit:contain}
+.tt td.tt-fill .tt-pic, .tt td.tt-fill .zoomwrap{margin:10px auto}
+/* Under a picture the box is most of what is not picture, so it is tinted
+   to read as somewhere to type rather than as the cell's empty bottom. */
+.tt td.tt-fill > .tt-pic ~ .tt-in, .tt td.tt-fill > .zoomwrap ~ .tt-in{border-top:1px solid var(--line-2); background:var(--panel-2)}
+.tt .zoomwrap{display:block; width:max-content; max-width:100%; margin:0 auto}
+.tt .tt-cap{display:block; text-align:center; margin:6px 0 0}
+
+/* the grid in the builder: the table as it will be, typed into in place */
+.tt-ed-size{display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; margin:2px 0 10px}
+.tt-ed-step{display:flex; align-items:center; gap:6px; font-size:var(--text-base)}
+.tt-ed-step > span{color:var(--muted); margin-right:2px}
+.tt-ed-step > b{min-width:1.6em; text-align:center}
+/* The bar for the picked cell, under the grid. On a long table it stays
+   in sight at the foot of the builder while the table is scrolled. */
+.tt-ed-bar{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; min-height:44px; margin:0 0 8px;
+  position:sticky; bottom:0; z-index:2;
+  padding:8px 10px; border:1px solid var(--line); border-radius:var(--rad-md); background:var(--panel-2)}
+.tt-ed-where{font-size:var(--text-sm); white-space:nowrap}
+.tt-ed-hint{font-size:var(--text-sm); color:var(--muted)}
+.tt-ed-group{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.tt-ed-also{display:flex; align-items:center; gap:6px; font-size:var(--text-sm); color:var(--muted)}
+.tt-ed-also input, .tt-ed-addr{width:min(220px, 45vw); font-size:var(--text-sm); padding:6px 8px}
+.tt-ed .tt-size{font-size:var(--text-sm); padding:5px 6px; width:auto}
+.tt-edit-scroll{overflow-x:auto; margin:0 0 8px}
+.tt-edit{border-collapse:collapse; min-width:100%}
+.tt-edit th, .tt-edit td{border:1px solid var(--line-2); padding:0; vertical-align:top; background:var(--panel)}
+.tt-edit th{background:var(--panel-2)}
+.tt-edit input{display:block; width:100%; min-width:110px; box-sizing:border-box; border:none; border-radius:0;
+  background:transparent; font-size:var(--text-base); padding:9px 10px; box-shadow:none}
+.tt-edit input:focus{outline:none; box-shadow:none}
 .tt-edit th input{font-weight:700}
-.tt-edit-corner{border:none !important; background:transparent}
-/* Column width sits under its heading, row height at the end of its row. */
-.tt-edit .tt-size{font-size:var(--text-xs); padding:4px 6px; width:auto}
-.tt-edit th .tt-size{display:block; width:100%; margin:4px 0 0; font-weight:400}
-.tt-edit-corner .tt-size{margin:0 4px 0 0}
-.tt-edit-corner{white-space:nowrap}
-/* Which of the two a cell is, said by the button rather than by a colour
-   alone: the difference matters and colour on its own is not enough. */
-.tt-flip{min-width:30px; font-weight:700}
-.tt-flip.on{border-color:var(--amber); color:var(--amber)}
+/* A box they fill in is shaded in the accent colour, so which cells are
+   theirs can be seen across the whole table at once. */
+.tt-edit td.tt-ed-box{background:color-mix(in srgb, var(--amber) 9%, var(--panel))}
+.tt-edit td.tt-ed-box input::placeholder{color:var(--amber-dark)}
+.tt-edit .tt-ed-on{outline:2px solid var(--amber); outline-offset:-2px}
+.tt-edit .tt-ed-pic{display:block; max-width:100%; max-height:64px; margin:8px auto 0}
+.tt-edit .tt-ed-withpic input{text-align:center}
+.tt-ed-foot{display:flex; flex-direction:column; gap:2px; font-size:var(--text-sm); color:var(--muted)}
 
 /* inserting one, in the formatting bar */
 .rt-tablewrap{position:relative; display:inline-block}
@@ -6019,7 +6296,6 @@ html[data-build=compact] .homebar .title{flex:1 1 0; min-width:0}
   .tt th, .tt td, .prose th, .prose td, .rt-box th, .rt-box td{padding:8px 10px; font-size:var(--text-md)}
   .tt .tt-in{min-width:100px; padding:9px 10px; font-size:var(--text-md)}
   .tt-actions .tt-check{width:100%}
-  .tt-edit input{width:110px}
 }
 
 /* =====================================================================
@@ -6429,12 +6705,10 @@ html[data-ui-skeletons=on] .loading.mid > span:not(.skel){display:none}
 .richgrid .richcard{cursor:pointer; display:flex; flex-direction:column; transition:border-color .15s, box-shadow .15s}
 .richgrid .richcard:hover, .richgrid .richcard:focus-visible{border-color:var(--amber); outline:none;
   box-shadow:0 2px 10px rgba(0,0,0,.06)}
-.richcard.dragging{opacity:.45}
 .rc-meta{margin:2px 0 8px; font-size:var(--text-base); color:var(--muted); font-weight:600}
 .rc-dim{color:var(--dim); font-weight:600; font-size:var(--text-sm)}
 .richcard .lp-acts{margin-top:auto; padding-top:12px; align-items:center}
 .richcard .rc-more{margin-left:auto}
-.rc-hint{margin-top:10px}
 
 /* search results under their year and unit */
 .search-group{display:flex; align-items:center; gap:8px; margin:22px 0 10px; font-size:var(--text-md)}
@@ -6449,8 +6723,6 @@ html[data-ui-skeletons=on] .loading.mid > span:not(.skel){display:none}
 .dash-panel{background:var(--panel); border:1.5px solid var(--line); border-radius:var(--rad-lg); padding:14px 16px}
 .dash-head{display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:var(--text-lg)}
 .dash-head .hi{color:var(--amber)}
-.dash-count{margin-left:auto; min-width:24px; padding:1px 8px; border-radius:var(--rad-pill); background:var(--panel-2);
-  font-size:var(--text-sm); text-align:center; color:var(--muted)}
 .dash-row{display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line)}
 .dash-row:first-of-type{border-top:none}
 .dash-words{flex:1; min-width:0}
@@ -6492,15 +6764,15 @@ html[data-ui-skeletons=on] .loading.mid > span:not(.skel){display:none}
 .heat-name{position:sticky; left:0; background:var(--panel); text-align:left; font-weight:700; padding:4px 10px !important;
   white-space:nowrap; max-width:200px; overflow:hidden; text-overflow:ellipsis}
 .heat-col{min-width:40px; text-align:center; font-size:var(--text-xs); color:var(--muted); padding:4px 0 !important}
-.heat-cell{min-width:40px; height:30px; text-align:center; border-radius:var(--rad-sm); font-weight:700; font-size:var(--text-xs); color:#1d1d1f}
+.heat-cell{min-width:40px; height:30px; text-align:center; border-radius:var(--rad-sm); font-weight:700; font-size:var(--text-xs); color:var(--heat-ink)}
 .heat-avg .heat-name{color:var(--amber-dark)}
 .heat-avg .heat-cell{outline:2px solid var(--line-2)}
 .heat-cell.none{background:var(--panel-2); color:var(--dim)}
-.heat-cell.b0{background:#E8A0A0}
-.heat-cell.b1{background:#F2C29A}
-.heat-cell.b2{background:#F2DD9A}
-.heat-cell.b3{background:#C9E3A6}
-.heat-cell.b4{background:#9FD3A8}
+.heat-cell.b0{background:var(--heat-0)}
+.heat-cell.b1{background:var(--heat-1)}
+.heat-cell.b2{background:var(--heat-2)}
+.heat-cell.b3{background:var(--heat-3)}
+.heat-cell.b4{background:var(--heat-4)}
 .heat-cell.total{outline:1.5px solid var(--line-2)}
 .heat-key{display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; font-size:var(--text-sm); color:var(--muted)}
 .rail{width:228px}
@@ -6677,7 +6949,6 @@ body.entry-open .page{min-height:70vh}
 .tt-in:focus{border-color:var(--amber); outline:none; box-shadow:0 0 0 3px color-mix(in srgb, var(--amber) 15%, transparent)}
 .tt-in[hidden]{display:none}
 .tt-cell .tt-in{display:block; width:100%; margin-top:5px; box-sizing:border-box}
-.tt-cell .tt-room{font-size:var(--text-xs); padding:4px 8px}
 .tt-list{display:flex; flex-direction:column; gap:8px; margin:4px 0 12px}
 .tt-line{display:flex; align-items:center; flex-wrap:wrap; gap:8px}
 .tt-pname{width:110px}
@@ -6700,7 +6971,6 @@ body.entry-open .page{min-height:70vh}
 .tt-section .tt-line input.tt-date{width:160px; flex:none}
 .tt-section .tt-line input.tt-hname{flex:1 1 180px; min-width:140px}
 .tt-section .tt-cell input.tt-in{width:100%}
-.tt-section .tt-cell input.tt-room{font-size:var(--text-xs); padding:4px 8px}
 .dash-panel > .bmini2, .dash-foot .bmini2{font-size:var(--text-sm); padding:6px 12px}
 .dash-words .home-chip{display:inline-block; font-size:var(--text-2xs); color:inherit}
 .dash-words .home-chip.now{color:#fff}
@@ -6719,6 +6989,39 @@ body.entry-open .page{min-height:70vh}
 .tt-suggest-head{display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:6px}
 .tt-suggest-head b{flex:1 1 200px}
 .tt-suggest .tt-line{padding:5px 0; border-top:1px solid var(--line)}
+/* the first visit: import or fill it in */
+.tt-start-title{margin:0 0 6px; font-size:var(--text-lg)}
+.tt-choices{display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-top:6px}
+.tt-choice{display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:14px 16px;
+  border:1.5px solid var(--line-2); border-radius:var(--rad-md); background:var(--panel-2)}
+.tt-choice.main{border-color:var(--amber); background:color-mix(in srgb, var(--amber) 6%, var(--panel))}
+.tt-choice-head{display:flex; align-items:center; gap:8px; font-size:var(--text-md)}
+.tt-choice-words{margin:0; flex:1; color:var(--muted); font-size:var(--text-sm); line-height:1.45}
+/* the settings under the lessons, folded */
+.tt-fold{padding:0}
+.tt-fold > :not(summary){margin-left:16px; margin-right:16px}
+.tt-fold[open]{padding-bottom:6px}
+.tt-fold-head{display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; padding:12px 16px; cursor:pointer; list-style:none}
+.tt-fold-head::-webkit-details-marker{display:none}
+.tt-fold-head::after{content:"\203A"; margin-left:auto; font-size:20px; line-height:1; color:var(--dim); transition:transform .15s}
+.tt-fold[open] > .tt-fold-head::after{transform:rotate(90deg)}
+.tt-fold-title{margin:0}
+.tt-fold-sum{font-size:var(--text-sm); color:var(--muted)}
+.tt-section > .dash-head .tt-importwrap{margin-left:auto}
+.tt-section > .dash-head .tt-import{font-size:var(--text-sm)}
+.tt-which{display:flex; align-items:center; gap:6px; margin-left:auto; font-size:var(--text-sm); color:var(--muted)}
+.tt-which + .tt-copy{margin-left:0}
+.tt-section select.tt-whichsel{width:auto; padding:4px 8px; font-size:var(--text-sm); border-radius:var(--rad-sm)}
+/* early or late lunch, under the class in a split period */
+.tt-period-late{margin-top:2px}
+.tt-lunch{display:flex; flex-direction:column; gap:2px; margin-top:5px; padding:2px; border-radius:var(--rad-sm); background:var(--panel-2)}
+.tt-lunch[hidden]{display:none}
+.tt-lunch-btn{min-height:0; padding:3px 6px; white-space:nowrap; text-align:left; border:none; border-radius:var(--rad-xs); background:transparent;
+  color:var(--dim); font:inherit; font-size:var(--text-xs); font-weight:600; cursor:pointer}
+.tt-lunch-btn:hover{color:var(--text)}
+.tt-lunch-btn.on{background:var(--panel); color:var(--text); box-shadow:0 0 0 1px var(--line-2)}
+.tt-lateline{padding-left:0}
+.tt-latename{font-size:var(--text-sm); color:var(--muted)}
 
 /* ---------- lesson builder: what a warning triangle is about ---------- */
 .probdot{cursor:pointer; border-radius:var(--rad-xs)}
@@ -6931,11 +7234,37 @@ html[data-bg=night]{--avg:#C39BF0}
   border-radius:var(--rad-sm); background:#fff}
 .scratch-sum{margin:0; font-size:var(--text-md); color:var(--muted); font-weight:700}
 .scratch-warn{margin:0; padding:8px 18px; color:var(--red); font-size:var(--text-md); font-weight:700}
+/* Instructions and Scratch as two tabs in the bar. The instructions are laid
+   over the editor, filling exactly the room the editor has. */
+.scratch-area{position:relative}
+.scratch-tabs{flex:none; display:flex; gap:6px; padding:4px; margin-right:6px; border-radius:var(--rad-pill);
+  border:1.5px solid var(--ed-gut)}
+.scratch-tab{border:0; border-radius:var(--rad-pill); padding:9px 22px; min-height:42px; font:inherit;
+  font-size:var(--text-md); font-weight:800; color:var(--ed-fg); background:transparent; cursor:pointer}
+.scratch-tab:hover{background:var(--ed-line)}
+.scratch-tab.on, .scratch-tab.on:hover{background:var(--amber); color:var(--amber-ink)}
+/* Until Scratch has been opened once. Kept in a custom property so the
+   reduced-motion line near the top of the file can let this one through, the
+   same as the waiting dots: the school's machines all report reduced motion,
+   and a pulse that never pulses does not point at anything. */
+.scratch-tab.scratch-tab-pulse{background:var(--gold); color:var(--gold-ink);
+  --tab-pulse:scratchpulse 1.4s ease-in-out infinite; animation:var(--tab-pulse)}
+@keyframes scratchpulse{0%,100%{box-shadow:0 0 0 0 rgba(242,183,5,.8)} 50%{box-shadow:0 0 0 8px rgba(242,183,5,0)}}
+@media (prefers-reduced-motion:reduce){ .scratch-tab.scratch-tab-pulse{animation:var(--tab-pulse) !important} }
+.scratch-howto{position:absolute; inset:0; z-index:2; overflow:auto; background:var(--panel);
+  padding:22px max(18px, calc((100% - 820px) / 2)) 28px}
+.scratch-howto[hidden]{display:none}
+.scratch-howto-text{font-size:var(--text-md); line-height:1.55}
+.scratch-howto-text p{margin:0 0 10px}
+.scratch-howto-text ol, .scratch-howto-text ul{margin:0 0 14px; padding-left:24px}
+.scratch-howto-text li{margin-bottom:4px}
+.scratch-howto-go{margin-top:8px}
 /* Full screen: the task fills the window, the bar stays on top, and the
    editor takes the rest. Escape or the button puts it back. The width and
    height lesson.html gave it for the page are set aside meanwhile. */
 .scratch.scratch-full{position:fixed; inset:0; z-index:9000; margin:0 !important; width:auto !important;
   padding:0; display:flex; flex-direction:column; background:var(--bg)}
+.scratch.scratch-full .scratch-area{flex:1; min-height:0; display:flex; flex-direction:column}
 .scratch.scratch-full .scratch-box{flex:1; height:auto !important; min-height:0}
 body.scratch-fullpage{overflow:hidden}
 /* The lesson builder's starter project editor, over the whole page. */
@@ -7097,11 +7426,15 @@ body.assess-on-questions .stagerow > #blocks{flex:0 1 800px}
 /* Each question is a card of its own with room round it, its number on a
    line above its words. Run together with a thin line between them, thirty
    questions read as one wall of text. */
-.assess-questions > .pg-item{
+.assess-questions > .pg-item, .assess-questions > .pagegroup > .pg-item{
   background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-lg);
   padding:22px 24px 24px; margin:0 0 28px;
 }
-.assess-questions > .pg-item:first-child{margin-top:16px}
+.assess-questions > .pg-item:first-child, .assess-questions > .pagegroup:first-child > .pg-item:first-child{margin-top:16px}
+/* The name of a page in home learning, which sits between the questions. */
+.assess-part{margin:32px 0 14px; font-size:var(--text-xl)}
+.assess-questions > .pagegroup:first-child > .assess-part{margin-top:20px}
+.assess-part + .pg-item{margin-top:0 !important}
 /* One swipe on a touch screen is one question, landing with the card at the
    top, the same place a turn of the wheel takes it (glideStage in
    lesson.html does the wheel, because it has to work with reduced motion
@@ -7110,16 +7443,16 @@ body.assess-on-questions .stagerow > #blocks{flex:0 1 800px}
    the last card are a stop of their own. */
 @media (pointer:coarse){
   body.assess-on-questions #stage{scroll-snap-type:y mandatory; scroll-padding-top:12px}
-  .assess-questions > .pg-item{scroll-snap-align:start; scroll-snap-stop:always}
+  .assess-questions > .pg-item, .assess-questions > .pagegroup > .pg-item{scroll-snap-align:start; scroll-snap-stop:always}
   .assess-questions > .assess-end{scroll-snap-align:end}
 }
 .aq-num{margin:0 0 6px; font-size:var(--text-xs); font-weight:800; letter-spacing:.06em;
   text-transform:uppercase; color:var(--amber)}
-.assess-questions > .pg-item > .pg-h{font-size:var(--text-xl); line-height:1.45; margin:0 0 16px}
-.assess-questions > .pg-item > .pg-t{margin:-8px 0 16px}
+.assess-questions > .pg-item > .pg-h, .assess-questions > .pagegroup > .pg-item > .pg-h{font-size:var(--text-xl); line-height:1.45; margin:0 0 16px}
+.assess-questions > .pg-item > .pg-t, .assess-questions > .pagegroup > .pg-item > .pg-t{margin:-8px 0 16px}
 /* Being taken to a question: a ring that fades, because the card has a
    background of its own that the usual flash would wipe out. */
-.assess-questions > .pg-item.justopened{animation:qcardflash 1.6s ease-out}
+.assess-questions > .pg-item.justopened, .assess-questions > .pagegroup > .pg-item.justopened{animation:qcardflash 1.6s ease-out}
 @keyframes qcardflash{
   from{box-shadow:0 0 0 3px var(--amber)}
   to{box-shadow:0 0 0 3px transparent}
@@ -7131,8 +7464,8 @@ body.assess-on-questions .stagerow > #blocks{flex:0 1 800px}
   .qbar{display:none}
   .qnav-open:not([hidden]){display:inline-flex; align-items:center; justify-content:center;
     max-width:100%; padding:8px 14px; font-size:var(--text-base); font-weight:700; white-space:nowrap}
-  .assess-questions > .pg-item{padding:16px 16px 18px; margin-bottom:20px; border-radius:var(--rad-lg)}
-  .assess-questions > .pg-item > .pg-h{font-size:var(--text-xl)}
+  .assess-questions > .pg-item, .assess-questions > .pagegroup > .pg-item{padding:16px 16px 18px; margin-bottom:20px; border-radius:var(--rad-lg)}
+  .assess-questions > .pg-item > .pg-h, .assess-questions > .pagegroup > .pg-item > .pg-h{font-size:var(--text-xl)}
 }
 .qsheet .qnav-grid{margin:14px 0 0; grid-template-columns:repeat(auto-fill, minmax(48px, 1fr))}
 .qsheet .qnum{height:44px; font-size:var(--text-md)}
@@ -7175,21 +7508,276 @@ body.assess-on-questions .stagerow > #blocks{flex:0 1 800px}
 .hotspot-ring{position:absolute; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%;
   border:3px dashed var(--mint); background:color-mix(in srgb, var(--mint) 15%, transparent); pointer-events:none}
 .hotspot-ring[data-shape=rect]{aspect-ratio:auto; border-radius:var(--rad-sm)}
-/* In the builder the shape is picked up to move it and the square on its
-   edge to size it. Nothing scrolls under a finger while either is dragged. */
+.hotspot-ring[data-shape=oval]{aspect-ratio:auto}
+/* In the builder the shape is picked up to move it and its handles
+   (boxkit.js) size and turn it. Nothing scrolls under a finger while either is dragged. */
 .hotspot-edit{touch-action:none}
 .hotspot-edit .hotspot-ring{pointer-events:auto; cursor:move}
-/* a knob on the outline itself, drawn like the pin so it reads as part of
-   the ring rather than something laid on top of it */
-.hotspot-grip{position:absolute; width:14px; height:14px; transform:translate(-50%,-50%); border-radius:50%;
-  background:var(--mint); border:2px solid var(--panel); box-shadow:0 1px 3px rgba(0,0,0,.35); cursor:nwse-resize}
-/* a fingertip is wider than the square, so the place to press is too */
-.hotspot-grip::before{content:""; position:absolute; inset:-14px}
 .hotspot-check{display:block; margin-top:12px}
+/* The handles a picture or box is resized and turned with (boxkit.js):
+   dots on the corners keep its shape, bars on the sides stretch it, and
+   the filled dot on its stalk above turns it. Only the handles take a
+   press; the dashed outline lets presses through to what it outlines. */
+.bk-frame{position:absolute; box-sizing:border-box; border:1.5px dashed var(--amber); transform-origin:50% 50%;
+  pointer-events:none; z-index:6}
+.bk-frame[hidden]{display:none}
+.bk-knob{position:absolute; box-sizing:border-box; pointer-events:auto; touch-action:none;
+  background:var(--panel); border:2px solid var(--amber); transform:translate(-50%,-50%)}
+.bk-corner{width:13px; height:13px; border-radius:50%}
+.bk-side-x{width:6px; height:16px; border-radius:3px}
+.bk-side-y{width:16px; height:6px; border-radius:3px}
+.bk-rot{left:50%; width:15px; height:15px; border-radius:50%; background:var(--amber); border-color:var(--panel);
+  box-shadow:0 1px 3px rgba(0,0,0,.35)}
+/* a fingertip is wider than the knob, so the place to press is too */
+.bk-knob::before{content:""; position:absolute; inset:-9px}
+.bk-stalk{position:absolute; left:50%; bottom:100%; width:0; border-left:1.5px solid var(--amber); pointer-events:none}
+.bk-under .bk-stalk{bottom:auto; top:100%}
 .hotspot-said{margin:8px 0 0; font-weight:600}
 .hotspot-said[hidden]{display:none}
 .hotspot-said[data-verdict=yes]{color:var(--mint)}
 .hotspot-said[data-verdict=no]{color:var(--red)}
+/* Pixel studio: tools on the left, the grid in the middle, and what to copy,
+   the file size and the frames on the right, so a laptop sees all of it
+   with no scrolling. The grid is as big as the height left allows. */
+.pixtask{margin:6px 0}
+.pix-wrap{display:grid; grid-template-columns:minmax(150px,190px) minmax(0,1fr) minmax(200px,290px); gap:14px; align-items:start}
+.pix-tools,.pix-side{display:flex; flex-direction:column; gap:10px; min-width:0}
+.pix-toolrow{display:flex; flex-wrap:wrap; gap:6px}
+.pix-tool{font-size:var(--text-sm); padding:6px 10px; border-radius:var(--rad-sm)}
+.pix-tool.on,.pix-depthbtn.on{border-color:var(--amber); background:color-mix(in srgb, var(--amber) 12%, var(--panel)); color:var(--amber-dark); font-weight:700}
+.pix-label{margin:0; font-size:var(--text-sm); font-weight:700; color:var(--muted)}
+.pix-palette{display:grid; grid-template-columns:repeat(4, 1fr); gap:6px}
+.pix-swatch{position:relative; aspect-ratio:1; min-height:34px; border-radius:var(--rad-sm); border:2px solid var(--line-2);
+  background:var(--sw); cursor:pointer; padding:0}
+.pix-swatch.on{border-color:var(--amber); box-shadow:0 0 0 2px var(--amber)}
+.pix-code{position:absolute; left:2px; right:2px; bottom:1px; font:600 10px/1.2 ui-monospace,Consolas,monospace;
+  color:var(--text); background:color-mix(in srgb, var(--panel) 85%, transparent); border-radius:3px; text-align:center}
+.pix-depth{display:flex; flex-direction:column; gap:5px}
+.pix-depthbtn{font-size:var(--text-sm); padding:5px 8px; border-radius:var(--rad-sm); text-align:left}
+.pix-note{margin:0; font-size:var(--text-sm); color:var(--red)}
+.pix-note[hidden]{display:none}
+.pix-board{min-width:0; display:flex; flex-direction:column; align-items:center; gap:10px}
+/* As wide as fits, but never taller than most of the screen: the width is
+   worked out from the height, because a box held back by max-height alone
+   stops being the grid's shape and the squares under the pointer shift. */
+.pix-canvas{display:block; height:auto; width:100%;
+  max-width:min(100%, 520px, max(240px, calc((100vh - 320px) * var(--pix-ratio, 1))));
+  max-width:min(100%, 520px, max(240px, calc((100dvh - 320px) * var(--pix-ratio, 1))));
+  border:2px solid var(--line-2); border-radius:var(--rad-sm); background:#fff; cursor:crosshair; touch-action:none;
+  image-rendering:pixelated}
+.pix-canvas:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
+.pix-binary,.pix-cluerows{width:100%; max-width:520px; overflow-x:auto; display:flex; flex-direction:column; gap:2px}
+.pix-binary[hidden]{display:none}
+.pix-clue{display:flex; gap:8px; align-items:baseline; white-space:nowrap}
+.pix-clue code{font:600 var(--text-sm)/1.35 ui-monospace,Consolas,monospace; letter-spacing:.06em}
+.pix-rowno{min-width:20px; text-align:right; font-size:var(--text-xs); color:var(--muted)}
+.pix-card{border:1.5px solid var(--line); border-radius:var(--rad-md); background:var(--panel-2); padding:10px 12px;
+  display:flex; flex-direction:column; gap:8px; min-width:0}
+.pix-target{display:block; width:100%; max-width:180px; height:auto; image-rendering:pixelated; border:1px solid var(--line-2)}
+.pix-hint{margin:0; font-size:var(--text-sm); color:var(--muted)}
+.pix-check{align-self:flex-start}
+.pix-said{margin:0; font-weight:600}
+.pix-said[hidden]{display:none}
+.pix-said[data-verdict=yes]{color:var(--mint)}
+.pix-said[data-verdict=no]{color:var(--red)}
+.pix-sum{margin:0; font:600 var(--text-sm)/1.4 ui-monospace,Consolas,monospace}
+.pix-strip{display:flex; gap:6px; overflow-x:auto; padding-bottom:2px}
+.pix-thumb{position:relative; flex:none; padding:2px; border:2px solid var(--line-2); border-radius:var(--rad-xs); background:#fff; cursor:pointer}
+.pix-thumb canvas{display:block; image-rendering:pixelated}
+.pix-thumb.on{border-color:var(--amber)}
+.pix-thumb.playing{border-color:var(--mint)}
+.pix-thumbno{position:absolute; right:2px; bottom:1px; font-size:10px; font-weight:700; color:var(--muted)}
+.pix-play{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.pix-preview{display:block; image-rendering:pixelated; border:1px solid var(--line-2); background:#fff}
+.pix-playctl{display:flex; flex-direction:column; gap:6px; min-width:0; flex:1}
+.pix-fps{display:flex; flex-direction:column; gap:2px; font-size:var(--text-sm)}
+.pix-fps input{width:100%}
+/* Playing: the little picture flies up over the grid and grows to its size,
+   so the animation is big and the grid is plainly not what is on screen.
+   The tools fade, since nothing they press would show until it stops. */
+.pix-board{position:relative}
+.pix-big{position:absolute; z-index:3; transform-origin:0 0; transition:transform .38s cubic-bezier(.2,.8,.2,1);
+  cursor:pointer; border-radius:var(--rad-sm); box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.pix-big[hidden]{display:none}
+.pix-bigcanvas{display:block; width:100%; height:100%; box-sizing:border-box; image-rendering:pixelated;
+  border:2px solid var(--mint); border-radius:var(--rad-sm); background:#fff}
+.pix-bigsay{position:absolute; left:8px; top:8px; padding:3px 10px; border-radius:var(--rad-pill);
+  background:rgba(0,0,0,.65); color:#fff; font-size:var(--text-sm); font-weight:700; pointer-events:none}
+.pix-tools, .pix-frames .pix-toolrow{transition:opacity .2s}
+.pix-playing .pix-tools, .pix-playing .pix-frames .pix-toolrow{opacity:.4; pointer-events:none}
+@media (prefers-reduced-motion: reduce){ .pix-big{transition:none} }
+/* Watch only: no tools column, and nothing on the grid to press. */
+.pix-watch .pix-wrap{grid-template-columns:minmax(0,1fr) minmax(200px,290px)}
+.pix-watch .pix-canvas{cursor:default}
+@media (max-width:900px){
+  .pix-wrap{grid-template-columns:minmax(0,1fr)}
+  .pix-tools{order:2}
+  .pix-board{order:1}
+  .pix-side{order:3}
+  .pix-palette{grid-template-columns:repeat(8, 1fr)}
+  .pix-canvas{max-width:min(100%, 520px)}
+  .pix-watch .pix-wrap{grid-template-columns:minmax(0,1fr)}
+}
+.choice-swap{margin:8px 0 0; padding:8px 12px; border-radius:var(--rad-md); background:var(--mint-dim); font-weight:700}
+.choice-swap[hidden]{display:none}
+.swipe-edit{display:grid; grid-template-columns:minmax(0,2fr) auto minmax(0,1.4fr); gap:6px; align-items:center; margin:0 0 6px}
+@media (max-width:700px){ .swipe-edit{grid-template-columns:minmax(0,1fr)} }
+/* Board game: the island on the left, the dice, coins and question on the
+   right. The path is a grid the squares are placed on in a snake, so the
+   counter only ever moves to the square beside it. */
+.bgame{margin:6px 0;
+  /* the island's own colours: a picture, so it stays bright in every theme */
+  --isle-sea:#8FD3F4; --isle-deep:#3E9BD6; --isle-sand:#F6E2B3; --isle-sand-edge:#E2C27E; --isle-ink:#8A6A2E;
+  --isle-go:#D6F0DA; --isle-go-edge:#7CC48A; --isle-bad:#F8D6D6; --isle-bad-edge:#E08A8A;
+  --isle-power:#FFF0B8; --isle-power-edge:#E8C24A; --isle-gold:#FCE3B0; --isle-gold-edge:#D9A03F; --isle-paper:#FFF6DD}
+.bg-wrap{display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,320px); gap:16px; align-items:start}
+.bg-board{display:grid; grid-template-columns:repeat(var(--bg-cols), minmax(0,1fr)); gap:5px; padding:12px;
+  border-radius:var(--rad-lg); background:radial-gradient(ellipse at center, var(--isle-sea) 0%, var(--isle-deep) 100%)}
+.bg-cell{position:relative; aspect-ratio:1; border-radius:var(--rad-sm); background:var(--isle-sand); border:2px solid var(--isle-sand-edge);
+  display:flex; align-items:center; justify-content:center; min-width:0}
+.bg-cell.bg-question{background:var(--isle-paper)}
+.bg-cell.bg-shortcut{background:var(--isle-go); border-color:var(--isle-go-edge)}
+.bg-cell.bg-shark{background:var(--isle-bad); border-color:var(--isle-bad-edge)}
+.bg-cell.bg-power{background:var(--isle-power); border-color:var(--isle-power-edge)}
+.bg-cell.bg-chest{background:var(--isle-gold); border-color:var(--isle-gold-edge)}
+.bg-cell.bg-start,.bg-cell.bg-end{background:var(--panel); border-color:var(--amber)}
+.bg-cell.here{box-shadow:0 0 0 3px var(--amber)}
+.bg-no{position:absolute; left:4px; top:2px; font-size:10px; font-weight:700; color:var(--isle-ink)}
+.bg-icon{font-size:clamp(14px, 2.2vw, 26px); line-height:1}
+.bg-token{position:absolute; right:-4px; bottom:-6px; font-size:clamp(18px, 2.6vw, 30px); line-height:1;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); z-index:1}
+.bg-side{display:flex; flex-direction:column; gap:10px; min-width:0}
+.bg-top{display:flex; align-items:center; gap:14px}
+.bg-dice{font-size:64px; line-height:1; color:var(--text); transition:transform .07s}
+.bg-dice.spin{transform:rotate(18deg)}
+.bg-roll{flex:1; font-size:var(--text-xl); padding:14px 16px}
+.bg-roll.bg-ready{box-shadow:0 0 0 4px color-mix(in srgb, var(--amber) 25%, transparent)}
+.bg-score{display:flex; flex-wrap:wrap; gap:6px 14px; font-weight:700}
+.bg-coins{font-size:var(--text-xl)}
+.bg-where,.bg-best{align-self:center; font-size:var(--text-sm); color:var(--muted)}
+.bg-bank{display:flex; flex-direction:column; gap:5px; font-size:var(--text-sm); font-weight:700}
+.bg-bank-bar{height:14px; border-radius:var(--rad-pill); background:var(--line); overflow:hidden}
+.bg-bank-fill{height:100%; width:0; border-radius:inherit; background:var(--gold); transition:width .3s ease}
+.bg-bank.full .bg-bank-fill{background:var(--mint)}
+.bg-bank.full .bg-bank-say{color:var(--mint)}
+.bg-said{margin:0; min-height:1.4em; font-weight:600}
+.bg-card{padding:14px; border:1.5px solid var(--line); border-radius:var(--rad-md); background:var(--panel)}
+.bg-card[hidden]{display:none}
+.bg-q{margin:0 0 10px; font-size:var(--text-lg); font-weight:700}
+.bg-opts{display:flex; flex-direction:column; gap:7px}
+.bg-opt{min-height:46px; padding:9px 13px; text-align:left; border:1.5px solid var(--line-2); border-radius:var(--rad-md);
+  background:var(--panel); color:var(--text); font:inherit; font-size:var(--text-md); cursor:pointer}
+.bg-opt:hover:not(:disabled){border-color:var(--amber)}
+.bg-opt.right{border-color:var(--mint); background:var(--mint-dim)}
+.bg-opt.wrong{border-color:var(--red); background:var(--red-dim)}
+.bg-opt:disabled{cursor:default}
+.bg-fb{margin-top:10px; padding:9px 12px; border-radius:var(--rad-md)}
+.bg-fb.ok{background:var(--mint-dim)}
+.bg-fb.no{background:var(--red-dim)}
+.bg-fb p{margin:4px 0 0}
+.bg-finish{margin:0 0 6px; font-size:var(--text-xl); font-weight:800}
+.bg-endsay{margin:0 0 12px}
+
+/* Quest: the bar of coins and worlds, the game, and big buttons under it
+   for a touch screen. The game keeps a wide shape and never runs taller
+   than what is left of the screen. */
+.quest{margin:6px 0}
+.qs-top{display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin-bottom:8px}
+.qs-level{font-weight:800; font-size:var(--text-lg)}
+.qs-coins{font-weight:800; font-size:var(--text-lg)}
+.qs-map{display:flex; flex-wrap:wrap; gap:5px}
+.qs-chip{padding:3px 10px; border-radius:var(--rad-pill); border:1.5px solid var(--line-2); font-size:var(--text-sm); font-weight:700; color:var(--muted)}
+.qs-chip.here{border-color:var(--amber); color:var(--amber-dark)}
+.qs-chip.done{border-color:var(--mint); color:var(--mint)}
+.qs-bank{display:flex; flex-direction:column; gap:3px; min-width:180px; flex:1; font-size:var(--text-sm); font-weight:700}
+.qs-bank-bar{height:12px; border-radius:var(--rad-pill); background:var(--line); overflow:hidden}
+.qs-bank-fill{height:100%; width:0; border-radius:inherit; background:var(--gold); transition:width .3s ease}
+.qs-bank.full .qs-bank-fill{background:var(--mint)}
+.qs-bank.full .qs-bank-say{color:var(--mint)}
+.qs-stage{position:relative; width:100%; aspect-ratio:2 / 1; min-height:240px;
+  max-height:calc(100vh - 330px); max-height:calc(100dvh - 330px);
+  border-radius:var(--rad-lg); overflow:hidden; border:2px solid var(--line-2)}
+.qs-canvas{display:block; width:100%; height:100%; touch-action:none}
+.qs-canvas:focus-visible{outline:none}
+.qs-stage:focus-within{border-color:var(--amber)}
+.qs-overlay{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:12px;
+  background:rgba(10,20,40,.35); overflow-y:auto}
+.qs-overlay[hidden]{display:none}
+.qs-card{width:min(520px, 100%); max-height:100%; overflow-y:auto; padding:16px 18px; border-radius:var(--rad-lg);
+  background:var(--panel); box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.qs-title{margin:0 0 6px; font-size:var(--text-xl); font-weight:800}
+.qs-text{margin:0 0 12px}
+.qs-who{margin:0 0 4px; font-size:var(--text-sm); font-weight:700; color:var(--muted)}
+.qs-q{margin:0 0 10px; font-size:var(--text-lg); font-weight:700}
+.qs-opts{display:flex; flex-direction:column; gap:7px}
+.qs-opt{min-height:44px; padding:9px 13px; text-align:left; border:1.5px solid var(--line-2); border-radius:var(--rad-md);
+  background:var(--panel); color:var(--text); font:inherit; font-size:var(--text-md); cursor:pointer}
+.qs-opt:hover:not(:disabled){border-color:var(--amber)}
+.qs-opt.right{border-color:var(--mint); background:var(--mint-dim)}
+.qs-opt.wrong{border-color:var(--red); background:var(--red-dim)}
+.qs-opt:disabled{cursor:default}
+.qs-fb{margin-top:10px; padding:9px 12px; border-radius:var(--rad-md)}
+.qs-fb.ok{background:var(--mint-dim)}
+.qs-fb.no{background:var(--red-dim)}
+.qs-fb p{margin:4px 0 0}
+.qs-go{margin-top:12px; font-size:var(--text-lg); padding:10px 22px}
+.qs-pad{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px}
+.qs-padside{display:flex; gap:10px}
+.qs-padbtn{min-width:64px; min-height:52px; border-radius:var(--rad-md); border:2px solid var(--line-2); background:var(--panel);
+  color:var(--text); font-size:var(--text-2xl); font-weight:800; cursor:pointer; touch-action:none; user-select:none}
+.qs-padbtn:active{border-color:var(--amber); background:color-mix(in srgb, var(--amber) 12%, var(--panel))}
+.qs-jump{min-width:110px; font-size:var(--text-lg)}
+.qs-help{font-size:var(--text-sm); color:var(--muted); text-align:center}
+.quest-world{border:1.5px solid var(--line); border-radius:var(--rad-md); padding:10px; margin:0 0 10px}
+.quest-q{border-top:1px dashed var(--line); padding-top:8px; margin-top:8px; display:flex; flex-direction:column; gap:5px}
+.quest-opt{display:flex; gap:6px; align-items:center}
+.quest-opt input[type=text]{flex:1}
+@media (max-width:700px){
+  .qs-stage{aspect-ratio:4 / 3; max-height:none}
+  .qs-help{display:none}
+}
+/* Swipe: one card in the middle, the two answers either side of it. */
+.swipe{margin:6px 0; max-width:760px}
+.sw-bar{display:flex; flex-wrap:wrap; gap:6px 18px; font-weight:700; margin-bottom:10px}
+.sw-count{color:var(--muted)}
+.sw-table{display:grid; grid-template-columns:minmax(70px,1fr) minmax(0,2.4fr) minmax(70px,1fr); gap:12px; align-items:center}
+.sw-sign{padding:16px 8px; border-radius:var(--rad-md); text-align:center; font-weight:800; font-size:var(--text-lg);
+  border:2px dashed var(--line-2); color:var(--muted); transition:background .15s, color .15s}
+.sw-sign.lit{background:color-mix(in srgb, var(--amber) 14%, var(--panel)); color:var(--amber-dark); border-color:var(--amber)}
+.sw-deck{position:relative; min-height:210px; display:flex; align-items:center; justify-content:center}
+.sw-card,.sw-under{width:100%; min-height:190px; border-radius:var(--rad-lg); background:var(--panel);
+  border:2px solid var(--line-2); box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.sw-under{position:absolute; inset:auto; transform:translateY(8px) scale(.96); opacity:.6}
+.sw-card{position:relative; z-index:1; display:flex; align-items:center; justify-content:center; padding:20px;
+  cursor:grab; touch-action:pan-y; user-select:none; transition:transform .25s ease, opacity .25s ease}
+.sw-card.held{transition:none; cursor:grabbing}
+.sw-card:focus-visible{outline:3px solid var(--amber); outline-offset:3px}
+.sw-card.gone-left{transform:translateX(-120%) rotate(-14deg); opacity:0}
+.sw-card.gone-right{transform:translateX(120%) rotate(14deg); opacity:0}
+.sw-card.was-right{border-color:var(--mint)}
+.sw-card.was-wrong{border-color:var(--red)}
+.sw-text{margin:0; font-size:var(--text-xl); font-weight:700; text-align:center; line-height:1.35}
+.sw-btns{display:flex; justify-content:center; gap:14px; margin-top:14px}
+.sw-btn{min-width:150px; font-size:var(--text-lg); padding:11px 18px}
+.sw-fb{margin-top:12px; padding:10px 14px; border-radius:var(--rad-md)}
+.sw-fb[hidden]{display:none}
+.sw-fb.ok{background:var(--mint-dim)}
+.sw-fb.no{background:var(--red-dim)}
+.sw-end{text-align:center; padding:16px}
+.sw-end-title{margin:0 0 6px; font-size:var(--text-xl); font-weight:800}
+.sw-empty{color:var(--muted)}
+@media (max-width:900px){
+  .bg-wrap{grid-template-columns:minmax(0,1fr)}
+  .bg-board{--bg-gap:3px; gap:3px; padding:8px}
+  .bg-no{display:none}
+  .bg-icon{font-size:15px}
+  .bg-token{font-size:18px}
+}
+@media (max-width:560px){
+  .sw-table{grid-template-columns:minmax(0,1fr)}
+  .sw-sign{display:none}
+  .sw-btn{min-width:0; flex:1}
+}
 .rev-hotspot{max-width:520px; cursor:default}
 
 /* Student Voice, at the bottom of a standard assessment. Made to look like
@@ -7437,9 +8025,12 @@ button.mbvoice-row.on .mbvoice-opt{color:var(--text); font-weight:700}
 .sl-corner-se::before{right:3px; bottom:3px; border-width:0 1.5px 1.5px 0}
 .sl-win[data-mode=float]:hover .sl-corner::before, .sl-win.sl-dragging .sl-corner::before{opacity:1}
 .sl-corner:hover::before{border-color:var(--amber)}
-.sl-split{position:absolute; top:0; bottom:0; width:10px; cursor:ew-resize; touch-action:none; display:none; z-index:3}
-.sl-split::after{content:""; position:absolute; top:50%; left:3px; width:4px; height:44px; margin-top:-22px; border-radius:4px; background:var(--line-2)}
-.sl-split:hover::after{background:var(--amber)}
+/* The edge that changes the width. 10px wide with a 4px grip was hard to
+   land on and easy to slip off mid-drag, so the strip that takes the
+   pointer is twice that and the grip a good deal bigger. */
+.sl-split{position:absolute; top:0; bottom:0; width:20px; cursor:ew-resize; touch-action:none; display:none; z-index:3}
+.sl-split::after{content:""; position:absolute; top:50%; left:6px; width:8px; height:72px; margin-top:-36px; border-radius:6px; background:var(--line-2)}
+.sl-split:hover::after, .sl-dragging > .sl-split::after{background:var(--amber)}
 
 /* where it is */
 .sl-win[data-mode=float] .sl-stage{aspect-ratio:var(--r); flex:none}
@@ -7454,13 +8045,22 @@ button.mbvoice-row.on .mbvoice-opt{color:var(--text); font-weight:700}
 .sl-win[data-mode=full] .sl-thumbs{flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; flex-wrap:wrap; align-content:flex-start}
 .sl-win[data-mode=right] .sl-thumb{width:calc(50% - 4px)}
 .sl-win[data-mode=full] .sl-thumbs{flex:0 1 auto; max-height:30%}
-.sl-win[data-mode=right] .sl-split{display:block; left:-5px}
+.sl-win[data-mode=right] .sl-split{display:block; left:-10px}
 .sl-win[data-mode=full]{inset:0; z-index:95; border-radius:0; border:0}
 .sl-win[data-mode=full] .sl-bar{cursor:default}
 .sl-win[data-mode=sheet]{left:0; right:0; bottom:0; height:46vh; height:46dvh; border-radius:var(--rad-lg) var(--rad-lg) 0 0;
   border-width:1px 0 0; padding-bottom:env(safe-area-inset-bottom)}
-body.lesson.sl-pin-right{padding-right:var(--sl-side, 420px)}
-body.lesson.sl-sheet{padding-bottom:46vh; padding-bottom:46dvh}
+/* On a lesson the window sits between the bars rather than over them: the
+   top bar and progress strip stay across the whole width above it and the
+   Back and Continue bar below it, so it reads as part of the page. lesson.html
+   measures where those bars end into --bars-top and --bars-bottom, because
+   the strip changes height as it is pointed at and the bottom bar comes and
+   goes. Only the brief and the work beneath it make room, not the bars. */
+body.lesson .sl-win[data-mode=right]{top:var(--bars-top, 0px); bottom:var(--bars-bottom, 0px)}
+body.lesson .sl-win[data-mode=sheet]{bottom:var(--bars-bottom, 0px); padding-bottom:0}
+body.lesson.sl-pin-right{--dock-w:var(--sl-side, 420px)}
+body.lesson.sl-pin-right > .stage{margin-right:var(--sl-side, 420px)}
+body.lesson.sl-sheet > .stage{margin-bottom:46vh; margin-bottom:46dvh}
 
 .sl-snaphint{position:fixed; top:8px; bottom:8px; width:min(420px, 36vw); z-index:59; pointer-events:none;
   border:2px dashed var(--amber); border-radius:var(--rad-md); background:color-mix(in srgb, var(--amber) 12%, transparent)}
@@ -7517,7 +8117,7 @@ body.sl-presenting{overflow:hidden}
 }
 @media print{
   .sl-win, .sl-open, .sl-present, .sl-snaphint{display:none !important}
-  body.lesson.sl-pin-right, body.lesson.sl-sheet{padding:0}
+  body.lesson.sl-pin-right > .stage, body.lesson.sl-sheet > .stage{margin:0}
 }
 
 /* ---- the builder's Slides pop-up (author-slides.js) ---- */
@@ -7577,16 +8177,29 @@ body.sl-start{min-height:100vh; min-height:100dvh}
 .dc-open-ic{width:12px; height:15px; border:2px solid currentColor; border-radius:2px; position:relative;
   background:linear-gradient(currentColor, currentColor) 2px 3px / 5px 2px no-repeat,
              linear-gradient(currentColor, currentColor) 2px 7px / 5px 2px no-repeat}
-.dc-win[data-mode=right]{width:var(--dc-side, 440px)}
+.dc-win[data-mode=right]{width:var(--dc-side, 700px)}
 /* nothing about a document is dragged but its inside edge */
 .dc-win .sl-bar{cursor:default}
-body.lesson.dc-pin-right{padding-right:var(--dc-side, 440px)}
-body.lesson.dc-sheet{padding-bottom:46vh; padding-bottom:46dvh}
-body.lesson.dc-pin-right.sl-pin-right{padding-right:calc(var(--dc-side, 440px) + var(--sl-side, 420px))}
+body.lesson.dc-pin-right{--dock-w:var(--dc-side, 700px)}
+body.lesson.dc-pin-right > .stage{margin-right:var(--dc-side, 700px)}
+body.lesson.dc-sheet > .stage{margin-bottom:46vh; margin-bottom:46dvh}
+body.lesson.dc-pin-right.sl-pin-right{--dock-w:calc(var(--dc-side, 700px) + var(--sl-side, 420px))}
+body.lesson.dc-pin-right.sl-pin-right > .stage{margin-right:var(--dock-w)}
+/* The brief has a width of its own (up to 760px, centred), which a margin
+   alone does not beat: it is sized and centred in what the window leaves.
+   :root because html[data-look=new] body.lesson .brief sets its width too
+   and is the more specific. */
+:root body.lesson.dc-pin-right > .brief, :root body.lesson.sl-pin-right > .brief{
+  --brief-w:min(760px, calc(100% - 40px - var(--dock-w)));
+  width:var(--brief-w); margin-left:max(20px, calc((100% - var(--dock-w) - var(--brief-w)) / 2)); margin-right:auto}
 /* the slides window moves inwards, never the document window, which is an
    sl-win as well and would otherwise be pushed off its own edge */
-body.dc-pin-right .sl-win:not(.dc-win)[data-mode=right]{right:var(--dc-side, 440px)}
+body.dc-pin-right .sl-win:not(.dc-win)[data-mode=right]{right:var(--dc-side, 700px)}
 .dc-win[data-mode=sheet]{z-index:61}
+/* Floating slides are above a docked document. Both are sl-win at 60 and
+   the document comes later on the page, so slides dragged over it went
+   underneath, out of sight. */
+.sl-win:not(.dc-win)[data-mode=float]{z-index:62}
 
 .dc-name{gap:6px}
 .dc-title{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text)}
@@ -7627,7 +8240,7 @@ body.dc-pin-right .sl-win:not(.dc-win)[data-mode=right]{right:var(--dc-side, 440
 
 @media print{
   .dc-win{display:none !important}
-  body.lesson.dc-pin-right, body.lesson.dc-sheet{padding:0}
+  body.lesson.dc-pin-right > .stage, body.lesson.dc-sheet > .stage{margin:0}
 }
 
 /* ---- the builder's Documents pop-up (author-docs.js) ---- */
@@ -7675,7 +8288,6 @@ body.dc-pin-right .sl-win:not(.dc-win)[data-mode=right]{right:var(--dc-side, 440
 .hp-title{font-weight:700; font-size:var(--text-md)}
 .hp-tool{font-size:var(--text-sm); color:var(--muted)}
 .hp-steps, .hp-fixes{margin:0; padding-left:20px; display:flex; flex-direction:column; gap:5px}
-.hp-cue{font-size:var(--text-sm); color:var(--muted); font-style:italic}
 .hp kbd{font-family:var(--mono); font-size:.85em; padding:1px 5px; border-radius:var(--rad-xs);
   border:1px solid var(--line-2); border-bottom-width:2px; background:var(--panel); color:var(--text); white-space:nowrap}
 .hp-acts{display:flex; flex-wrap:wrap; gap:6px; margin-top:4px}
@@ -7713,21 +8325,11 @@ body.dc-pin-right .sl-win:not(.dc-win)[data-mode=right]{right:var(--dc-side, 440
   width:max(50%, min(100%, 380px));
   border:1px solid var(--line-2); border-radius:var(--rad-md); background:var(--panel); overflow:hidden}
 .hp-task .hp{flex:1 1 auto; min-height:0}
-.hp-taskout{display:inline-block; margin:6px 0 0; font-size:var(--text-sm); font-weight:600; color:var(--amber)}
 
 /* help.html */
 body.hp-page{height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden}
 .hp-pagebody{flex:1 1 auto; min-height:0; width:100%; max-width:760px; margin:0 auto; padding-bottom:env(safe-area-inset-bottom)}
 
-/* ---- the console's Help questions screen ---- */
-.hq-row{display:flex; align-items:center; gap:12px; padding:10px 12px; margin:0 0 8px; background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-md)}
-.hq-row.done{opacity:.6}
-.hq-words{flex:1; min-width:0}
-.hq-q{font-weight:600; overflow-wrap:anywhere}
-.hq-meta{font-size:var(--text-sm); color:var(--muted); margin-top:2px}
-.hq-tools{display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px}
-.hq-tools .btn-ghost{font-size:var(--text-sm); padding:6px 12px}
-.hq-list .hq-row{background:var(--panel-2)}
 /* Results in the console. The markbook is the page: one row of drop-downs
    over it, and the grade boundaries in a panel beside it that stays shut
    until it is asked for. The page is let out wider than the console's usual
@@ -7777,9 +8379,15 @@ body.hp-page{height:100vh; height:100dvh; display:flex; flex-direction:column; o
 .resbook .mbscroll{max-height:none; height:calc(100vh - 250px); height:calc(100dvh - 250px); min-height:380px; margin:0 0 10px}
 .restable th{vertical-align:bottom}
 .restable .mbsort{white-space:normal}
-.restable th.resth{min-width:4.5em; max-width:9em}
-.resth-name{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
-  font-weight:600; color:var(--dim); line-height:1.25; margin-bottom:2px}
+.restable th.resth{min-width:4em; max-width:9em}
+.resth-icon{display:inline-flex; margin-bottom:2px; color:var(--dim); cursor:help}
+.resth-icon.practical{color:var(--amber-dark)}
+.resth-icon:hover{color:var(--text)}
+/* the Continue tooltip's look, hung from the page under a column's symbol */
+.tip.restip{position:fixed; bottom:auto; right:auto; z-index:1000; transform:translateX(-50%); text-align:center;
+  white-space:normal; width:max-content; max-width:min(280px, calc(100vw - 32px)); font-size:var(--text-sm)}
+.tip.restip::after{top:auto; bottom:100%; right:auto; left:var(--arrow, 50%); margin-left:-6px;
+  border-top-color:transparent; border-bottom-color:var(--line-2)}
 .resth-what{display:block; white-space:nowrap}
 .restable td{white-space:nowrap}
 /* Username and display name stay put while the marks scroll under them.
@@ -7793,6 +8401,35 @@ body.hp-page{height:100vh; height:100dvh; display:flex; flex-direction:column; o
   box-shadow:inset -1px 0 0 var(--line-2)}
 .restable td.mbsel:nth-child(-n+2),.restable th.mbsel:nth-child(-n+2){background:color-mix(in srgb, var(--amber) 22%, var(--panel))}
 .mbtable td.rescombined{font-weight:800}
+/* MEAs: the letters, and the pop-up they are pasted into */
+.mbtable td.resmea-letter{font-weight:800; text-align:center}
+.resmea-letter.l-A{color:var(--mint)}
+.resmea-letter.l-B{color:var(--amber-dark)}
+.resmea-letter.l-S{color:var(--red)}
+/* Mark, Grade or All, beside the filters */
+.resview{display:flex; gap:6px; flex-wrap:wrap}
+.resview .chip-filter{min-height:0; padding:6px 14px}
+/* Results has more in its bar than other markbooks, so on a narrow window
+   whole buttons go onto the next line instead of their words wrapping. */
+.resbook .mbtools{flex-wrap:wrap; justify-content:flex-end}
+.resbook .mbtools > .bmini2{white-space:nowrap}
+.resmea-against{display:flex; align-items:center; gap:6px; font-size:14px; color:var(--muted); white-space:nowrap}
+.resmea-against .resselect{flex:none; width:auto; max-width:220px}
+/* a box to paste into, as narrow as an MEA */
+.mbtable td.resmea-cell{padding:2px 4px}
+.mbtable input.resmea-in{width:4.5em; min-width:0; min-height:0; margin:0; padding:3px 6px; font-size:14px;
+  border:1px solid var(--line-2); border-radius:var(--rad-xs); background:var(--panel); color:var(--text)}
+.mbtable input.resmea-in:focus{border-color:var(--amber); outline:none; box-shadow:0 0 0 2px color-mix(in srgb, var(--amber) 20%, transparent)}
+.resmea-said{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 8px; padding:8px 12px; font-size:14px}
+.resmea-said > span{flex:1 1 260px}
+/* more MEAs than students: the letters are out of line, so it is red */
+.resmea-said.bad{border-color:var(--red); background:var(--red-dim); color:var(--text)}
+.resmea-said.bad > span{font-weight:600}
+/* a student put in only to line the MEAs up with Arbor */
+.restable tr.resextra td{font-style:italic; color:var(--muted); background:color-mix(in srgb, var(--amber) 6%, var(--panel))}
+.restable .resextra-x{width:20px; height:20px; min-height:0; padding:0; margin-right:6px; font-size:11px; vertical-align:middle}
+.resadd-field{display:flex; flex-direction:column; gap:4px; margin:0 0 10px; font-size:14px; font-weight:600; text-align:left}
+.resadd-field .resselect, .resadd-field .resadd-in{width:100%; box-sizing:border-box}
 .resdrawer{position:sticky; top:12px; display:flex; flex-direction:column; gap:10px; padding:14px 16px;
   border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text);
   max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px); overflow-y:auto; min-width:0}
@@ -7848,3 +8485,520 @@ body.hp-page{height:100vh; height:100dvh; display:flex; flex-direction:column; o
 @media (pointer:coarse){
   .resdrop-btn,.resdrop-opt,.resbound-in{min-height:44px}
 }
+
+/* ---------- What's new (admin.html, once per release) ----------
+   A few lines and an icon each: what changed, not how. Colours come from
+   the theme so it follows dark mode like every other pop-up. */
+.modal.whatsnew{max-width:440px; padding:28px 28px 22px}
+.whatsnew-head{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px}
+.whatsnew-head h2{font-size:var(--text-3xl); margin:0}
+.whatsnew-v{font-size:var(--text-xs); font-weight:700; color:var(--muted); background:var(--panel-2);
+  border-radius:var(--rad-pill); padding:4px 10px; white-space:nowrap}
+.whatsnew-list{list-style:none; margin:0 0 22px; padding:0; display:grid; gap:12px}
+.whatsnew-list li{display:flex; align-items:center; gap:14px; font-size:var(--text-md); font-weight:600; color:var(--text)}
+.whatsnew-ic{flex:none; width:36px; height:36px; border-radius:var(--rad-md); display:grid; place-items:center;
+  background:var(--panel-2); color:var(--amber)}
+.whatsnew-acts{display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px}
+@media (max-width:640px){ .modal.whatsnew{padding:24px 18px 18px} .whatsnew-acts .btn-ghost{order:2} }
+
+/* ---------- Refresh at the start of the console's trail (admin.html) ----------
+   One Refresh, always in the same place: the left of the breadcrumb bar.
+   Each screen's own Refresh button is still on the page, because that is
+   what this one presses, but it is not shown. */
+body.console .page button.refresh{display:none}
+.crumb-refresh{width:30px; height:30px; min-height:0; padding:0; margin-right:4px; flex:none;
+  display:inline-grid; place-items:center; border-radius:var(--rad-pill); color:var(--muted)}
+.crumb-refresh:hover{color:var(--amber-dark)}
+/* a finger needs the full 44px; square, or the button rule for touch makes it a lozenge */
+@media (pointer:coarse){ .crumb-refresh{width:44px; height:44px} }
+/* Back and Forward, before it. They replace each screen's own back line
+   ("← All classes"), which is kept on the page for the code that names it
+   but not shown, so the screen starts at its heading. */
+.crumb-nav{margin-right:0; font-size:var(--text-md); font-weight:700}
+.crumb-nav:disabled{opacity:.35; cursor:default}
+body.console .page button.crumb{display:none}
+
+/* ---------- Pictures in the builder (author-pictures.js) ----------
+   A grid of every uploaded picture: the picture, its size, and where it
+   is used. One not used anywhere has a dashed edge and a tick box. */
+.piclib-sum{margin:0 0 10px}
+.piclib-bar{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+.piclib-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:12px}
+.piclib-card{position:relative; display:flex; flex-direction:column; text-align:left; padding:0; overflow:hidden;
+  border:1.5px solid var(--line); border-radius:var(--rad-md); background:var(--panel); color:var(--text); font:inherit}
+button.piclib-card{cursor:pointer; min-height:0}
+button.piclib-card:hover{border-color:var(--amber)}
+.piclib-card.unused{border-style:dashed; border-color:var(--line-2)}
+.piclib-card.on{border-style:solid; border-color:var(--amber)}
+.piclib-img{aspect-ratio:4 / 3; background:var(--panel-2); display:grid; place-items:center; cursor:pointer}
+.piclib-img img{max-width:100%; max-height:100%; object-fit:contain; display:block}
+.piclib-meta{display:flex; flex-direction:column; gap:2px; padding:8px 10px 10px; font-size:var(--text-xs)}
+.piclib-size{color:var(--muted)}
+.piclib-where{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.piclib-where.none{color:var(--amber-dark)}
+.piclib-tick{position:absolute; top:8px; left:8px; width:20px; height:20px; margin:0; accent-color:var(--amber); cursor:pointer}
+.piclib-foot{display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:14px}
+/* modal-cta keeps it out of the scrolling middle, but is styled as one big button */
+.piclib-foot.modal-cta{width:auto; padding:10px 0 0; font-size:var(--text-base); border-radius:0; background:var(--panel)}
+.piclib-warn{flex:1 1 220px; font-weight:600; color:var(--text)}
+@media (max-width:640px){ .piclib-grid{grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:8px} }
+
+/* ---------- Photoshop help, floating ----------
+   A help task set to float (floatHelp in lesson.html): a Help button in the
+   corner above the bottom bar, and the chat in a panel over it. Both keep
+   clear of a docked document or slides, which take the right-hand edge. */
+.hp-fab{position:fixed; right:16px; bottom:calc(var(--bars-bottom, 0px) + 16px); z-index:70;
+  display:flex; align-items:center; gap:8px; min-height:44px; padding:10px 18px; border-radius:var(--rad-pill);
+  font:inherit; font-weight:700; cursor:pointer; border:0;
+  background:var(--help); color:var(--help-ink);
+  box-shadow:0 4px 14px rgba(0,0,0,.22);
+  /* A slow ring breathing out from it, until it has been opened once: there
+     to be noticed, not to nag. */
+  --help-pulse:helppulse 2.8s ease-out infinite;
+  animation:var(--help-pulse)}
+.hp-fab:hover{filter:brightness(1.08)}
+/* Only on the page its help task is on; display:flex above beats [hidden]. */
+.hp-fab[hidden]{display:none}
+.hp-fab:focus-visible{outline:3px solid var(--help); outline-offset:3px}
+.hp-fab.seen, .hp-fab.on{animation:none}
+@keyframes helppulse{
+  0%{box-shadow:0 4px 14px rgba(0,0,0,.22), 0 0 0 0 color-mix(in srgb, var(--help) 45%, transparent)}
+  70%{box-shadow:0 4px 14px rgba(0,0,0,.22), 0 0 0 12px color-mix(in srgb, var(--help) 0%, transparent)}
+  100%{box-shadow:0 4px 14px rgba(0,0,0,.22), 0 0 0 0 color-mix(in srgb, var(--help) 0%, transparent)}}
+/* Runs where Windows has animation effects off, which is every machine in the
+   school: a ring this slow and this small is not the movement that setting is
+   for, and without it nothing tells a student the button is there. */
+@media (prefers-reduced-motion:reduce){ .hp-fab:not(.seen):not(.on){animation:var(--help-pulse) !important} }
+.hp-float{position:fixed; right:16px; bottom:calc(var(--bars-bottom, 0px) + 72px); z-index:70;
+  width:min(400px, calc(100vw - var(--dock-w, 0px) - 32px));
+  /* Up to the top of the window, not the top bar: on a short screen,
+     keeping clear of both bars left the chat a sliver 24px high. */
+  height:min(560px, calc(100vh - var(--bars-bottom, 0px) - 88px));
+  height:min(560px, calc(100dvh - var(--bars-bottom, 0px) - 88px));
+  display:flex; flex-direction:column; overflow:hidden;
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-lg); box-shadow:0 10px 32px rgba(0,0,0,.25)}
+.hp-float[hidden]{display:none}
+.hp-float-bar{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line)}
+.hp-float-task{margin:10px 16px 0; color:var(--muted); font-size:var(--text-base)}
+.hp-float > .helpertask{flex:1 1 auto; min-height:0; overflow:auto; padding:10px 12px}
+.hp-float .hp-task{height:100%}
+body.dc-pin-right .hp-fab, body.dc-pin-right .hp-float{right:calc(var(--dc-side, 700px) + 16px)}
+body.sl-pin-right .hp-fab, body.sl-pin-right .hp-float{right:calc(var(--sl-side, 420px) + 16px)}
+body.dc-pin-right.sl-pin-right .hp-fab, body.dc-pin-right.sl-pin-right .hp-float{right:calc(var(--dc-side, 700px) + var(--sl-side, 420px) + 16px)}
+@media print{ .hp-fab, .hp-float{display:none !important} }
+
+/* =====================================================================
+   STORYBOARD
+   The canvas is sized by its aspect ratio and drawn at a fixed resolution,
+   so nothing here depends on measuring it. White in every theme, like the
+   whiteboard: the rubber is a white pen.
+   ===================================================================== */
+.storyboard{ width:100%; max-width:none }
+.story-inner{ width:100%; max-width:1040px; min-width:0; margin:0 auto }
+.story-dot{ width:26px !important; min-width:26px; max-width:26px; height:26px; min-height:26px; border-radius:50%; padding:0 }
+.story-dot-on{ box-shadow:0 0 0 2.5px var(--amber) }
+.story-main{ display:grid; grid-template-columns:minmax(0,1.7fr) minmax(220px,1fr); gap:14px; padding:12px;
+  background:var(--panel); border:1px solid var(--line); border-top:none }
+.story-paper{ min-width:0 }
+.story-canvas{ display:block; width:100%; aspect-ratio:16/9; background:#FFFFFF; border:1px solid var(--line-2);
+  border-radius:var(--rad-sm); touch-action:none; cursor:crosshair }
+.story-full{ margin:6px 0 0; color:var(--amber-dark); font-size:var(--text-sm) }
+.story-side{ display:flex; flex-direction:column; gap:8px; min-width:0 }
+.story-name{ margin:0; font-size:var(--text-lg) }
+.story-label{ font-size:var(--text-sm); font-weight:600 }
+.story-words{ width:100%; resize:vertical; min-height:84px }
+.story-time{ display:flex; align-items:center; gap:8px }
+.story-secs{ width:84px; min-height:38px; padding:6px 10px; border:1.5px solid var(--line-2); border-radius:var(--rad-sm);
+  background:var(--panel); color:var(--text); font-size:var(--text-md) }
+.story-unit{ font-size:var(--text-sm); color:var(--muted) }
+.story-frames{ margin:0; min-height:1.3em; font-size:var(--text-sm); color:var(--muted) }
+.story-copy, .story-next{ align-self:flex-start }
+.story-next{ margin-top:auto }
+.story-strip{ display:flex; gap:8px; padding:10px 12px; overflow-x:auto; background:var(--panel-2);
+  border:1px solid var(--line); border-top:none }
+.story-thumb{ position:relative; flex:1 0 96px; max-width:150px; padding:0; overflow:hidden; cursor:pointer;
+  background:#FFFFFF; border:2px solid var(--line-2); border-radius:var(--rad-sm) }
+.story-thumb canvas{ display:block; width:100%; aspect-ratio:16/9 }
+.story-thumb.on{ border-color:var(--amber) }
+.story-thumbnum{ position:absolute; left:3px; top:3px; padding:0 5px; border-radius:var(--rad-xs); font-size:var(--text-xs);
+  font-weight:700; color:#FFFFFF; background:rgba(29,29,27,.72) }
+.story-thumb.done .story-thumbnum{ background:var(--amber); color:var(--amber-ink, #FFFFFF) }
+.story-foot{ display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:10px 12px; background:var(--panel);
+  border:1px solid var(--line); border-top:none; border-radius:0 0 12px 12px }
+.story-total{ flex:1 1 240px; margin:0; font-size:var(--text-sm); color:var(--muted) }
+/* While it plays there is nothing to press but Stop, so a stray click on a
+   tool cannot look as though it did something. */
+.story-playing .story-bar, .story-playing .story-copy, .story-playing .story-next{ visibility:hidden }
+/* The speed buttons stay usable while it plays: changing speed mid-flight is
+   the whole point of them. */
+.story-speed.on{ border-color:var(--amber); background:color-mix(in srgb, var(--amber) 12%, var(--panel)) }
+.story-thumb.key{ border-color:var(--amber); border-width:3px }
+.story-flip .story-total{ flex:1 1 120px }
+/* Characters and objects to drag in, and the shapes, on the storyboard and
+   the whiteboard alike. The tray opens under the tools. */
+.draw-tray{display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px;
+  background:var(--panel); border:1px solid var(--line); border-top:none}
+.draw-tray[hidden]{display:none}
+.draw-tray-head{flex-basis:100%; font-size:var(--text-xs); font-weight:700; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.06em}
+.draw-tray-head:not(:first-child){margin-top:4px}
+.draw-stamp{width:58px; height:58px; padding:4px; border:1.5px solid var(--line-2); border-radius:var(--rad-sm);
+  background:#FFFFFF; cursor:grab; touch-action:none}
+.draw-stamp:hover{border-color:var(--amber)}
+.draw-stamp canvas{display:block; width:100%; height:100%; pointer-events:none}
+.draw-ghost{position:fixed; z-index:10000; width:80px; height:80px; pointer-events:none; opacity:.85}
+.board-traybtn.open{border-color:var(--amber); background:color-mix(in srgb, var(--amber) 12%, var(--panel))}
+.story-paper{position:relative}
+.story-canvas[data-tool=move]{cursor:move}
+.story-picktools{transform:translate(-50%, calc(-100% - 6px))}
+.story-picktools[hidden]{display:none}
+/* =====================================================================
+   POSTER: a photo editor simple enough to need no explaining. Big labelled
+   buttons, the choices for whatever is picked underneath, the poster below.
+   ===================================================================== */
+.poster{width:100%}
+.poster-body{display:grid; grid-template-columns:180px minmax(0,1fr) 240px; align-items:start;
+  background:var(--panel-2); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+/* The side columns take the poster's height, not their own: height 0 with
+   min-height 100% lets the middle column set the row, and anything taller
+   scrolls inside its column instead of pushing the poster off the screen. */
+.poster-bar{display:flex; flex-direction:column; gap:6px; padding:10px; height:0; min-height:100%; overflow-y:auto; align-self:stretch;
+  background:var(--panel); border-right:1px solid var(--line)}
+.poster-btn{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:54px; padding:6px;
+  border:1.5px solid var(--line-2); border-radius:var(--rad-md); background:var(--panel); color:var(--text);
+  font:inherit; font-size:var(--text-sm); font-weight:700; line-height:1.2; text-align:center; cursor:pointer}
+.poster-btn svg{width:22px; height:22px; fill:currentColor; flex:none}
+.poster-btn:hover, .poster-btn.on{border-color:var(--amber); background:color-mix(in srgb, var(--amber) 12%, var(--panel))}
+.poster-btn-quiet{font-weight:600; min-height:40px; flex-direction:row}
+.poster-btn-quiet svg{width:20px; height:20px}
+.poster-brief{margin-top:6px; padding:10px; border-radius:var(--rad-md); background:color-mix(in srgb, var(--gold) 18%, var(--panel));
+  border:1.5px solid color-mix(in srgb, var(--gold) 55%, var(--panel)); font-size:var(--text-sm); line-height:1.45}
+.poster-brief-head{display:block; margin-bottom:4px}
+.poster-brief-text p{margin:0 0 4px}
+.poster-panel{display:flex; flex-direction:column; gap:14px; padding:12px; height:0; min-height:100%; overflow-y:auto; align-self:stretch;
+  background:var(--panel); border-left:1px solid var(--line)}
+.poster-group{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.poster-label{flex-basis:100%; font-size:var(--text-xs); font-weight:700; color:var(--muted); text-transform:uppercase;
+  letter-spacing:.06em}
+.poster-hint{margin:0; color:var(--muted); font-size:var(--text-sm); line-height:1.5}
+/* What the poster should have, in a box of its own to the right of the
+   editor rather than squeezed in among the tools. */
+.poster.has-brief{display:flex; gap:14px; align-items:flex-start}
+.poster-main{flex:1 1 auto; min-width:0}
+.poster.has-brief > .poster-brief{flex:0 0 190px; margin-top:0}
+/* Words are typed straight onto the poster, in a box laid over them that
+   matches their size, font and turn, so it looks like typing on the poster. */
+.poster-stage{position:relative}
+.poster-typer{position:absolute; box-sizing:border-box; margin:0; border:none; border-radius:0; outline:none;
+  background:transparent; resize:none; overflow:hidden; text-align:center; white-space:pre-wrap;
+  overflow-wrap:break-word; transform-origin:50% 50%; z-index:2}
+.poster-typer[hidden]{display:none}
+.poster-swatch{width:30px; height:30px; padding:0; border-radius:50%; border:2px solid var(--panel);
+  box-shadow:0 0 0 1.5px var(--line-2); cursor:pointer}
+.poster-swatch.on{box-shadow:0 0 0 3px var(--amber)}
+.poster-chip{min-height:36px; padding:6px 12px; border:1.5px solid var(--line-2); border-radius:var(--rad-pill);
+  background:var(--panel); color:var(--text); font:inherit; font-size:var(--text-sm); font-weight:700; cursor:pointer}
+.poster-chip.on{border-color:var(--amber); background:color-mix(in srgb, var(--amber) 14%, var(--panel))}
+.poster-chip-delete{color:var(--red)}
+.poster-tray{border:none; padding:0; background:none}
+.poster-tray .draw-stamp{width:50px; height:50px}
+.poster-stage{display:flex; justify-content:center; padding:14px; min-width:0; container-type:inline-size}
+/* As tall as the screen leaves room for, and never wider than the middle
+   column: the whole poster has to be in view to arrange it. The vh line is
+   for a browser without dvh, the plain one for a browser without cqw. 240px
+   is the top bar, the task's heading, the stage's padding and the bottom
+   bar; it was 300 while the page title still sat above every task. */
+.poster-canvas{display:block; height:auto; aspect-ratio:600/848; background:#FFFFFF;
+  width:min(100%, max(260px, calc((100vh - 240px) * 0.7075)));
+  width:min(100%, max(260px, calc((100dvh - 240px) * 0.7075)));
+  box-shadow:0 4px 18px rgba(0,0,0,.18); touch-action:none; cursor:pointer; outline:none}
+/* Too narrow for three columns: tools in a row on top, choices underneath. */
+@media (max-width:900px){
+  .poster-body{grid-template-columns:minmax(0,1fr)}
+  .poster-bar{flex-direction:row; flex-wrap:wrap; height:auto; min-height:0; overflow:visible; border-right:none; border-bottom:1px solid var(--line)}
+  .poster-btn{flex:1 1 30%; min-height:52px}
+  .poster.has-brief{flex-direction:column; align-items:stretch}
+  .poster.has-brief > .poster-brief{flex:none; order:-1}
+  .poster-panel{order:2; height:auto; min-height:0; overflow:visible; border-left:none; border-top:1px solid var(--line)}
+  .poster-canvas{width:min(100%, 480px)}
+}
+.poster-note{margin:6px 0 0; color:var(--red); font-size:var(--text-sm); font-weight:700}
+.poster-note[hidden]{display:none}
+
+/* =====================================================================
+   BOSS BATTLE: the boss and both lots of hearts above, one question below.
+   The shakes are kept in custom properties, so the reduced-motion line can
+   let them through the way it lets the waiting dots through: every school
+   machine reports reduced motion, and a hit nobody sees is no hit at all.
+   ===================================================================== */
+.boss-arena{display:flex; flex-wrap:wrap; align-items:center; gap:18px 26px; padding:16px 18px;
+  background:linear-gradient(180deg, var(--code-bg), color-mix(in srgb, var(--help) 40%, var(--code-bg))); color:#FFFFFF; border-radius:12px 12px 0 0}
+.boss-foe{flex:none; width:150px; height:150px}
+.boss-art{width:100%; height:100%; display:block}
+.boss-foe.boss-beaten{opacity:.35; filter:grayscale(1)}
+.boss-stats{flex:1 1 260px; display:flex; flex-direction:column; gap:8px; min-width:0}
+.boss-name{font-size:var(--text-xl); font-weight:800}
+.boss-hp{height:20px; border-radius:var(--rad-pill); background:rgba(255,255,255,.18); overflow:hidden}
+.boss-hp-fill{height:100%; width:100%; border-radius:inherit; background:linear-gradient(90deg, var(--red), var(--gold));
+  transition:width .4s ease}
+.boss-hp-words{font-size:var(--text-sm); color:rgba(255,255,255,.8)}
+.boss-you{display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:4px}
+.boss-you-label{font-size:var(--text-sm); font-weight:700}
+.boss-hearts{display:inline-flex; gap:4px}
+.boss-heart svg{width:26px; height:26px; fill:#E8456B; display:block}
+.boss-heart.lost svg{fill:rgba(255,255,255,.22)}
+.boss-card{padding:18px; background:var(--panel); border:1px solid var(--line); border-top:none; border-radius:0 0 12px 12px}
+.boss-q-count{margin:0 0 4px; font-size:var(--text-xs); font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em}
+.boss-q{margin:0 0 12px; font-size:var(--text-lg); font-weight:700}
+.boss-opts{display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px}
+.boss-opt{min-height:48px; padding:10px 14px; text-align:left; border:1.5px solid var(--line-2); border-radius:var(--rad-md);
+  background:var(--panel); color:var(--text); font:inherit; font-size:var(--text-md); cursor:pointer}
+.boss-opt:hover:not(:disabled){border-color:var(--amber)}
+.boss-opt.right{border-color:var(--mint); background:var(--mint-dim)}
+.boss-opt.wrong{border-color:var(--red); background:var(--red-dim)}
+.boss-opt:disabled{cursor:default}
+.boss-fb{margin-top:12px; padding:10px 14px; border-radius:var(--rad-md)}
+.boss-fb.ok{background:var(--mint-dim)}
+.boss-fb.no{background:var(--red-dim)}
+.boss-fb p{margin:4px 0 0}
+.boss-next{margin-top:12px}
+.boss-end-title{margin:0 0 6px; font-size:var(--text-xl); font-weight:800}
+.boss-end-words{margin:0 0 12px; color:var(--muted)}
+.boss-foe.boss-hit{--boss-shake:bossshake .5s ease; animation:var(--boss-shake)}
+.boss-foe.boss-laugh{--boss-shake:bossbounce .6s ease; animation:var(--boss-shake)}
+.boss-hearts.boss-hurt{--boss-shake:bossshake .5s ease; animation:var(--boss-shake)}
+@keyframes bossshake{0%,100%{transform:translateX(0)} 20%{transform:translateX(-10px) rotate(-4deg)}
+  40%{transform:translateX(9px) rotate(3deg)} 60%{transform:translateX(-6px)} 80%{transform:translateX(4px)}}
+@keyframes bossbounce{0%,100%{transform:translateY(0)} 30%{transform:translateY(-14px) scale(1.06)} 60%{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){ .boss-foe.boss-hit, .boss-foe.boss-laugh, .boss-hearts.boss-hurt{animation:var(--boss-shake) !important} }
+@media (max-width:600px){ .boss-foe{width:100px; height:100px} }
+/* Nothing to write and nothing to draw, so the picture gets the width. */
+.story-demo .story-main{ grid-template-columns:minmax(0,1fr) }
+.story-demo .story-canvas{ cursor:default }
+.story-demo .story-main{ border-top:1px solid var(--line); border-radius:12px 12px 0 0 }
+@media (max-width:760px){
+  .story-main{ grid-template-columns:minmax(0,1fr) }
+  .story-thumb{ flex:0 0 96px }
+}
+/* Kept on screen whole: fitHeight() in tasks-extra.js narrows the paper so
+   the drawing's height fits the room above the bottom bar, and it sits in
+   the middle of its column when it has been narrowed. The words beside it
+   are held to the drawing's height and scroll inside, so they cannot make
+   the row taller again. story-tight is a short screen: a smaller strip and
+   less padding, so the drawing keeps as much of the room as it can. */
+.story-paper{ width:100%; margin:0 auto }
+.story-side{ overflow-y:auto }
+.story-tight .story-main{ padding:8px 10px; gap:10px }
+.story-tight .story-strip{ padding:6px 10px }
+.story-tight .story-thumb{ flex:1 0 80px; max-width:104px }
+.story-tight .story-foot{ padding:6px 10px; gap:8px }
+.story-tight .story-play, .story-tight .story-speed{ padding-top:6px; padding-bottom:6px }
+.story-tight .story-words{ min-height:44px }
+.story-tight .story-side{ gap:5px }
+.story-tight .story-next, .story-tight .story-copy{ padding-top:6px; padding-bottom:6px }
+/* the box's own "What can we see?" says the same, so the label is for a
+   screen reader only when room is short */
+.story-tight .story-side > .story-label:first-of-type{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
+
+/* =====================================================================
+   COVER LESSONS
+   ===================================================================== */
+.cover-row{ margin-top:14px }
+.cover-btns{ display:flex; flex-wrap:wrap; gap:10px }
+.cover-help{ margin-top:10px; padding:12px 14px; border-left:4px solid var(--amber); border-radius:var(--rad-sm);
+  background:var(--panel-2) }
+.cover-help p{ margin:0 0 6px }
+.cover-want{ outline:3px solid var(--amber); outline-offset:6px; border-radius:var(--rad-sm) }
+.cover-intro{ margin:0 0 12px }
+.cover-intro p{ margin:0 0 6px }
+.cover-facts{ font-size:var(--text-lg); font-weight:700 }
+.cover-rushed{ font-size:var(--text-base) }
+.cover-more{ font-size:var(--text-sm); color:var(--muted) }
+/* The ways to publish, with what each one will do written under it. Not
+   .modal-cta, which sticks to the bottom of a pop-up: these are the pop-up. */
+.pubchoice{ display:block; width:100%; margin:0 0 10px; padding:12px 16px; white-space:normal; border-radius:var(--rad-md) }
+.pubchoice b{ display:block; font-size:var(--text-lg) }
+.pubchoice span{ display:block; margin-top:2px; font-size:var(--text-sm); font-weight:500 }
+
+/* How many lessons are behind a tab of a unit. */
+.kindcount{ margin-left:7px; color:var(--dim); font-size:var(--text-sm); font-weight:600 }
+/* All on one line on a phone. At the usual padding the three of a unit came to
+   a little over the width of the screen, and Cover wrapped onto a row alone. */
+@media (max-width:600px){
+  .subtabs.kindtabs, .subtabs.classtabs{ gap:2px }
+  .subtabs.kindtabs button, .subtabs.classtabs button{ flex:1 1 auto; padding:0 8px; white-space:nowrap }
+  .kindcount{ margin-left:4px }
+}
+.cover-facts-box{ margin:0 0 10px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--rad-sm); font-size:var(--text-sm) }
+.cover-facts-box p{ margin:0 0 4px }
+.cover-facts-warn{ color:var(--red); font-weight:700 }
+
+/* What the Arbor instructions say, before they are copied. Read only, and
+   selectable, so they can still be taken by hand where a school has switched
+   off the clipboard. */
+.sharewords{ display:block; width:100%; margin:0 0 12px; padding:10px 12px; resize:none;
+             font-size:var(--text-sm); line-height:1.45; background:var(--panel-2);
+             border:1px solid var(--line); border-radius:var(--rad-md); color:inherit }
+/* Who has done their home learning, in the mark book. */
+.hlstate{ display:inline-block; padding:2px 10px; border-radius:var(--rad-pill); white-space:nowrap;
+          font-size:var(--text-sm); font-weight:700; border:1px solid var(--line); color:var(--muted) }
+.hlstate.done{ background:var(--mint-dim); color:var(--mint); border-color:var(--mint) }
+.hlstate.started{ color:var(--amber-dark); border-color:var(--amber) }
+.hlsaved{ white-space:nowrap; font-size:var(--text-sm); color:var(--muted) }
+.hltries{ text-align:center }
+.hlgoes{ display:flex; flex-direction:column; gap:2px; margin-top:4px; font-size:var(--text-sm); font-weight:400; color:var(--muted); white-space:nowrap }
+/* The students at the bottom of this list are the ones it is opened to find,
+   so it takes the height it needs and the page scrolls, rather than being
+   squeezed into what the figures above leave and cut off after a few rows. */
+.lessonmb.hlbook > .progresswrap{ flex:0 0 auto; max-height:78vh; max-height:78dvh }
+/* A pill beside the title made a card wider than a phone, and every card in
+   the list with it, because a grid column grows to its widest. Under the title
+   on a phone, where there is not the room for both. */
+@media (max-width:600px){
+  .lessons{ grid-template-columns:minmax(0,1fr) }
+  .lessons .lessonCard{ flex-wrap:wrap }
+  .lessons .lessonCard .body{ flex:1 1 60% }
+  .lessons .lessonCard .go{ order:2 }
+  .lessons .lessonCard .badge{ order:3 }
+}
+
+/* The tabs on a student's home page, an icon and a word each. They have to fit
+   an iPad without scrolling, and the refresh button sits after them in the row
+   rather than over the end of it. */
+#tabs{ align-items:center; flex-wrap:nowrap }
+#tabs > button:not(.refresh){ display:inline-flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap }
+#tabs > button:not(.refresh) svg{ flex:none }
+#tabs .refresh{ flex:none; position:static; margin-left:auto }
+/* On a phone the words go under the icons, or four of them will not fit. */
+@media (max-width:600px){
+  #tabs{ overflow:visible; gap:0 }
+  #tabs > button:not(.refresh){ flex:1 1 0; min-width:0; flex-direction:column; gap:2px; padding:6px 2px;
+    line-height:1.15; font-size:var(--text-2xs); white-space:normal; text-align:center }
+  #tabs .refresh{ margin-left:2px }
+}
+/* A quiz in home learning has nothing to check, so its buttons only move on. */
+.quiz-moves{ gap:10px; flex-wrap:wrap }
+.quiz-moves .btn-primary{ margin-left:auto }
+.rev-quizq{ margin-top:10px }
+/* Written work in View my work has no mark, so nothing stands where one would. */
+.resq.unmarked .mark{ visibility:hidden }
+/* A student's name where Home would be, there being no account to go home to. */
+.topbar .guestname{ background:none; border:none; padding:0; font:inherit; cursor:pointer;
+  max-width:40vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  text-decoration:underline; text-underline-offset:3px }
+/* Nothing to write feedback into for somebody with no account. */
+.guestwork .workside{ display:none }
+.guestwork .worksplit{ grid-template-columns:minmax(0,1fr) }
+
+
+/* ---- the brief lives in the top bar ----
+   The page's title and subtitle used to be a box of their own between the
+   tracker and the stage, a whole row of height the tasks needed. Now it is a
+   centred box inside the bar. The #id is what lets this beat every older
+   .brief width, margin and phone padding above, including
+   html[data-look=new] body.lesson .brief, without depending on order. */
+.topbar > #brief{
+  width:auto; max-width:min(640px, 52%); min-width:0; flex:0 1 auto;
+  margin:0; padding:3px 16px 4px; box-shadow:none;
+}
+/* Each end takes an equal share of what the brief leaves, so the brief is
+   centred on the window. The ends shrink before the brief does, and the
+   lesson's name inside the first end is what gives way, with its ellipsis. */
+.topbar > .bar-end{ flex:1 1 0; min-width:0; display:flex; align-items:center; gap:inherit }
+.topbar > .bar-finish{ justify-content:flex-end }
+.topbar .bar-start > .title{ margin-right:0 }
+.topbar > #brief h2{
+  font-size:var(--text-md); line-height:1.25; margin:0;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.topbar > #brief p{
+  font-size:var(--text-sm); line-height:1.3; max-width:none;
+  -webkit-line-clamp:1; line-clamp:1;
+}
+.topbar > .bar-finish > *{ flex:0 0 auto }
+.topbar > .bar-finish > .savetime{ flex:0 1 auto }
+/* On a phone the bar is one line and has no room for both names. The page's
+   title is the one a student needs, so the lesson's name gives way to it. */
+@media (max-width:640px){
+  .topbar:has(> #brief:not([hidden])) .bar-start > .title,
+  .topbar:has(> #brief:not([hidden])) .bar-start > .sep{ display:none }
+  .topbar > .bar-end{ flex:0 0 auto }
+  .topbar > #brief{ max-width:none; flex:1 1 auto; padding:2px 10px 3px }
+  .topbar > #brief h2{ font-size:var(--text-base) }
+  .topbar > #brief p{ font-size:var(--text-xs) }
+}
+
+/* ---------- Revision resource ----------
+   Its own names throughout (rv-), so nothing here beats a rule meant for
+   another task, and its phone rules sit with it. */
+.revise .rv-ask{font-size:var(--text-md); font-weight:700; margin:0 0 12px}
+.revise .rv-two, .revise .rv-kinds{display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr))}
+.revise .rv-pick{display:flex; flex-direction:column; gap:4px; text-align:left; padding:16px 18px;
+  background:var(--panel); border:1.5px solid var(--line); border-radius:var(--rad-md); cursor:pointer;
+  color:var(--text); font:inherit; min-height:44px}
+.revise .rv-pick:hover, .revise .rv-pick:focus-visible{border-color:var(--amber)}
+.revise .rv-pick b{font-size:var(--text-md)}
+.revise .rv-pick span{color:var(--muted); font-size:var(--text-sm)}
+.revise .rv-pick.rv-big{padding:24px 22px}
+.revise .rv-back{margin:0 0 10px}
+.revise .rv-pairs{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; counter-reset:rv}
+.revise .rv-pair{display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:start; counter-increment:rv}
+.revise .rv-in{width:100%; box-sizing:border-box; resize:vertical; font:inherit; padding:8px 10px;
+  border:1.5px solid var(--line); border-radius:var(--rad-sm); background:var(--panel); color:var(--text)}
+.revise .rv-foot{margin-top:12px; gap:10px; flex-wrap:wrap}
+.revise .rv-photos{display:grid; gap:12px; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); margin-bottom:12px}
+.revise .rv-photos:empty{display:none}
+.revise .rv-photo{margin:0; border:1.5px solid var(--line); border-radius:var(--rad-md); overflow:hidden; background:var(--panel)}
+.revise .rv-photo img{display:block; width:100%; max-height:420px; object-fit:contain; background:#fff}
+.revise .rv-photo-tools{display:flex; gap:6px; padding:6px; justify-content:space-between}
+.revise .rv-small, .revise .rv-note{color:var(--muted); font-size:var(--text-sm); margin:8px 0 0}
+.rv-play{max-width:560px; width:100%; text-align:center}
+.rv-count{color:var(--muted); font-size:var(--text-sm); margin:0 0 10px}
+.rv-card{display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; width:100%;
+  min-height:220px; padding:24px; box-sizing:border-box; cursor:pointer; font:inherit; color:var(--text);
+  background:var(--panel); border:2px solid var(--line); border-radius:var(--rad-md)}
+.rv-card.over{border-color:var(--mint)}
+.rv-side{margin:0; color:var(--muted); font-size:var(--text-sm); text-transform:uppercase; letter-spacing:.06em}
+.rv-words{margin:0; font-size:var(--text-lg); white-space:pre-wrap; overflow-wrap:anywhere}
+.rv-moves{display:flex; gap:10px; justify-content:center; margin-top:14px; flex-wrap:wrap}
+.rv-look{max-width:min(960px, 96vw); width:100%}
+.rv-look-img{display:block; max-width:100%; max-height:70vh; max-height:70dvh; margin:0 auto}
+.rv-readonly .map-bar, .rv-readonly .map-hint{display:none}
+.rv-readonly{pointer-events:none}
+.done-hero .rv-go{margin-top:10px}
+.rv-checked{color:var(--mint); font-weight:700; margin:8px 0 0}
+.rv-redo{color:var(--amber-dark); font-weight:700; margin:8px 0 6px}
+.hl-tries{color:var(--muted); margin:8px 0 4px}
+@media (max-width:620px){
+  .revise .rv-pair{grid-template-columns:1fr auto}
+  .revise .rv-pair .rv-in:nth-child(2){grid-row:2; grid-column:1}
+  .revise .rv-pair .rv-del{grid-row:1 / span 2; grid-column:2}
+  .rv-card{min-height:180px}
+}
+
+/* ---------- At a glance: a class of revision resources ---------- */
+.glancepane .glance-bar{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px}
+.glancepane .glance-stats{margin:0; font-weight:700}
+.glancepane .glance-bar .on{border-color:var(--amber)}
+.glancepane .glance-grid{display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr))}
+.glance-card{display:flex; flex-direction:column; gap:8px; padding:12px; background:var(--panel);
+  border:1.5px solid var(--line); border-radius:var(--rad-md); min-width:0}
+.glance-card.is-done{border-color:var(--mint)}
+.glance-card.is-redo{border-color:var(--amber)}
+.glance-head{display:flex; justify-content:space-between; gap:8px; align-items:baseline}
+.glance-head b{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.glance-kind{color:var(--muted); font-size:var(--text-sm); white-space:nowrap}
+.glance-look{display:flex; flex-direction:column; gap:4px; align-items:stretch; text-align:left; height:180px; overflow:hidden;
+  padding:8px; border:1px solid var(--line); border-radius:var(--rad-sm); background:var(--panel-2); cursor:zoom-in;
+  color:var(--text); font:inherit}
+.glance-look img{display:block; width:100%; min-height:0; flex:1 1 0; object-fit:contain; background:#fff}
+.glance-words{margin:0; font-weight:700}
+.glance-line{margin:0; font-size:var(--text-sm); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.glance-count{margin:0; font-size:var(--text-sm); color:var(--muted); min-height:1.2em}
+.glance-btns{display:flex; gap:6px; flex-wrap:wrap}
+.glance-done.on{border-color:var(--mint); color:var(--mint); font-weight:700}
+.glance-redo.on{border-color:var(--amber); color:var(--amber-dark); font-weight:700}
+.glance-binlist{display:flex; flex-direction:column; gap:10px}
+.glance-binrow{display:flex; flex-direction:column; gap:6px; padding:8px 0; border-bottom:1px solid var(--line)}
+.glance-binpics{display:flex; gap:8px; flex-wrap:wrap}
+.glance-binpics img{max-width:220px; max-height:220px; object-fit:contain; background:#fff}

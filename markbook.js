@@ -141,7 +141,7 @@
     let n = 0;
     /* Numbered the way the student saw them: every question counts, reading
        does not, so Q5 here is the question that was 5 on their page. */
-    const reading = ["text","picture","embed","link","frame"];
+    const reading = ["text","picture","video","embed","link","frame","pdfview"];
     ((lessonJson && lessonJson.blocks) || []).forEach(b => {
       /* A page is one of the pages in front of the questions, and the
          lesson page gives it no number either. */
@@ -527,6 +527,7 @@
       mbSel = { table: t, a: [mbFirstRow(t), 0], b: [t.rows.length - 1, t.rows[0].cells.length - 1] };
       mbPaintSel();
       copyAll.textContent = (await mbCopyOut()) ? "Copied" : "Press Ctrl+C";
+      if (window.hubMotion) window.hubMotion.pop(copyAll);
       setTimeout(() => { copyAll.textContent = "Copy all"; }, 1600);
     });
     const excel = el("button","btn-ghost bmini2","Save for Excel");
@@ -840,6 +841,15 @@
     copyAll: async (t) => {
       if (!t || !t.rows.length) return false;
       mbSel = { table: t, a: [mbFirstRow(t), 0], b: [t.rows.length - 1, t.rows[t.rows.length - 1].cells.length - 1] };
+      mbPaintSel();
+      return mbCopyOut();
+    },
+    /* one stretch of a table, [row, cell] to [row, cell], picked on screen
+       as well as copied, so Ctrl+C can still take it if the clipboard is
+       switched off */
+    copyRange: async (t, a, b) => {
+      if (!t || !t.rows[a[0]] || !t.rows[b[0]]) return false;
+      mbSel = { table: t, a: a, b: b };
       mbPaintSel();
       return mbCopyOut();
     },
