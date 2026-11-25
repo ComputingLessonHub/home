@@ -869,8 +869,17 @@ html[data-bg=dark] .shot-full-btn:hover,html[data-bg=night] .shot-full-btn:hover
   .ps-doc{flex:none; height:55%}
   .ps-side{flex:1; width:auto; border-left:0; border-top:1px solid var(--ps-line)}
 }
-/* only while zoomed, so a phone can still pinch the picture the usual way */
-.shot-viewer.zoomed .shot-viewer-img{cursor:grab; touch-action:none}
+/* Every finger on the picture is the viewer's own (showPictureFull in
+   lesson.html), which pinches and drags it. Left to the browser, an iPad
+   offered to save the picture instead. */
+.shot-viewer-img{touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+.shot-viewer.zoomed .shot-viewer-img{cursor:grab}
+.shot-zoombar{position:absolute; left:50%; bottom:max(18px, env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:4px;
+  padding:5px; border-radius:var(--rad-pill); background:var(--panel); box-shadow:0 4px 18px rgba(0,0,0,.4); cursor:default}
+.shot-zoombtn{min-width:48px; height:48px; padding:0 8px; border:0; border-radius:var(--rad-pill); background:none; color:var(--text);
+  font:inherit; font-size:var(--text-3xl); font-weight:700; line-height:1; cursor:pointer; touch-action:manipulation}
+.shot-zoomsaid{min-width:74px; font-size:var(--text-md)}
+.shot-zoombtn:hover{background:var(--panel-2)}
 .shot-viewer.zoomed .shot-viewer-img:active{cursor:grabbing}
 .shot-viewer-close{
   position:absolute; top:12px; right:12px; width:44px; height:44px; padding:0; cursor:pointer;
@@ -972,6 +981,9 @@ html[data-bg=dark] .shot-viewer-close,html[data-bg=night] .shot-viewer-close{bac
 .rs-actions{display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:16px}
 .rs-actions[hidden]{display:none}
 .rs-again{font-size:var(--text-xl); padding:13px 34px}
+/* Home learning: the same screen with no rocket in it. */
+.rocket-save.plain-save{justify-content:center; padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.plain-save .rs-panel{max-width:420px}
 
 /* ---- teacher hand-in cards ---- */
 .handin-card{background:var(--bg); border:1px solid var(--line); border-radius:var(--rad-md); padding:16px 18px; margin:0 0 14px}
@@ -2386,6 +2398,9 @@ pre, code{overflow-wrap:anywhere}
   .who-row{flex-wrap:wrap; gap:6px}
   .who-row .nm{flex:1 1 100%}
   .stutable td{padding:9px 6px; font-size:var(--text-md)}
+  /* Four buttons in a row are wider than a phone, and the bin went off the edge: two by two. */
+  .stutable td:last-child{white-space:normal; min-width:104px}
+  .stutable td:last-child .iconbtn{margin:2px 0 2px 4px !important}
   .result-card{flex-wrap:wrap}
   .result-card .st{max-width:100%; flex:1 1 100%}
 
@@ -2678,6 +2693,20 @@ body.workpage .grow{flex:1}
 .fblist-row.on .fblist-words{color:var(--text)}
 .fblist-words{color:var(--muted)}
 .fblist-by{font-size:var(--text-xs); color:var(--dim)}
+/* What the file check makes of a line the teacher ticks. Drawn as a label
+   and never in the tick's own colour, so it is not mistaken for one. */
+.fblist-words{flex:1; min-width:0}
+.clue{flex:none; display:inline-flex; align-items:center; gap:3px; min-height:0; margin:-1px 0 0; padding:1px 7px 1px 5px;
+  border:1px dashed var(--line-2); border-radius:999px; background:transparent; color:var(--muted);
+  font-size:var(--text-xs); font-weight:600; line-height:1.4; white-space:nowrap; cursor:pointer}
+.clue.found{border-style:solid; border-color:var(--muted); color:var(--text)}
+.clue:hover{border-color:var(--amber-dark)}
+.clue svg{flex:none}
+.clue-words{margin:0 0 6px 25px; padding:5px 8px; border-radius:var(--rad-sm); background:var(--panel-2);
+  font-size:var(--text-sm); line-height:1.4; color:var(--muted); overflow-wrap:anywhere}
+.clue-words[hidden]{display:none}
+.clue-key{display:flex; align-items:flex-start; gap:6px; margin:2px 0 4px; font-size:var(--text-xs); line-height:1.4; color:var(--muted)}
+.clue-key svg{flex:none; margin-top:1px}
 
 @media (max-width:1000px){
   body.workpage{height:auto; overflow:auto}
@@ -4913,6 +4942,10 @@ html[data-bg=dark] .seg-n{background:#2A303B}
 .check-flag{display:inline-block; margin-left:8px; padding:1px 7px; border-radius:999px; font-size:11.5px;
   font-weight:600; text-decoration:none; border:1px solid var(--amber); color:var(--text)}
 .check-flag[hidden]{display:none}
+/* Found in a student's file on a line only a teacher ticks. */
+.check-found{display:inline-flex; align-items:center; gap:3px; margin-left:8px; padding:1px 7px 1px 5px; border-radius:999px;
+  font-size:11.5px; font-weight:600; text-decoration:none; border:1px solid var(--line-2); color:var(--muted)}
+.check-found[hidden]{display:none}
 /* While a teacher is ticking, any line not ticked by the code can be clicked. */
 .checklist.teacher-ticking .check:not(.check-manual){cursor:pointer; border-radius:var(--rad-sm)}
 .checklist.teacher-ticking .check:not(.check-manual):not([data-state=yes]):hover,
@@ -7435,6 +7468,67 @@ body.assess-on-questions .stagerow > #blocks{flex:0 1 800px}
 .assess-part{margin:32px 0 14px; font-size:var(--text-xl)}
 .assess-questions > .pagegroup:first-child > .assess-part{margin-top:20px}
 .assess-part + .pg-item{margin-top:0 !important}
+/* ---------- home learning (homelearning.js) ----------
+   Nothing of an assessment's: no cards with a number over them, no bar up
+   the side. Each task has a strip along its top and the page has a row of
+   stepping stones. --hl is its colour, the green of things done, where an
+   assessment is the school's blue. */
+body.home-learning{--hl:var(--mint)}
+.home-page{max-width:940px; margin:0 auto}
+.home-page > .pg-item, .home-page > .pagegroup > .pg-item,
+.home-page .pg-pair > .pg-item.hl-task{background:var(--panel); border:2px solid color-mix(in srgb, var(--hl) 24%, var(--line)); border-radius:var(--rad-lg);
+  padding:0 24px 24px; margin:16px 0 22px; overflow:clip}
+.home-page > .pg-item.hl-read, .home-page > .pagegroup > .pg-item.hl-read{padding-top:20px; border-style:dashed; border-color:var(--line-2); background:var(--panel-2)}
+.hl-part{margin:30px 2px 12px; font-size:var(--text-2xl)}
+.hl-head{display:flex; align-items:center; gap:12px; margin:0 -24px 18px; padding:10px 18px 10px 14px;
+  background:color-mix(in srgb, var(--hl) 13%, var(--panel)); border-bottom:2px solid color-mix(in srgb, var(--hl) 24%, var(--line))}
+.hl-icon{flex:none; display:grid; place-items:center; width:38px; height:38px; border-radius:var(--rad-md); background:var(--panel);
+  color:var(--hl); border:1.5px solid color-mix(in srgb, var(--hl) 34%, var(--line))}
+.hl-icon svg{width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.hl-name{font-family:var(--display); font-size:var(--text-xl); font-weight:800}
+.hl-pill{margin-left:auto; padding:5px 14px; border-radius:var(--rad-pill); background:var(--panel); border:1.5px solid var(--line-2);
+  font-size:var(--text-sm); font-weight:700; color:var(--muted); white-space:nowrap}
+.hl-task.is-done > .hl-head .hl-pill{background:var(--hl); border-color:var(--hl); color:var(--panel)}
+.hl-task.is-missed{border-color:var(--gold) !important}
+.hl-task.is-missed > .hl-head{background:color-mix(in srgb, var(--gold) 24%, var(--panel)); border-color:var(--gold)}
+.hl-task.is-missed > .hl-head .hl-pill{background:var(--gold); border-color:var(--gold); color:var(--gold-ink)}
+.home-page .pg-item > .pg-h{font-size:var(--text-xl); line-height:1.45; margin:0 0 14px}
+.home-page .pg-item > .pg-t{margin:-6px 0 16px}
+.home-page .pg-item.justopened{animation:qcardflash 1.6s ease-out}
+.hl-strip{position:sticky; top:-12px; z-index:30; display:flex; align-items:center; gap:12px; margin:0; padding:4px 8px 4px 18px;
+  background:var(--panel); border:2px solid color-mix(in srgb, var(--hl) 24%, var(--line)); border-radius:var(--rad-lg); box-shadow:0 4px 16px rgba(0,0,0,.07)}
+.hl-said{flex:none; font-weight:800; font-size:var(--text-md); min-width:86px}
+/* the stones sit on one line, the part behind them is the path */
+.hl-chips{position:relative; flex:1 1 auto; min-width:0; display:flex; gap:12px; overflow-x:auto; padding:8px; scrollbar-width:none}
+.hl-chips::-webkit-scrollbar{display:none}
+.hl-chip{position:relative; flex:none; width:44px; height:44px; padding:0; border-radius:50%; cursor:pointer; font:inherit; font-weight:800; font-size:var(--text-md);
+  background:var(--panel); color:var(--muted); border:2.5px solid var(--line-2)}
+.hl-chip:not(:last-child)::after{content:""; position:absolute; left:100%; top:50%; width:12px; height:3px; margin:-1.5px 0 0 2px; background:var(--line-2)}
+.hl-chip.done{background:var(--hl); border-color:var(--hl); color:var(--panel)}
+.hl-chip.done::after{background:var(--hl) !important}
+.hl-chip.done .hl-chip-n{font-size:0}
+.hl-chip.done .hl-chip-n::before{content:"\2713"; font-size:var(--text-xl)}
+.hl-chip.missed{border-color:var(--gold); background:color-mix(in srgb, var(--gold) 26%, var(--panel)); color:var(--text)}
+.hl-chip.now{box-shadow:0 0 0 2.5px var(--panel), 0 0 0 5.5px color-mix(in srgb, var(--hl) 60%, var(--panel))}
+.hl-end{margin:8px 0 26px; padding:18px 22px; text-align:center; border-radius:var(--rad-lg); border:2px dashed color-mix(in srgb, var(--hl) 45%, var(--line));
+  color:var(--muted); font-weight:600}
+.hl-end p{margin:0}
+.hl-missing{display:flex; flex-direction:column; gap:8px; max-height:38vh; max-height:38dvh; overflow-y:auto; margin:4px 0 18px}
+.hl-missing-one{display:flex; align-items:center; gap:12px; min-height:52px; padding:6px 14px 6px 8px; text-align:left; cursor:pointer; font:inherit; color:var(--text);
+  background:color-mix(in srgb, var(--gold) 14%, var(--panel)); border:1.5px solid color-mix(in srgb, var(--gold) 60%, var(--line)); border-radius:var(--rad-md)}
+.hl-missing-one:hover{border-color:var(--amber)}
+.hl-missing-one b{flex:none}
+.hl-missing-what{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted)}
+/* a box being typed in is scrolled to clear of the stones */
+body.home-learning #stage{scroll-padding-top:84px}
+@media (max-width:720px){
+  .home-page > .pg-item, .home-page > .pagegroup > .pg-item, .home-page .pg-pair > .pg-item.hl-task{padding:0 14px 18px; margin:12px 0 16px}
+  .home-page > .pg-item.hl-read, .home-page > .pagegroup > .pg-item.hl-read{padding-top:14px}
+  .hl-head{margin:0 -14px 14px; padding:8px 12px}
+  .hl-name{font-size:var(--text-lg)}
+  .hl-strip{gap:4px; padding:2px 4px 2px 12px}
+  .hl-said{min-width:0; font-size:var(--text-sm)}
+}
 /* One swipe on a touch screen is one question, landing with the card at the
    top, the same place a turn of the wheel takes it (glideStage in
    lesson.html does the wheel, because it has to work with reduced motion
@@ -8330,6 +8424,22 @@ body.dc-pin-right .sl-win:not(.dc-win)[data-mode=right]{right:var(--dc-side, 700
 body.hp-page{height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden}
 .hp-pagebody{flex:1 1 auto; min-height:0; width:100%; max-width:760px; margin:0 auto; padding-bottom:env(safe-area-inset-bottom)}
 
+/* ps-help.html, the chat in the middle of the screen. On a phone the box is
+   the whole screen: a margin round it there is only room taken from the
+   answer. */
+body.hp-alone{height:100vh; height:100dvh; margin:0; padding:24px; box-sizing:border-box; overflow:hidden;
+  display:grid; place-items:center; grid-template:minmax(0, 1fr) / minmax(0, 1fr)}
+.hp-alone-box{box-sizing:border-box; width:min(720px, 100%); height:min(760px, 100%); margin:0; padding:0;
+  display:flex; flex-direction:column; overflow:hidden;
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-lg); box-shadow:0 10px 32px rgba(0,0,0,.16)}
+.hp-alone-bar{flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px 10px 18px; border-bottom:1px solid var(--line)}
+.hp-alone-bar h1{margin:0; font-size:var(--text-lg); line-height:1.3}
+.hp-alone-chat{flex:1 1 auto; min-height:0}
+@media (max-width:600px), (max-height:520px){
+  body.hp-alone{padding:0}
+  .hp-alone-box{width:100%; height:100%; border:0; border-radius:0; box-shadow:none; padding-bottom:env(safe-area-inset-bottom)}
+}
+
 /* Results in the console. The markbook is the page: one row of drop-downs
    over it, and the grade boundaries in a panel beside it that stays shut
    until it is asked for. The page is let out wider than the console's usual
@@ -8928,52 +9038,356 @@ body.dc-pin-right.sl-pin-right .hp-fab, body.dc-pin-right.sl-pin-right .hp-float
   .topbar > #brief p{ font-size:var(--text-xs) }
 }
 
-/* ---------- Revision resource ----------
+/* ---------- Revision resource (revision.js) ----------
    Its own names throughout (rv-), so nothing here beats a rule meant for
-   another task, and its phone rules sit with it. */
+   another task, and its phone rules sit with it. --rv is the colour of the
+   thing it is set on: a kind, or one card. Movement is all in revision.js,
+   made with element.animate, because the reduced motion rule near the top of
+   this file stops anything written here. */
 .revise .rv-ask{font-size:var(--text-md); font-weight:700; margin:0 0 12px}
-.revise .rv-two, .revise .rv-kinds{display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr))}
-.revise .rv-pick{display:flex; flex-direction:column; gap:4px; text-align:left; padding:16px 18px;
-  background:var(--panel); border:1.5px solid var(--line); border-radius:var(--rad-md); cursor:pointer;
-  color:var(--text); font:inherit; min-height:44px}
-.revise .rv-pick:hover, .revise .rv-pick:focus-visible{border-color:var(--amber)}
-.revise .rv-pick b{font-size:var(--text-md)}
-.revise .rv-pick span{color:var(--muted); font-size:var(--text-sm)}
-.revise .rv-pick.rv-big{padding:24px 22px}
-.revise .rv-back{margin:0 0 10px}
-.revise .rv-pairs{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; counter-reset:rv}
-.revise .rv-pair{display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:start; counter-increment:rv}
-.revise .rv-in{width:100%; box-sizing:border-box; resize:vertical; font:inherit; padding:8px 10px;
-  border:1.5px solid var(--line); border-radius:var(--rad-sm); background:var(--panel); color:var(--text)}
-.revise .rv-foot{margin-top:12px; gap:10px; flex-wrap:wrap}
+.rv-icon{display:block; flex:none}
+/* drawn in black ink, which a dark page swallows */
+html[data-bg=dark] .rv-icon, html[data-bg=night] .rv-icon{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+.rv-art{width:100%; max-width:116px; height:auto; display:block; overflow:visible}
+.rv-art .a1{fill:color-mix(in srgb, var(--rv) 45%, var(--panel)); stroke:var(--text); stroke-width:2.6; stroke-linejoin:round}
+.rv-art .a2{fill:var(--panel); stroke:var(--text); stroke-width:2.6; stroke-linejoin:round}
+.rv-art .ln{fill:none; stroke:var(--text); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round}
+.rv-art .thick{stroke-width:4}
+.rv-art .dot{fill:var(--text)}
+
+/* choosing what to make */
+.revise .rv-kinds{display:grid; gap:14px; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr))}
+.revise .rv-pick{display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; padding:18px 14px;
+  background:color-mix(in srgb, var(--rv) 9%, var(--panel)); border:2px solid color-mix(in srgb, var(--rv) 45%, var(--panel));
+  border-radius:var(--rad-lg); cursor:pointer; color:var(--text); font:inherit}
+.revise .rv-pick:hover, .revise .rv-pick:focus-visible{border-color:var(--rv); background:color-mix(in srgb, var(--rv) 17%, var(--panel))}
+.revise .rv-pick b{font-size:var(--text-lg); margin-top:4px}
+.revise .rv-pick span{color:var(--muted); font-size:var(--text-sm); line-height:1.4}
+.revise .rv-kept{font-style:normal; font-weight:700; font-size:var(--text-xs); color:var(--mint)}
+
+/* the strip along the top: the way back, and how far there is to go */
+.revise .rv-top{display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; margin:0 0 12px}
+.revise .rv-back{margin:0}
+.revise .rv-how{display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; margin-left:auto}
+.revise .rv-said{margin:0; font-weight:700}
+.revise.rv-reached .rv-said{color:var(--mint)}
+.rv-pips{display:flex; gap:4px; flex-wrap:wrap}
+.rv-pip{display:block; width:13px; height:18px; border-radius:var(--rad-xs); background:var(--panel-2);
+  border:1.5px solid var(--line-2); box-sizing:border-box}
+.rv-pip.on{background:var(--rv, var(--mint)); border-color:var(--rv, var(--mint))}
+.revise .rv-words, .revise .rv-starters{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+.revise .rv-words, .revise .rv-starters{margin:0 0 12px}
+.revise .rv-starters[hidden]{display:none}
+.revise .rv-words-head{font-size:var(--text-sm); font-weight:700; color:var(--muted); margin-right:2px}
+.revise .rv-word, .revise .rv-starter{font:inherit; font-size:var(--text-sm); font-weight:600; line-height:1.3; padding:6px 12px;
+  color:var(--text); background:var(--panel); border:1.5px solid var(--line-2); border-radius:var(--rad-pill)}
+.revise button.rv-word, .revise .rv-starter{cursor:pointer}
+.revise button.rv-word:hover, .revise .rv-starter:hover{border-color:var(--amber)}
+.revise .rv-word.on{background:var(--mint-dim); border-color:var(--mint)}
+.revise .rv-word.on::before{content:"\2713"; font-weight:800; margin-right:6px}
+.revise .rv-tools{display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; margin:0 0 12px}
+.revise .rv-stylebtn{display:inline-flex; align-items:center; gap:8px}
+.rv-dots{display:inline-flex}
+.rv-dots i{width:13px; height:13px; border-radius:50%; margin-left:-4px; border:1.5px solid var(--panel)}
+.revise .rv-stylepanel{display:flex; gap:10px 24px; flex-wrap:wrap; padding:12px 14px; margin:0 0 12px;
+  background:var(--panel-2); border:1px solid var(--line); border-radius:var(--rad-md)}
+.revise .rv-stylepanel[hidden]{display:none}
+.rv-swatches{display:flex; gap:9px; flex-wrap:wrap; align-items:center}
+.rv-swatch{width:34px; height:34px; padding:0; border-radius:50%; border:3px solid var(--panel); box-shadow:0 0 0 1.5px var(--line-2); cursor:pointer}
+.rv-swatch.on{box-shadow:0 0 0 3px var(--text)}
+.rv-patbtn{font:inherit; font-size:var(--text-sm); font-weight:700; padding:8px 14px; cursor:pointer; color:var(--text);
+  background-color:color-mix(in srgb, var(--rv) 12%, var(--panel)); border:2px solid var(--line-2); border-radius:var(--rad-md)}
+.rv-patbtn.on{border-color:var(--text)}
+
+/* a pattern is drawn over the card's own colour, faint enough to read on */
+.rv-pat-dots{background-image:radial-gradient(color-mix(in srgb, var(--rv) 26%, transparent) 1.8px, transparent 2.1px); background-size:16px 16px}
+.rv-pat-lines{background-image:repeating-linear-gradient(-45deg, color-mix(in srgb, var(--rv) 13%, transparent) 0 7px, transparent 7px 16px)}
+.rv-pat-grid{background-image:linear-gradient(color-mix(in srgb, var(--rv) 17%, transparent) 1.5px, transparent 1.5px),
+  linear-gradient(90deg, color-mix(in srgb, var(--rv) 17%, transparent) 1.5px, transparent 1.5px); background-size:18px 18px}
+
+/* cards as they are written: two faces side by side */
+.revise .rv-pairs{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:14px}
+.revise .rv-pair{display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:stretch}
+.revise .rv-face{position:relative; display:flex; flex-direction:column; gap:4px; min-width:0; padding:10px 12px 12px;
+  border-radius:var(--rad-lg); border:2px solid var(--line-2); background-color:var(--panel)}
+.revise .rv-front{background-color:color-mix(in srgb, var(--rv) 13%, var(--panel)); border-color:color-mix(in srgb, var(--rv) 60%, var(--panel));
+  display:grid; grid-template-columns:52px 1fr; grid-template-rows:auto 1fr; column-gap:10px}
+.revise .rv-num{position:absolute; top:-9px; left:-9px; width:25px; height:25px; border-radius:50%; display:grid; place-items:center;
+  background:var(--rv); color:#FFFFFF; font-size:var(--text-xs); font-weight:800; border:2px solid var(--panel)}
+.revise .rv-iconbtn{grid-row:1 / span 2; align-self:center; width:52px; height:52px; padding:0; display:grid; place-items:center; cursor:pointer;
+  background:var(--panel); border:1.5px solid color-mix(in srgb, var(--rv) 45%, var(--panel)); border-radius:var(--rad-md)}
+.revise .rv-iconbtn.is-empty{border-style:dashed}
+.revise .rv-iconbtn:hover{border-color:var(--rv)}
+/* deciding: the last key was a moment ago (chooseSoon in revision.js) */
+.revise .rv-iconbtn.is-waiting{border-style:dotted}
+.revise .rv-iconbtn.is-waiting::after{content:"\2026"; position:absolute; font-weight:800; color:var(--muted); transform:translateY(16px)}
+.revise .rv-iconbtn{position:relative}
+.revise .rv-noicon{width:20px; height:3px; border-radius:var(--rad-pill); background:var(--line-2); transform:rotate(-45deg)}
+.revise .rv-addicon{font-size:var(--text-2xl); color:var(--muted); line-height:1}
+.rv-label{font-size:var(--text-2xs); font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+.revise .rv-in, .rv-test .rv-in{width:100%; box-sizing:border-box; resize:none; overflow:hidden; font:inherit; font-size:var(--text-lg); line-height:1.4;
+  min-height:72px; padding:8px 10px; border:1.5px solid transparent; border-radius:var(--rad-sm); background:transparent; color:var(--text);
+  --field-line:transparent}
+.revise .rv-face .rv-in:hover{background:color-mix(in srgb, var(--panel) 70%, transparent)}
+.revise .rv-face .rv-in:focus{outline:none; background:var(--panel); border-color:var(--amber); --field-line:var(--amber)}
+.revise .rv-nudge{margin:0; font-size:var(--text-sm); color:var(--amber-dark); font-weight:600}
+.revise .rv-del{align-self:center}
+.revise .rv-add{display:block; width:100%; margin:14px 0 0; padding:14px; cursor:pointer; font:inherit; font-size:var(--text-md); font-weight:700;
+  color:var(--amber); background:none; border:2px dashed color-mix(in srgb, var(--amber) 55%, var(--panel)); border-radius:var(--rad-lg)}
+.revise .rv-add:hover{background:color-mix(in srgb, var(--amber) 9%, var(--panel))}
+.revise .rv-add[hidden]{display:none}
+.revise .rv-undo{display:flex; align-items:center; gap:12px; margin:12px 0 0; padding:8px 14px; background:var(--panel);
+  border:1.5px solid var(--amber); border-radius:var(--rad-md); font-weight:600;
+  position:sticky; bottom:10px; z-index:5; box-shadow:0 4px 16px rgba(0,0,0,.16)}
+.revise .rv-undo[hidden]{display:none}
 .revise .rv-photos{display:grid; gap:12px; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); margin-bottom:12px}
 .revise .rv-photos:empty{display:none}
 .revise .rv-photo{margin:0; border:1.5px solid var(--line); border-radius:var(--rad-md); overflow:hidden; background:var(--panel)}
 .revise .rv-photo img{display:block; width:100%; max-height:420px; object-fit:contain; background:#fff}
 .revise .rv-photo-tools{display:flex; gap:6px; padding:6px; justify-content:space-between}
 .revise .rv-small, .revise .rv-note{color:var(--muted); font-size:var(--text-sm); margin:8px 0 0}
-.rv-play{max-width:560px; width:100%; text-align:center}
-.rv-count{color:var(--muted); font-size:var(--text-sm); margin:0 0 10px}
-.rv-card{display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; width:100%;
-  min-height:220px; padding:24px; box-sizing:border-box; cursor:pointer; font:inherit; color:var(--text);
-  background:var(--panel); border:2px solid var(--line); border-radius:var(--rad-md)}
-.rv-card.over{border-color:var(--mint)}
-.rv-side{margin:0; color:var(--muted); font-size:var(--text-sm); text-transform:uppercase; letter-spacing:.06em}
-.rv-words{margin:0; font-size:var(--text-lg); white-space:pre-wrap; overflow-wrap:anywhere}
-.rv-moves{display:flex; gap:10px; justify-content:center; margin-top:14px; flex-wrap:wrap}
-.rv-look{max-width:min(960px, 96vw); width:100%}
-.rv-look-img{display:block; max-width:100%; max-height:70vh; max-height:70dvh; margin:0 auto}
-.rv-readonly .map-bar, .rv-readonly .map-hint{display:none}
-.rv-readonly{pointer-events:none}
-.done-hero .rv-go{margin-top:10px}
+/* A poster has to be seen whole to be arranged, and here it has the choice,
+   the strip and the words above it as well as the task's heading. */
+.revise[data-kind=poster] .poster-canvas{width:min(100%, max(260px, calc((100vh - 400px) * 0.7075)));
+  width:min(100%, max(260px, calc((100dvh - 400px) * 0.7075)))}
+.revise[data-kind=poster] .rv-top{margin-bottom:8px}
+.revise[data-kind=poster] .rv-words{margin-bottom:8px}
+
+/* An iPad held upright: the tools stay beside the poster, narrower, rather
+   than above and below it, where the poster itself was off the screen. */
+@media (min-width:700px) and (max-width:900px){
+  .revise .poster-body{grid-template-columns:122px minmax(0,1fr) 160px}
+  .revise .poster-bar{flex-direction:column; flex-wrap:nowrap; height:0; min-height:100%; overflow-y:auto; border-bottom:none; border-right:1px solid var(--line)}
+  .revise .poster-btn{flex:none; font-size:var(--text-xs)}
+  .revise[data-kind=poster] .poster-canvas{width:min(100%, max(260px, calc((100vh - 446px) * 0.7075)));
+    width:min(100%, max(260px, calc((100dvh - 446px) * 0.7075)))}
+  .revise .poster-panel{order:0; height:0; min-height:100%; overflow-y:auto; border-top:none; border-left:1px solid var(--line)}
+}
+/* all the pictures there are */
+.rv-picker{position:fixed; z-index:300; width:min(390px, calc(100vw - 16px)); box-sizing:border-box; padding:10px; background:var(--panel);
+  border:1.5px solid var(--line-2); border-radius:var(--rad-lg); box-shadow:0 10px 34px rgba(0,0,0,.22)}
+.rv-picker-top{display:flex; gap:6px; margin-bottom:8px}
+.rv-picker-top .on{border-color:var(--amber); font-weight:700}
+.rv-picker input.rv-picker-find{width:100%; box-sizing:border-box; height:44px; margin:0 0 8px; padding:0 14px; font:inherit; font-size:var(--text-lg);
+  color:var(--text); background:var(--panel); border:1.5px solid var(--line-2); border-radius:var(--rad-pill)}
+.rv-picker-said{margin:0 2px 6px; min-height:18px; font-size:var(--text-sm); color:var(--muted)}
+.rv-picker-grid{display:grid; grid-template-columns:repeat(6, 1fr); gap:5px; height:250px; overflow-y:auto; align-content:start; overscroll-behavior:contain}
+.rv-picker-one .rv-icon{width:34px; height:34px}
+.rv-picker-one{display:grid; place-items:center; padding:5px 0; cursor:pointer; background:var(--panel); border:1.5px solid var(--line); border-radius:var(--rad-sm)}
+.rv-picker-one:hover, .rv-picker-one.on{border-color:var(--amber)}
+.rv-bit{position:fixed; z-index:500; width:9px; height:9px; margin:-4px; border-radius:var(--rad-xs); pointer-events:none}
+html[data-motion=less] .rv-bit{display:none}
+
+/* the picture on a mind map's box, and a map there to be read */
+/* Out past the corner, clear of the words, and always the corner nearest the
+   middle, because the + is at the other end. The cross swaps sides with it. */
+.map-node.has-badge.is-left .map-badge{left:auto; right:-17px}
+.map-node.has-badge.is-left .map-del{right:auto; left:-9px}
+.map-node.has-badge:not(.is-left):not(.is-centre) .map-text{padding-left:17px}
+/* round whatever a touch screen's own rule says buttons should be */
+button.map-add, button.map-badge, button.map-del{min-height:0; min-width:0; line-height:1}
+.map-badge{position:absolute; top:-16px; left:-17px; width:30px; height:30px; padding:0; display:grid; place-items:center; z-index:1;
+  background:var(--panel); border:1.5px solid var(--branch); border-radius:50%}
+button.map-badge{cursor:pointer}
+.map-badge.is-empty{display:none}
+.map-read .map-bar, .map-read .map-add{display:none}
+.map-read .map-text{cursor:default}
+
+/* A knowledge organiser beside the work (organiserBeside in lesson.html).
+   Three places for it, and --sheet-top is the bar across the top of the page
+   they all start under. */
+.rv-sheet-open{display:none}
+.rv-beside > .rv-sheet-open{display:block; position:fixed; right:18px; bottom:calc(82px + env(safe-area-inset-bottom)); z-index:60;
+  min-height:46px; box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.home-page > .rv-beside > .rv-sheet{display:none}
+/* so the last card can be scrolled out from under the button */
+.home-page > .rv-beside{padding-bottom:64px}
+.rv-beside.rv-away > .rv-sheet-open{display:none}
+.rv-sheet{overscroll-behavior:contain; touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch}
+.rv-sheet .pdf-page{width:100%}
+/* the picture has its own full screen button; a pinch that starts on it must
+   still reach the sheet rather than lift the picture off the page */
+.rv-sheet img{-webkit-touch-callout:none; -webkit-user-drag:none}
+.rv-sheet-bar{position:sticky; top:0; left:0; z-index:3; display:flex; gap:4px; width:max-content; margin:0 0 8px; padding:4px;
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-pill); box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.rv-sheet-btn{min-width:44px; height:44px; padding:0 8px; border:0; border-radius:var(--rad-pill); background:none; color:var(--text);
+  font:inherit; font-size:var(--text-2xl); font-weight:700; line-height:1; cursor:pointer; touch-action:manipulation}
+.rv-sheet-said{min-width:64px; font-size:var(--text-sm)}
+.rv-sheet-btn:hover{background:var(--panel-2)}
+/* over the top: a poster, a mind map or a phone */
+.home-page > .rv-beside.rv-drawer-open > .rv-sheet{display:block; position:fixed; z-index:59; top:64px; right:0; left:0;
+  bottom:calc(140px + env(safe-area-inset-bottom)); margin:0 8px; padding:10px; overflow:auto; box-shadow:0 8px 34px rgba(0,0,0,.32)}
+/* along the top, the work scrolling underneath: an iPad held upright */
+@media (min-width:700px) and (min-height:600px){
+  .home-page > .rv-beside:not(.rv-wide).rv-drawer-open > .rv-sheet{position:sticky; top:8px; right:auto; left:auto; bottom:auto; z-index:20;
+    margin:16px 0 14px; max-height:40vh; max-height:40dvh; box-shadow:0 6px 22px rgba(0,0,0,.16)}
+}
+/* and a box being typed in is scrolled to below it, not behind it */
+@media (min-width:700px) and (max-width:999px) and (min-height:600px){
+  body.rv-docked #stage{scroll-padding-top:calc(40vh + 40px); scroll-padding-top:calc(40dvh + 40px)}
+}
+/* and clear of the stones, where there are other tasks on the page */
+@media (min-width:700px) and (min-height:600px){ .home-page.has-strip > .rv-beside.rv-drawer-open:not(.rv-wide) > .rv-sheet{top:64px} }
+/* side by side: an iPad on its side, a laptop */
+@media (min-width:1000px){
+  body.rv-only .home-page > .rv-beside:not(.rv-wide){display:grid; grid-template-columns:minmax(0,1fr) minmax(340px, 42%); column-gap:16px; align-items:start}
+  body.rv-only .home-page > .rv-beside.rv-land:not(.rv-wide){grid-template-columns:minmax(0,1fr) minmax(400px, 50%)}
+  body.rv-only .home-page > .rv-beside:not(.rv-wide) > *{grid-column:1; min-width:0}
+  body.rv-only .home-page > .rv-beside:not(.rv-wide) > .rv-sheet,
+  body.rv-only .home-page > .rv-beside:not(.rv-wide).rv-drawer-open > .rv-sheet{display:block; position:sticky; top:16px; right:auto; left:auto; bottom:auto; z-index:1;
+    width:auto; grid-column:2; grid-row:1 / span 60; margin:16px 0 0; padding:10px; overflow:auto; box-shadow:none;
+    max-height:calc(100vh - 165px); max-height:calc(100dvh - 165px)}
+  body.rv-only .rv-beside:not(.rv-wide) > .rv-sheet-open{display:none}
+}
+/* With half the screen gone the two faces of a card go one above the other.
+   By the width the task has, not the screen's, because that is what ran out. */
+.revise{container-type:inline-size; container-name:revise}
+@container revise (max-width:560px){
+  .rv-pair{grid-template-columns:minmax(0,1fr) auto !important; gap:6px 8px !important}
+  .rv-pair .rv-backside{grid-row:2; grid-column:1}
+  .rv-pair .rv-del{grid-row:1 / span 2; grid-column:2}
+}
+
+/* Nothing on the page but the work: the room either side of it, which is for
+   the numbers down the side of a set of questions, is wanted for the cards. */
+body.rv-only .home-page{max-width:none}
+@media (max-width:1400px){
+  body.lesson.rv-only #stage > .stagerow, body.lesson.rv-only #stage .stagerow{padding-left:0; padding-right:0; margin-left:0; margin-right:0; max-width:none; width:auto}
+  body.lesson.rv-only .home-page > .pagegroup > .pg-item{padding-left:18px; padding-right:18px}
+  body.lesson.rv-only .home-page > .pagegroup > .pg-item > .hl-head{margin-left:-18px; margin-right:-18px}
+}
+
+/* Fingers: an iPad is what most of this is done on. Nothing smaller than 44px
+   to press, and nothing that moves the words about to make it so: where a
+   bigger button would change the layout, only the part that can be pressed
+   is bigger. */
+@media (pointer:coarse){
+  .revise .rv-word, .revise .rv-starter{min-height:44px; padding:10px 16px}
+  .revise .rv-words, .revise .rv-starters{gap:9px}
+  .revise .rv-back, .revise .rv-stylebtn, .revise .rv-startbtn, .revise .rv-undo button, .revise .rv-photo-tools button{min-height:44px}
+  .revise .rv-del{width:46px; height:46px}
+  .rv-swatch{width:44px; height:44px}
+  .shot-full-btn{width:46px; height:46px}
+  .topbar .home{position:relative}
+  .topbar .home::after{content:""; position:absolute; inset:-6px}
+  .rv-patbtn, .rv-mode{min-height:46px}
+  .rv-picker{width:min(420px, calc(100vw - 16px))}
+  .rv-picker-top .btn-ghost{min-height:44px}
+  .rv-picker-grid{height:300px; gap:7px}
+  .rv-picker-one{min-height:50px}
+  .map-add::after, .map-badge::after, .map-del::after{content:""; position:absolute; inset:-10px; border-radius:50%}
+  .map-badge::after{inset:-7px}
+  .map-node .map-text{font-size:16px}
+  .map-del{width:28px; height:28px; top:-13px; right:-13px}
+  .map-node.has-badge.is-left .map-del{left:-13px}
+  .revise .poster-swatch{width:40px; height:40px}
+  .revise .poster-chip{min-height:44px; min-width:44px}
+  .revise .poster-btn-quiet{min-height:44px}
+  .rv-answer, .rv-moves .rv-big{min-height:52px; touch-action:manipulation}
+  .rv-flip, .rv-tile, .rv-cover, .rv-pick, .rv-add{touch-action:manipulation; -webkit-user-select:none; user-select:none}
+}
+
+/* ---------- testing themselves, after Finish ---------- */
+.rv-test{max-width:860px; margin:0 auto; padding:14px 4px 30px; color:var(--text)}
+.rv-test-head{display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap}
+.rv-test-name{display:flex; align-items:center; gap:10px; min-width:0; margin:0 auto}
+.rv-test-name h2{margin:0; font-size:var(--text-3xl); overflow-wrap:anywhere}
+.rv-test-name .rv-art{width:50px}
+.rv-modes{display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin:14px 0 0}
+.rv-mode{font:inherit; font-weight:700; padding:9px 18px; cursor:pointer; color:var(--text); background:var(--panel);
+  border:2px solid var(--line-2); border-radius:var(--rad-pill)}
+.rv-mode.on{border-color:var(--rv); background:color-mix(in srgb, var(--rv) 15%, var(--panel))}
+.rv-stage{margin-top:18px}
+.rv-score{max-width:560px; margin:0 auto 16px}
+.rv-score .rv-pips{justify-content:center}
+.rv-score .rv-pip.on{background:var(--mint); border-color:var(--mint)}
+.rv-score-row{display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:30px; margin-top:6px}
+.rv-left{margin:0; color:var(--muted); font-weight:600}
+.rv-run{display:inline-flex; align-items:center; gap:2px; font-weight:800}
+.rv-run[hidden]{display:none}
+.rv-pile{position:relative; max-width:560px; height:min(340px, calc(100vh - 430px)); height:min(340px, calc(100dvh - 430px)); min-height:210px; margin:0 auto 26px}
+.rv-under{position:absolute; inset:0; border-radius:var(--rad-lg); background:color-mix(in srgb, var(--rv) 30%, var(--panel)); border:2px solid color-mix(in srgb, var(--rv) 60%, var(--panel))}
+.rv-flip{position:absolute; inset:0; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer}
+.rv-flip:focus-visible{outline:3px solid var(--amber); outline-offset:6px; border-radius:var(--rad-lg)}
+.rv-cardface{position:absolute; inset:0; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  padding:22px; overflow:auto; border-radius:var(--rad-lg); border:3px solid var(--rv); background-color:var(--panel);
+  box-shadow:0 6px 20px rgba(0,0,0,.13)}
+.rv-cardface.is-front{background-color:color-mix(in srgb, var(--rv) 17%, var(--panel))}
+.rv-cardface > .rv-label{position:absolute; top:12px; left:16px}
+.rv-cardwords{margin:0; font-size:var(--text-3xl); font-weight:700; line-height:1.3; text-align:center; white-space:pre-wrap; overflow-wrap:anywhere}
+.rv-cardwords.is-long{font-size:var(--text-xl); font-weight:600}
+.rv-cardface.is-back .rv-cardwords{font-weight:600}
+.rv-moves{display:flex; gap:12px; justify-content:center; flex-wrap:wrap}
+.rv-moves [hidden]{display:none}
+.rv-moves .rv-big{font-size:var(--text-lg); padding:13px 32px}
+.rv-answer{font:inherit; font-size:var(--text-lg); font-weight:700; padding:12px 28px; min-width:150px; cursor:pointer; color:var(--text);
+  background:var(--panel); border:2.5px solid var(--line-2); border-radius:var(--rad-pill)}
+.rv-yes{border-color:var(--mint); background:var(--mint-dim)}
+.rv-yes:hover{background:color-mix(in srgb, var(--mint) 30%, var(--panel))}
+.rv-no:hover{border-color:var(--muted)}
+.rv-ask-card{max-width:620px; margin:0 auto; display:flex; flex-direction:column; gap:14px}
+.rv-q{display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 20px; border-radius:var(--rad-lg); border:3px solid var(--rv);
+  background-color:color-mix(in srgb, var(--rv) 17%, var(--panel))}
+.rv-test .rv-typed{background:var(--panel); border:2px solid var(--line-2); --field-line:var(--line-2); border-radius:var(--rad-md); padding:12px 14px}
+.rv-two-answers{display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr))}
+.rv-said-box{padding:12px 16px; border-radius:var(--rad-md); border:2px solid var(--line-2); background:var(--panel)}
+.rv-said-box p{margin:4px 0 0; font-size:var(--text-lg); white-space:pre-wrap; overflow-wrap:anywhere}
+.rv-said-box.is-real, .rv-said-box.is-right{border-color:var(--mint)}
+.rv-spot{margin:0; text-align:center; font-size:var(--text-3xl); font-weight:800; color:var(--mint)}
+.rv-judge{margin:0; text-align:center; font-weight:700}
+.rv-match{display:grid; gap:10px; grid-template-columns:repeat(4, minmax(0,1fr))}
+/* an iPad on its side: the whole board on the screen at once */
+@media (min-width:900px) and (max-height:800px){ .rv-tile{min-height:92px} .rv-test{padding-bottom:10px} }
+.rv-match-top{max-width:none; margin:0 0 10px}
+.rv-tile{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:104px; padding:10px; cursor:pointer;
+  font:inherit; font-weight:600; line-height:1.3; color:var(--text); background:var(--panel); border:2px solid var(--line-2); border-radius:var(--rad-md); overflow-wrap:anywhere}
+.rv-tile.is-front{background:color-mix(in srgb, var(--rv) 12%, var(--panel)); border-color:color-mix(in srgb, var(--rv) 50%, var(--panel)); font-weight:700}
+.rv-tile.is-long{font-size:var(--text-xs); font-weight:600; line-height:1.25}
+.rv-tile.is-long .rv-icon{display:none}
+.rv-tile.on{border-color:var(--text); box-shadow:0 0 0 3px color-mix(in srgb, var(--text) 22%, transparent)}
+.rv-tile.wrong{border-color:var(--red); background:var(--red-dim)}
+.rv-tile.gone{visibility:hidden}
+.rv-finish{max-width:480px; margin:0 auto; padding:20px 0; text-align:center}
+.rv-stars{display:flex; justify-content:center; gap:8px}
+.rv-star.off{opacity:.18; filter:grayscale(1)}
+.rv-finish h3{margin:16px 0 4px; font-size:var(--text-4xl)}
+.rv-finish p{margin:0 0 18px; font-size:var(--text-lg); color:var(--muted)}
+.rv-again{font-size:var(--text-lg); padding:13px 34px}
+.rv-cover-bar{display:flex; align-items:center; justify-content:space-between; gap:10px 16px; flex-wrap:wrap; margin:0 0 14px}
+.rv-cover{position:absolute; inset:0; z-index:3; padding:0; display:grid; place-items:center; cursor:pointer; font:inherit; font-size:var(--text-lg); font-weight:800;
+  color:#FFFFFF; background:var(--branch); border:0; border-radius:14px}
+.rv-posterbox{position:relative; display:flex; justify-content:center}
+.rv-posterbox img{display:block; max-width:100%; max-height:68vh; max-height:68dvh; box-shadow:0 4px 18px rgba(0,0,0,.18)}
+.rv-shutter{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  background:var(--panel-2); border:2px dashed var(--line-2); border-radius:var(--rad-lg)}
+.rv-shutter p{margin:0; font-size:var(--text-2xl); font-weight:700}
+.rv-posterbox.is-hidden .rv-shutter{display:flex}
+
+/* what is waiting for them on the summary */
+.rv-summary{display:flex; flex-direction:column; align-items:center; gap:14px; margin:16px 0 6px}
+.rv-fan{display:flex; justify-content:center; min-height:132px; align-items:center; padding:6px 30px}
+.rv-fan-card{width:112px; height:128px; margin:0 -14px; box-sizing:border-box; padding:10px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  border-radius:var(--rad-md); border:2px solid var(--rv); background-color:color-mix(in srgb, var(--rv) 20%, var(--panel)); box-shadow:0 4px 12px rgba(0,0,0,.14);
+  font-size:var(--text-xs); font-weight:700; line-height:1.25; text-align:center; overflow:hidden; overflow-wrap:anywhere; color:var(--text)}
+.rv-fan-poster{max-height:170px; box-shadow:0 4px 14px rgba(0,0,0,.18); transform:rotate(-3deg)}
+.rv-fan-art .rv-art{width:130px; max-width:130px}
+.done-hero .rv-go{margin:0; font-size:var(--text-lg); padding:13px 30px}
 .rv-checked{color:var(--mint); font-weight:700; margin:8px 0 0}
 .rv-redo{color:var(--amber-dark); font-weight:700; margin:8px 0 6px}
 .hl-tries{color:var(--muted); margin:8px 0 4px}
 @media (max-width:620px){
-  .revise .rv-pair{grid-template-columns:1fr auto}
-  .revise .rv-pair .rv-in:nth-child(2){grid-row:2; grid-column:1}
-  .revise .rv-pair .rv-del{grid-row:1 / span 2; grid-column:2}
-  .rv-card{min-height:180px}
+  .revise .rv-kinds{grid-template-columns:1fr 1fr}
+  .revise .rv-pick{padding:14px 10px}
+  .revise .rv-how{margin-left:0}
+  .revise .rv-pair{grid-template-columns:minmax(0,1fr) auto; gap:6px 8px}
+  .revise .rv-backside{grid-row:2; grid-column:1}
+  .revise .rv-del{grid-row:1 / span 2; grid-column:2}
+  .rv-test-name{margin:0}
+  .rv-test-name h2{font-size:var(--text-2xl)}
+  .rv-cardwords{font-size:var(--text-2xl)}
+  .rv-answer{min-width:0; flex:1 1 130px; padding:13px 14px}
+  .rv-match{grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px}
+  .rv-tile{min-height:92px; padding:8px 6px; font-size:var(--text-sm)}
 }
 
 /* ---------- At a glance: a class of revision resources ---------- */
@@ -8994,6 +9408,8 @@ body.dc-pin-right.sl-pin-right .hp-fab, body.dc-pin-right.sl-pin-right .hp-float
 .glance-look img{display:block; width:100%; min-height:0; flex:1 1 0; object-fit:contain; background:#fff}
 .glance-words{margin:0; font-weight:700}
 .glance-line{margin:0; font-size:var(--text-sm); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.glance-aim{margin:0; font-size:var(--text-sm); font-weight:700}
+.glance-aim.met{color:var(--mint)}
 .glance-count{margin:0; font-size:var(--text-sm); color:var(--muted); min-height:1.2em}
 .glance-btns{display:flex; gap:6px; flex-wrap:wrap}
 .glance-done.on{border-color:var(--mint); color:var(--mint); font-weight:700}

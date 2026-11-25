@@ -92,6 +92,7 @@
     <p class="hint" style="margin:0 0 18px">Extra activities to practise on your own.
       Nothing here is marked or handed in.</p>
     <div id="practiceList"></div>
+    <div id="myRevision"></div>
   </div>
 
 </div>
@@ -237,6 +238,7 @@ function on(id, ev, fn){
 /* Which tab is open. Declared up here because signing in shows that tab and
    hides the rest, and renderAuth runs before the rest of this script has been
    read: a `let` further down is not there yet when it is asked for. */
+let revisionAsked = false;      // My revision, on Practice: asked for once (see paintMyRevision)
 let openTab = "lessons";
 /* The sandbox sends a student back here with ?tab=practice on the address, so
    they land on the list they came from rather than on their lessons. */
@@ -267,9 +269,14 @@ function sessionLasting(){
     return !exp || Date.now() < exp;
   }catch(e){ return true; }       // not one we can read: the server will say
 }
+/* Signed in with the starting password, and the new one not chosen yet. */
+function mustSetPassword(){
+  const who = localStorage.getItem("hub_must_set");
+  return !!who && !!localStorage.getItem("hub_token") && who === localStorage.getItem("hub_user");
+}
 if (wantedLesson){
-  if (OFFLINE || sessionLasting()) openWantedLesson();   // offline there is nothing to sign in to
-  else ["hub_token","hub_name","hub_group"].forEach(k => localStorage.removeItem(k));
+  if (OFFLINE || (sessionLasting() && !mustSetPassword())) openWantedLesson();   // offline there is nothing to sign in to
+  else if (!sessionLasting()) ["hub_token","hub_name","hub_group"].forEach(k => localStorage.removeItem(k));
 }
 
 /* Nothing about lessons is shown until a student has signed in.
@@ -523,6 +530,11 @@ async function signIn(){
     localStorage.setItem("hub_name", d.name);
     localStorage.setItem("hub_group", d.group || "");
     renderAuth();
+    /* Remembered, so loading the page again does not get past choosing one:
+       until they do, the starting password the whole class knows still
+       opens their account. */
+    if (d.mustSet) localStorage.setItem("hub_must_set", uname);
+    else localStorage.removeItem("hub_must_set");
     if (d.mustSet) forcePassword(d.name);
     else if (!openWantedLesson()) loadLessons();
   }catch(e){
@@ -545,6 +557,9 @@ function pruneStorage(validIds){
   for (let i = 0; i < localStorage.length; i++){
     const k = localStorage.key(i);
     if (!k || k.indexOf("hub_work_") !== 0) continue;
+    /* Home learning that was finished and never got through, remembered
+       until it does. It goes when its lesson goes, not before. */
+    if (/_unsent$/.test(k) && keep.has(k.slice(0, -7))) continue;
     if (!keep.has(k)){ doomed.push(k); continue; }
     try{
       const d = JSON.parse(localStorage.getItem(k));
@@ -637,6 +652,8 @@ async function fetchLessons(){
     lastById = byId;
     loadedOk = true;
     paintLessons(byId);
+    /* Practice opened before the list had arrived could not name anything. */
+    if (openTab === "practice") paintMyRevision();
     /* A GCSE or A Level student gets the sectioned home page, drawn from
        what has just arrived. Everyone else is left exactly as they were. */
     try{ if (window.gcseHome) window.gcseHome.loaded(); }catch(e){ console.error("GCSE home failed:", e); }
@@ -877,6 +894,9 @@ function forgetEverything(){
   doneLessons = new Set();
   lockedLessons = new Set();
   markingLessons = new Set();
+  revisionAsked = false;
+  const madeBox = $("myRevision");
+  if (madeBox) madeBox.innerHTML = "";
   catalogue = null;
   myResults = null;
   try{ if (window.gcseHome) window.gcseHome.reset(); }catch(e){}
@@ -918,6 +938,7 @@ function paintPractice(){
     return;
   }
   const wrap = el("div","lessons");
+  paintMyRevision();
   acts.forEach(a => {
     const card = document.createElement("a");
     card.className = "lessonCard";
@@ -928,6 +949,43 @@ function paintPractice(){
     const body = el("span","body");
     body.appendChild(el("b","", a.title));
     body.appendChild(el("span","", a.blurb));
+    card.appendChild(body);
+    card.appendChild(el("span","go","→"));
+    wrap.appendChild(card);
+  });
+  box.appendChild(wrap);
+}
+/* My revision: everything they have made with a Revision task and handed in,
+   ready to be tested with again. The only part of Practice that asks the
+   server anything, and it asks when the tab is opened. Nothing to show, or no
+   answer, shows nothing: the rest of the tab needs neither. */
+async function paintMyRevision(){
+  const box = $("myRevision");
+  if (!box || OFFLINE || revisionAsked || !window.practice || !window.practice.revision) return;
+  revisionAsked = true;
+  const asked = localStorage.getItem("hub_token");
+  const found = await window.practice.revision();
+  /* signed out, or somebody else signed in, while the answer was coming */
+  if (localStorage.getItem("hub_token") !== asked) return;
+  if (!found){ revisionAsked = false; return; }      // not reached: asked again next time
+  const cat = ((catalogue && catalogue.lessons) || []);
+  if (!cat.length){ revisionAsked = false; return; }
+  const mine = found.map(r => ({ r, c: cat.find(c => c.lesson_id === r.lesson_id) })).filter(x => x.c && x.c.homework);
+  box.innerHTML = "";
+  if (!mine.length) return;
+  box.appendChild(el("h3","unit-head", "My revision"));
+  const wrap = el("div","lessons");
+  const NAMES = { cards: "Flashcards", quiz: "Quiz", mindmap: "Mind map", poster: "Poster" };
+  mine.forEach(({ r, c }) => {
+    const card = document.createElement("a");
+    card.className = "lessonCard";
+    card.href = "lesson.html?id=" + encodeURIComponent(r.lesson_id) + "&revise=" + encodeURIComponent(r.task);
+    const icon = el("span","num pracIcon", "★");
+    icon.setAttribute("aria-hidden","true");
+    card.appendChild(icon);
+    const body = el("span","body");
+    body.appendChild(el("b","", c.title || lessonTitles[c.lesson_id] || "Home learning"));
+    body.appendChild(el("span","", "Test yourself with your " + NAMES[r.kind].toLowerCase() + (c.unit ? ", " + c.unit : "")));
     card.appendChild(body);
     card.appendChild(el("span","go","→"));
     wrap.appendChild(card);
@@ -968,11 +1026,14 @@ on("npGo", "click", async () => {
     /* Choosing a password signs out every other browser, and this one is
        handed the sign-in that still works. */
     if (d.token) localStorage.setItem("hub_token", d.token);
+    localStorage.removeItem("hub_must_set");
     $("pwModal").hidden = true;
     $("np1").value = $("np2").value = "";
     if (!openWantedLesson()) loadLessons();
   }catch(e){ $("npMsg").textContent = e.message; }
 });
+
+if (!OFFLINE && mustSetPassword()) forcePassword(localStorage.getItem("hub_name"));
 
 /* our own message box, never the browser's grey pop-up */
 function say(title, text, then){
@@ -1002,6 +1063,7 @@ document.addEventListener("keydown", (e) => {
    And not from a home learning link, where there is no teacher at all. */
 let rsUser = "", rsTicket = "", rsPoll = null, rsDeadline = 0;
 let coverOn = null;
+let rsReset = null;      // { state, words } when their teacher has pressed Reset password
 
 on("forgotBtn", "click", async () => {
   const u = $("u").value.trim();
@@ -1020,6 +1082,11 @@ on("forgotBtn", "click", async () => {
       return;
     }
     rsUser = u;
+    rsReset = d.reset || null;
+    /* Their teacher has already reset it, so there is nothing to ask for.
+       Not when a cover lesson is on: the teacher in the room may not know
+       the starting password, so that is still offered first. */
+    if (rsReset && (rsReset.state === "waiting" ? !coverOffer(d) : wantedLesson)){ sayReset(); return; }
     /* Here from a home learning link, so most likely at home. A reset waits
        for a teacher to approve it within five minutes, and there is no
        teacher to do that, so it would only run out. Nor is a cover lesson
@@ -1031,11 +1098,18 @@ on("forgotBtn", "click", async () => {
           "and ask them to reset your password for the Lesson Hub.");
       return;
     }
-    if (d.cover && d.cover.k) openCover(d.cover);
+    if (coverOffer(d)) openCover(d.cover);
     else openReset();
   }catch(e){ $("loginErr").textContent = e.message; }
   finally{ $("forgotBtn").textContent = "Forgot password?"; }
 });
+const coverOffer = (d) => !wantedLesson && !!(d.cover && d.cover.k);
+/* The server's own words, which are what signing in with the old password
+   says as well. */
+function sayReset(){
+  say(rsReset.state === "waiting" ? "Your password has been reset" : "Your reset has run out", rsReset.words,
+      () => { $("p").value = ""; $("p").focus(); });
+}
 function openReset(){
   $("rsWho").textContent = "Signing in as " + rsUser + ". Choose a new password, then your teacher will approve it.";
   $("rsStep1").hidden = false; $("rsStep2").hidden = true;
@@ -1085,7 +1159,10 @@ on("cvForm", "submit", (e) => {
   }
   location.href = "lesson.html?id=" + encodeURIComponent(coverOn.lesson) + "&guest=1";
 });
-on("cvReset", "click", () => { $("coverModal").hidden = true; openReset(); });
+on("cvReset", "click", () => {
+  $("coverModal").hidden = true;
+  if (rsReset && rsReset.state === "waiting") sayReset(); else openReset();
+});
 on("coverModal", "mousedown", (e) => { if (e.target === $("coverModal")) $("coverModal").hidden = true; });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("coverModal").hidden){ $("coverModal").hidden = true; $("p").focus(); }
@@ -1134,6 +1211,7 @@ async function pollReset(){
     const d = await r.json();
     if (d.status === "approved"){
       stopReset();
+      localStorage.removeItem("hub_must_set");
       if (localStorage.getItem("hub_user") !== rsUser.toLowerCase()) clearStudentCache();
       localStorage.setItem("hub_user", rsUser.toLowerCase());
       forgetEverything();          // never inherit the last student's data

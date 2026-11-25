@@ -55,6 +55,8 @@
     close:    '<path d="M6 6l12 12M18 6L6 18"/>',
     more:     '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     moreV:    '<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>',
+    filefound: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 13.5l2.2 2.2L15.2 11"/>',
+    filenone: '<path d="M6 3h8l4 4v14H6z"/><path d="M9.5 13h5"/>',
     eye:      '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     copy:     '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
@@ -86,7 +88,7 @@
   /* Each character, with the variation selectors that ask for a text or an
      emoji drawing of it taken off first, and what it was standing in for. */
   const GLYPH = {
-    "\u{1F512}": "lock", "\u{1F513}": "unlock", "\u{1F4BE}": "backup", "\u{1F4DC}": "log",
+    "\u{1F512}": "lock", "\u{1F513}": "unlock", "\u{1F511}": "key", "\u{1F4BE}": "backup", "\u{1F4DC}": "log",
     "⚙": "settings", "✎": "edit", "\u{1F5D1}": "trash", "\u{1F441}": "eye",
     "\u{1F465}": "classes", "\u{1F4C4}": "log", "↻": "refresh", "⟳": "refresh",
     "\u{1F4C5}": "calendar", "\u{1F517}": "link", "\u{1F50D}": "search",

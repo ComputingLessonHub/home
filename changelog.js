@@ -9,28 +9,38 @@
    wants to know whether the thing they noticed is meant to be there, not a
    full account of the work. */
 
-/* The few things worth telling a teacher about the first time they sign in
-   after a release, shown once in the console's What's new pop-up. A handful
-   of words each: the changelog below is where the detail lives. Change `v`
-   when there is something new to show, and every teacher sees it once more;
-   leave it alone for a fix and nobody is interrupted. `icon` is a name from
-   icons.js. */
-window.HIGHLIGHTS = {
-  v: "15.4",
-  items: [
-    { icon:"calendar", text:"Your timetable on Home" },
-    { icon:"search",   text:"Jump to anything with / or Ctrl+K" },
-    { icon:"open",     text:"Slides and Word documents in lessons" },
-    { icon:"edit",     text:"Photoshop work and Photoshop help tasks" },
-    { icon:"work",     text:"Block coding with Scratch" },
-    { icon:"eye",      text:"A clearer look and a dyslexia friendly font" }
-  ]
-};
+/* The console's What's new pop-up: the few things worth telling a teacher
+   about the first time they sign in after a release, shown once. Off for now.
+   To use it again for a big change, put a list like the one below back in
+   place of null, with `v` set to the version it is about. Every teacher then
+   sees it once; leave it alone for a fix and nobody is interrupted. A handful
+   of words each, up to about six lines: the changelog below is where the
+   detail lives. `icon` is a name from icons.js. The pop-up itself is
+   whatsNew() in admin.html.
+
+   window.HIGHLIGHTS = {
+     v: "15.4",
+     items: [
+       { icon:"calendar", text:"Your timetable on Home" },
+       { icon:"search",   text:"Jump to anything with / or Ctrl+K" },
+       { icon:"open",     text:"Slides and Word documents in lessons" },
+       { icon:"edit",     text:"Photoshop work and Photoshop help tasks" },
+       { icon:"work",     text:"Block coding with Scratch" },
+       { icon:"eye",      text:"A clearer look and a dyslexia friendly font" }
+     ]
+   }; */
+window.HIGHLIGHTS = null;
 
 window.CHANGES = [
-  { v:"18.5.5", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
-  { v:"18.5.4", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
-  { v:"18.5.3", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"18.9.4", text:"Backups include the cover topics and their order." },
+  { v:"18.9.3", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
+  { v:"18.9.2", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
+  { v:"18.9.1", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"18.9", text:"Reset password, the key beside each student in a class list and a button on their profile. It signs them out everywhere and they choose a new password next time they sign in, with their username and the class starting password. Nothing to approve, so it works for home learning. They have 7 days, and the class list shows who has not done it yet." },
+  { v:"18.8", text:"Home learning has its own look, with tasks, stepping stones and Hand in, so it no longer looks like an assessment. Handing in too early lists the tasks that are not done, and one press goes to each. View my marked work only shows when something in it was marked. Revision pictures: nearly 2,000 more icons with a search box, on cards, mind maps and posters, and a picture is chosen two seconds after typing stops." },
+  { v:"18.7", text:"Revision task: students see how many cards or branches to aim for and tick off key words you set, every card and mind map branch gets a picture, and the Quiz is now typed. Testing themselves has its own page after Finish, with flip, match and cover up, and My revision on Practice brings it back later. A knowledge organiser on the same page sits beside their work. Pictures and PDFs now zoom by pinch, double tap or buttons on an iPad. Home learning is held and tried again when the server is busy, as a lesson is." },
+  { v:"18.6", text:"Photoshop and Blender checklists: a line can be yours to tick with the file check as a clue. Mark work shows a small icon beside it for what the check found, and pressing the icon names the layers or objects it counted. Nothing on those lines is ticked until you tick it." },
+  { v:"18.5.3", text:"Photoshop help has a page students can open without signing in: ps-help.html, with the chat in the middle of the screen." },
   { v:"18.5.2", text:"The lesson Preview's Home view shows Example Student's home page again, rather than the sign-in screen." },
   { v:"18.5.1", text:"Home learning that marks itself has Retake on the student's summary, to start again from blank and master the questions. The mark book shows the latest mark with a Tries column, an Earlier goes switch to see every score, and every go in Save for Excel." },
   { v:"18.5", text:"Students stay signed in as long as they use the site at least once every 28 days, so most will never see the sign-in page again. If a sign-in has run out, they are asked for their password as the lesson opens, not when they try to save. Edit student has Sign out everywhere, and a new password signs them out everywhere too." },
