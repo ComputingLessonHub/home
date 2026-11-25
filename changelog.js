@@ -28,6 +28,8 @@ window.HIGHLIGHTS = {
 };
 
 window.CHANGES = [
+  { v:"18.5.5", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
+  { v:"18.5.4", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
   { v:"18.5.3", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
   { v:"18.5.2", text:"The lesson Preview's Home view shows Example Student's home page again, rather than the sign-in screen." },
   { v:"18.5.1", text:"Home learning that marks itself has Retake on the student's summary, to start again from blank and master the questions. The mark book shows the latest mark with a Tries column, an Earlier goes switch to see every score, and every go in Save for Excel." },

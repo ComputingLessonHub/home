@@ -459,6 +459,7 @@ function openPassword(focus){
 }
 function closePassword(){
   passOpen = false;
+  if (!$("passWrap")) return;
   $("passWrap").classList.remove("open");
   $("p").tabIndex = -1;
   $("forgotBtn").hidden = true;
@@ -473,7 +474,8 @@ function resetSignIn(){
 /* A password manager that fills both boxes, as the page loads or when a
    name is picked from its list, has answered what Continue asks: the box
    opens to show what it put there. */
-function noticeFilled(){ if ($("p").value) openPassword(false); }
+/* Offline, and with a lesson code, the sign-in boxes are not on the page. */
+function noticeFilled(){ const p = $("p"); if (p && p.value) openPassword(false); }
 [300, 1000, 2500].forEach(ms => setTimeout(noticeFilled, ms));
 on("p", "input", noticeFilled);
 on("p", "change", noticeFilled);

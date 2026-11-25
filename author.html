@@ -7382,8 +7382,8 @@ function shrinkPicture(source, cb){
    canvas. For a picture students copy into Photoshop and work on, where a
    1400px JPEG of a photograph is visibly worse than the one the teacher
    had. Stored once, not per student, so a few at 3MB is still nothing
-   against 5GB. The cap is what fits under Vercel's 4.5MB request body
-   with the rest of the JSON beside it. */
+   against 25GB. The server keeps one this size across three Cosmos
+   documents (image_parts), because one document holds 2MB. */
 const PIC_FULL_MAX = 4000000;       // base64 length, about 3MB of picture
 function rawPicture(source, cb){
   const take = (url) => {
@@ -7534,7 +7534,7 @@ function importPopup(opts){
 /* A file from the original site names a few settings differently. Only one
    that plainly is from there is converted, in place: see lessoncompat.js. */
 function readOriginal(data){
-  if (window.lessonCompat && window.lessonCompat.looksOriginal(data)) window.lessonCompat.fromOriginal(data);
+  if (window.lessonCompat && window.lessonCompat.looksOriginal(data)) window.lessonCompat.fromOriginal(data, { whole:false });
 }
 
 /* Whatever shape it arrived in, as a list of blocks the builder can edit.

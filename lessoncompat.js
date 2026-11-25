@@ -50,21 +50,27 @@
      could have come from either side, and the one difference that cannot be
      read from the task alone (a checklist with no mode) is then left as this
      site would read it. */
-  function looksOriginal(data){
-    let found = false;
-    walk(data, (b) => {
-      if (found) return;
-      if (b.checkMode !== undefined) found = true;
-      else if (b.type === "ide" && typeof b.model === "string" && b.model.trim()) found = true;
-      else if (b.type === "web" && b.model && typeof b.model === "object") found = true;
-      else if ((b.type === "ide") && textOf(b.expect).trim()) found = true;
-    });
-    return found;
+  const blockLooksOld = (b) => b.checkMode !== undefined
+    || (b.type === "ide" && typeof b.model === "string" && !!b.model.trim())
+    || (b.type === "web" && !!b.model && typeof b.model === "object")
+    || (b.type === "ide" && !!textOf(b.expect).trim());
+  const anyOld = (data) => { let found = false; walk(data, (b) => { if (blockLooksOld(b)) found = true; }); return found; };
+  function looksOriginal(data){ return anyOld(data) || anyOld(extras(data)); }
+
+  /* The response tasks of a test or practical, by topic, and the extension
+     tasks after them: tasks like any other, kept outside blocks. */
+  function extras(data){
+    if (!data || typeof data !== "object" || data.type) return [];
+    const out = [];
+    if (data.responses && typeof data.responses === "object")
+      Object.values(data.responses).forEach(list => { if (Array.isArray(list)) out.push(...list); });
+    if (Array.isArray(data.extensions)) out.push(...data.extensions);
+    return out;
   }
 
   /* Every block anywhere in a lesson, a page, a list of blocks or one task:
      inside pages, groups and extensions, and inside each level of a Choose
-     your challenge. */
+     your challenge. Response tasks are kept outside blocks: see extras. */
   function walk(data, fn){
     const seen = new Set();
     const go = (b) => {
@@ -118,10 +124,18 @@
     return n;
   }
 
-  /* The whole of whatever it is handed, changed in place and handed back. */
-  function fromOriginal(data){
+  /* The whole of whatever it is handed, changed in place and handed back.
+
+     opts.whole === false is for a lesson of unknown age. Response tasks were
+     left unconverted until 18.5.4, so a lesson settled long ago can still hold
+     an old one: then the rest is left as it is, because converting it again
+     would open every checklist with no view of its own with all its lines
+     showing. */
+  function fromOriginal(data, opts){
     let changed = 0;
-    walk(data, (b) => { changed += convertBlock(b); });
+    const whole = !(opts && opts.whole === false) || anyOld(data);
+    if (whole) walk(data, (b) => { changed += convertBlock(b); });
+    walk(extras(data), (b) => { if (whole || blockLooksOld(b)) changed += convertBlock(b); });
     return { data: data, changed: changed };
   }
 
