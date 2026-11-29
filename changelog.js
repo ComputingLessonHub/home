@@ -32,6 +32,7 @@
 window.HIGHLIGHTS = null;
 
 window.CHANGES = [
+  { v:"18.9.6", text:"Sandbox programs save a minute after you stop typing, and straight away when you press Save or Run, or go back to your programs, Home or the Console. The button says Save while it waits, not Saving." },
   { v:"18.9.5", text:"Backups include the cover topics and their order." },
   { v:"18.9.4", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
   { v:"18.9.3", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },

@@ -307,7 +307,10 @@
       writeLocal(state);
       clearTimeout(timer);
       if (now) return sandbox.flush();
-      timer = setTimeout(() => { sandbox.flush(); }, 10000);
+      /* A minute after the typing stops. Run, going back to the list and
+         leaving the page all send it sooner (sandbox.html), so the wait
+         only decides how often a long spell of typing is written. */
+      timer = setTimeout(() => { sandbox.flush(); }, 60000);
       return Promise.resolve(false);
     },
 
@@ -346,6 +349,8 @@
           if (typeof sandbox.onState === "function"){ try{ sandbox.onState(); }catch(e){} }
         }
       })();
+      /* Saying so as it goes, so the page reads Saving… only while it is. */
+      if (typeof sandbox.onState === "function"){ try{ sandbox.onState(); }catch(e){} }
       return sending;
     },
 
@@ -353,6 +358,8 @@
        telling it already failed? The page turns these into words. */
     waiting(){ return !!state.pending; },
     stuck(){ return stuck; },
+    /* On its way to the server this moment, as opposed to waiting its turn. */
+    sending(){ return !!sending; },
 
     /* Turns this into a teacher's sandbox, filed under their initials. Must
        be called before anything else is asked of the store, because it

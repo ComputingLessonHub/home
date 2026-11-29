@@ -230,8 +230,11 @@ function paintSave(){
      while would be a distraction. The tick that draws itself when it does
      save is the moment worth showing. */
   if (!waiting && wasSaving) hubMotion.tick(btn, "Saved");
+  /* Saving… only while it is actually on its way. For the minute after
+     typing it is a plain Save button: pressed, it stops waiting and saves
+     there and then; left alone, it saves itself when the minute is up. */
   else btn.textContent = waiting
-    ? (store.stuck() ? "Not saved yet, still trying" : "Saving…")
+    ? (store.stuck() ? "Not saved yet, still trying" : store.sending() ? "Saving…" : "Save")
     : "Saved ✓";
   btn.disabled = !waiting;
   btn.title = waiting ? "Press to save it now" : "";
@@ -239,9 +242,9 @@ function paintSave(){
 store.onState = paintSave;
 on("saveState", "click", () => { store.flush(); paintSave(); });
 
-/* Nothing stays only in this browser for long, but "long" is up to ten
-   seconds, and a child who closes the tab inside those ten seconds would lose
-   what they last typed. */
+/* Nothing stays only in this browser for long, but "long" is up to a
+   minute, and a child who closes the tab inside that minute would lose what
+   they last typed. */
 window.addEventListener("beforeunload", (e) => {
   if (VIEW || OFFLINE || !store.waiting()) return;
   e.preventDefault();
@@ -446,6 +449,9 @@ function wayBack(home, words){
 }
 
 function showList(push){
+  /* Back to the list from a program is a moment to save, like Run: it does
+     not wait for the minute after typing. Nothing is sent if nothing waits. */
+  if (!VIEW) store.flush();
   openId = "";
   $("listView").hidden = false;
   $("editView").hidden = true;
@@ -875,6 +881,7 @@ function pythonEditor(p){
        runs main.py, so it is put back first: pressing Run while looking at
        helper.py used to run the main.py of a moment ago. */
     setText(current, ed.ta.value);
+    if (!VIEW) store.flush();       // Run saves, without waiting for the minute
     runBtn.disabled = true;
     const label = runBtn.textContent;
     runBtn.textContent = "Running…";
@@ -1168,6 +1175,7 @@ function webEditor(p){
       : (p.html || "");
   }
   runBtn.addEventListener("click", () => {
+    if (!VIEW) store.flush();       // Run saves, without waiting for the minute
     out.innerHTML = "";
     tabConsole.classList.remove("shout");
     showTab("preview");
