@@ -28,7 +28,7 @@ window.HUB = {
   // end. Ignored entirely when OFFLINE is true, so it can be left as it is.
   // Until the Function App exists this points nowhere, and every page says
   // it cannot reach the server, which is the truth.
-  API: "https://computinglessonhub-api.azurewebsites.net".replace(/\/+$/, ""),
+  API: "https://computinglessonhubtest-api-cnawe7emfgf7e9ad.uksouth-01.azurewebsites.net".replace(/\/+$/, ""),
 
   // Where block coding (Scratch) tasks fetch library sprites, backdrops and
   // sounds from. Leave it "" for Scratch's own library server,
