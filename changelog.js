@@ -32,10 +32,11 @@
 window.HIGHLIGHTS = null;
 
 window.CHANGES = [
-  { v:"18.9.4", text:"Backups include the cover topics and their order." },
-  { v:"18.9.3", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
-  { v:"18.9.2", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
-  { v:"18.9.1", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"18.9.5", text:"Backups include the cover topics and their order." },
+  { v:"18.9.4", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
+  { v:"18.9.3", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
+  { v:"18.9.2", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"18.9.1", text:"Handing in a Photoshop or Blender file has two short steps now. The screenshot option only appears if a student opens the file box and closes it without choosing anything, or picks a file that cannot be read, so nobody skips straight to a screenshot." },
   { v:"18.9", text:"Reset password, the key beside each student in a class list and a button on their profile. It signs them out everywhere and they choose a new password next time they sign in, with their username and the class starting password. Nothing to approve, so it works for home learning. They have 7 days, and the class list shows who has not done it yet." },
   { v:"18.8", text:"Home learning has its own look, with tasks, stepping stones and Hand in, so it no longer looks like an assessment. Handing in too early lists the tasks that are not done, and one press goes to each. View my marked work only shows when something in it was marked. Revision pictures: nearly 2,000 more icons with a search box, on cards, mind maps and posters, and a picture is chosen two seconds after typing stops." },
   { v:"18.7", text:"Revision task: students see how many cards or branches to aim for and tick off key words you set, every card and mind map branch gets a picture, and the Quiz is now typed. Testing themselves has its own page after Finish, with flip, match and cover up, and My revision on Practice brings it back later. A knowledge organiser on the same page sits beside their work. Pictures and PDFs now zoom by pinch, double tap or buttons on an iPad. Home learning is held and tried again when the server is busy, as a lesson is." },

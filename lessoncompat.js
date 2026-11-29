@@ -127,7 +127,7 @@
   /* The whole of whatever it is handed, changed in place and handed back.
 
      opts.whole === false is for a lesson of unknown age. Response tasks were
-     left unconverted until 18.9.3, so a lesson settled long ago can still hold
+     left unconverted until 18.9.4, so a lesson settled long ago can still hold
      an old one: then the rest is left as it is, because converting it again
      would open every checklist with no view of its own with all its lines
      showing. */

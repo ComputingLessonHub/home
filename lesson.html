@@ -10866,13 +10866,10 @@ function rImage(b){
   const fromFile = b.psd === true ? "psd" : b.blend === true ? "blend" : "";
   const app = fromFile === "blend" ? "Blender" : "Photoshop";
   if (fromFile){
-    howTo.appendChild(el("li","", fromFile === "blend"
-      ? '<span class="paste-num">1</span><span><b>Save your work in Blender.</b> Press <kbd>Ctrl</kbd> + <kbd>S</kbd>.</span>'
-      : '<span class="paste-num">1</span><span><b>Save your work in Photoshop.</b> Press <kbd>Ctrl</kbd> + <kbd>S</kbd>. ' +
-        'If it asks about Maximise compatibility, leave it ticked.</span>'));
     howTo.appendChild(el("li","",
-      '<span class="paste-num">2</span><span><b>Come back here.</b> Press the button below and choose your ' + app + ' file. ' +
-      'Its name ends in <b>' + (fromFile === "blend" ? ".blend" : ".psd") + '</b>.</span>'));
+      '<span class="paste-num">1</span><span><b>Save your work in ' + app + '</b> using <b>File</b> → <b>Save</b> or <b>Save As</b>.</span>'));
+    howTo.appendChild(el("li","",
+      '<span class="paste-num">2</span><span><b>Come back here.</b> Click the button below and choose your ' + app + ' file.</span>'));
   } else
   howTo.appendChild(el("li","",
     '<span class="paste-num">1</span><span><b>Go to your work.</b> Hold <kbd>' + KEY_WINDOWS + 'Windows</kbd> + ' +
@@ -10895,9 +10892,25 @@ function rImage(b){
                  : fromFile ? ".psd,image/vnd.adobe.photoshop,image/*" : "image/*,.psd";
   fileInp.style.display = "none";
   orRow.appendChild(fileBtn); orRow.appendChild(fileInp);
+  /* The screenshot way in stays out of sight until the file way has been
+     tried and come back empty. Shown from the start, a class read it as
+     permission to skip the file and paste a screenshot, which hands in a
+     picture with nothing in it to tick. */
+  const fallbackNote = el("p","paste-sub","Something not working? Take a screenshot of your work and paste it instead:");
+  let fallbackTimer = 0, pickerOpen = false;
+  function showFallback(){ fallbackNote.hidden = false; pasteRow.hidden = false; }
+  /* Waits before showing, so the line never flashes up in the moment the
+     file box closes, and is dropped if a file turns up in the meantime. */
+  function fallbackSoon(){
+    clearTimeout(fallbackTimer);
+    fallbackTimer = setTimeout(() => {
+      if (!pickerOpen && !dataUrl && reading.hidden) showFallback();
+    }, 2000);
+  }
   if (fromFile){
     zone.appendChild(orRow);
-    zone.appendChild(el("p","paste-sub","Something not working? Take a screenshot of your work and paste it instead:"));
+    fallbackNote.hidden = true; pasteRow.hidden = true;
+    zone.appendChild(fallbackNote);
     zone.appendChild(pasteRow);
   } else {
     zone.appendChild(pasteRow);
@@ -11009,6 +11022,7 @@ function rImage(b){
         if (checklist) checklist.refresh(shotFrame);
       }).catch(e => {
         err.textContent = (e && e.forStudent) ? e.message : "That file could not be read. Try saving it again in Photoshop.";
+        showFallback();
       }).then(() => { reading.hidden = true; fileBtn.disabled = false; });
       return;
     }
@@ -11024,6 +11038,7 @@ function rImage(b){
         if (checklist) checklist.refresh(shotFrame);
       }).catch(e => {
         err.textContent = (e && e.forStudent) ? e.message : "That file could not be read. Try saving it again in Blender.";
+        showFallback();
       }).then(() => { reading.hidden = true; fileBtn.disabled = false; });
       return;
     }
@@ -11031,6 +11046,7 @@ function rImage(b){
       err.textContent = fromFile === "blend"
         ? "That is not a Blender file. Choose a file whose name ends in .blend."
         : "That is not a Photoshop file. Choose a file whose name ends in .psd.";
+      showFallback();
       return;
     }
     shrinkImage(file, (out, problem) => {
@@ -11097,7 +11113,11 @@ function rImage(b){
      picker starts there. Only Chrome and Edge can say where a picker opens;
      anywhere else, or inside a frame that is not allowed one, the ordinary
      file box opens wherever it last was. */
+  /* Closed with nothing chosen is the one sign that the file way has not
+     worked; the screenshot line comes out a little after that, and never
+     just for opening the box. */
   fileBtn.addEventListener("click", async () => {
+    clearTimeout(fallbackTimer);
     if (window.showOpenFilePicker){
       try{
         const pictures = { description: "Pictures",
@@ -11106,20 +11126,45 @@ function rImage(b){
         const photoshop = { description: "Photoshop files", accept: { "image/vnd.adobe.photoshop": [".psd"] } };
         const blender = { description: "Blender files", accept: { "application/x-blender": [".blend"] } };
         /* Photoshop and Blender both save into Documents unless told otherwise. */
+        pickerOpen = true;
         const [handle] = await window.showOpenFilePicker(fromFile === "blend"
           ? { startIn: "documents", types: [blender, pictures] }
           : fromFile
           ? { startIn: "documents", types: [photoshop, pictures] }
           : { startIn: "pictures", types: [pictures, photoshop] });
+        pickerOpen = false;
         accept(await handle.getFile());
         return;
       }catch(e){
-        if (e && e.name === "AbortError") return;    // they closed it without picking
+        pickerOpen = false;
+        if (e && e.name === "AbortError"){ if (fromFile) fallbackSoon(); return; }   // closed without picking
       }
     }
+    /* The plain file box says it was closed empty with a cancel event in
+       current browsers; older ones only give the page its focus back, and
+       a file chosen arrives as a change just after that focus, which the
+       wait in fallbackSoon covers. */
+    pickerOpen = true;
+    if (fromFile) window.addEventListener("focus", backFromPicker);
     fileInp.click();
   });
-  fileInp.addEventListener("change", () => { if (fileInp.files && fileInp.files[0]) accept(fileInp.files[0]); });
+  function backFromPicker(){
+    window.removeEventListener("focus", backFromPicker);
+    pickerOpen = false;
+    fallbackSoon();
+  }
+  fileInp.addEventListener("cancel", () => {
+    window.removeEventListener("focus", backFromPicker);
+    pickerOpen = false;
+    if (fromFile) fallbackSoon();
+  });
+  fileInp.addEventListener("change", () => {
+    window.removeEventListener("focus", backFromPicker);
+    pickerOpen = false;
+    clearTimeout(fallbackTimer);
+    if (fileInp.files && fileInp.files[0]) accept(fileInp.files[0]);
+    fileInp.value = "";
+  });
   redo.addEventListener("click", () => { shot.hidden = true; zone.hidden = false; });
 
   // Ctrl+V anywhere on the page, but only into the screenshot task it is meant for.
