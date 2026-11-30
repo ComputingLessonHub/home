@@ -4645,7 +4645,7 @@ function confirmReset(st, after){
     modalTitle(box, "Reset " + st.display_name + "'s password?");
     box.appendChild(el("p","modal-text","Their old password stops working and they are signed out on every computer. Their work stays as it is."));
     box.appendChild(el("p","modal-text","They sign in with their username, " + st.username +
-      ", and the class starting password, then choose a new password. They have 7 days to do it."));
+      ", leaving the password box empty, then choose a new password. They have 7 days to do it."));
     const msg = el("p","hint","");
     const go = el("button","btn-primary modal-cta","Yes, reset password");
     const no = el("button","btn-ghost modal-stay","Cancel");

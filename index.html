@@ -111,6 +111,7 @@
         <p class="modal-text">Type in your computer username and press Continue, then type your password underneath and press Sign in.</p>
         <p class="modal-text">If this is your first time, use the starting password your teacher gives you.
           You will then be asked to pick a password of your own.</p>
+        <p class="modal-text">If your teacher has reset your password, press Continue, leave the password box empty and press Sign in.</p>
         <p class="modal-text">If you have forgotten your password, press Forgot password and put your
           hand up, so your teacher can let you back in.</p>
       </div>
@@ -501,10 +502,12 @@ async function signIn(){
   if (!username){ $("loginErr").textContent = "Type your username first."; $("u").focus(); return; }
   /* Continue: the password box, and nothing sent. */
   if (!passOpen){ openPassword(true); return; }
-  if (!password){ $("loginErr").textContent = "Type your password."; $("p").focus(); return; }
-  /* 4, not 12: a teacher can give a student a password that short, and the
-     server checks the same. */
-  if (password.length < 4 || password.length > 200){ $("loginErr").textContent = WRONG_SIGN_IN; $("p").focus(); return; }
+  /* An empty box is sent, not stopped here: an account whose teacher has
+     pressed Reset password signs in with no password and goes straight to
+     choosing one. The server says "Type your password" for any other. 4,
+     not 12, for one that is typed: a teacher can give a student a password
+     that short, and the server checks the same. */
+  if (password && (password.length < 4 || password.length > 200)){ $("loginErr").textContent = WRONG_SIGN_IN; $("p").focus(); return; }
   const btn = $("loginBtn");
   const label = btn.textContent;
   signingIn = true;
@@ -514,10 +517,14 @@ async function signIn(){
   try{
     const r = await fetch(API + "/api/login", {
       method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ username: username, password: password })
+      body: JSON.stringify(password ? { username: username, password: password }
+                                    : { action: "reset-signin", username: username })
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "Sign-in failed.");
+    if (!r.ok){
+      if (!password && r.status === 400){ $("p").focus(); throw new Error("Type your password."); }
+      throw new Error(d.error || "Sign-in failed.");
+    }
     /* Shared computers: if this is a DIFFERENT student from the last one to
        sign in here, drop the cached work so nobody sees someone else's answers.
        (Signing out deliberately leaves the cache alone, the same student
@@ -1107,6 +1114,10 @@ const coverOffer = (d) => !wantedLesson && !!(d.cover && d.cover.k);
 /* The server's own words, which are what signing in with the old password
    says as well. */
 function sayReset(){
+  /* Nothing to type and nothing to read: they are signed in and sent on to
+     choosing a new password, as Sign in with an empty box does. The box is
+     opened first, because Sign in with it shut is only Continue. */
+  if (rsReset.state === "waiting"){ $("p").value = ""; openPassword(false); signIn(); return; }
   say(rsReset.state === "waiting" ? "Your password has been reset" : "Your reset has run out", rsReset.words,
       () => { $("p").value = ""; $("p").focus(); });
 }

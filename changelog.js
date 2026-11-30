@@ -32,11 +32,12 @@
 window.HIGHLIGHTS = null;
 
 window.CHANGES = [
-  { v:"18.9.6", text:"Sandbox programs save a minute after you stop typing, and straight away when you press Save or Run, or go back to your programs, Home or the Console. The button says Save while it waits, not Saving." },
-  { v:"18.9.5", text:"Backups include the cover topics and their order." },
-  { v:"18.9.4", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
-  { v:"18.9.3", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
-  { v:"18.9.2", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"18.9.7", text:"Sandbox programs save a minute after you stop typing, and straight away when you press Save or Run, or go back to your programs, Home or the Console. The button says Save while it waits, not Saving." },
+  { v:"18.9.6", text:"Backups include the cover topics and their order." },
+  { v:"18.9.5", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
+  { v:"18.9.4", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
+  { v:"18.9.3", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"18.9.2", text:"After a teacher presses Reset password, the student types their username, leaves the password box empty and presses Sign in, then chooses a new password. No starting password needed." },
   { v:"18.9.1", text:"Handing in a Photoshop or Blender file has two short steps now. The screenshot option only appears if a student opens the file box and closes it without choosing anything, or picks a file that cannot be read, so nobody skips straight to a screenshot." },
   { v:"18.9", text:"Reset password, the key beside each student in a class list and a button on their profile. It signs them out everywhere and they choose a new password next time they sign in, with their username and the class starting password. Nothing to approve, so it works for home learning. They have 7 days, and the class list shows who has not done it yet." },
   { v:"18.8", text:"Home learning has its own look, with tasks, stepping stones and Hand in, so it no longer looks like an assessment. Handing in too early lists the tasks that are not done, and one press goes to each. View my marked work only shows when something in it was marked. Revision pictures: nearly 2,000 more icons with a search box, on cards, mind maps and posters, and a picture is chosen two seconds after typing stops." },
