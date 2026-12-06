@@ -13,8 +13,8 @@
 
    An icon from the pack is named "ip:<its name>" wherever one is saved, so it
    cannot be mistaken for one of the stickers in tasks-extra.js, which are
-   just a name. Every icon is drawn in black and one colour, and the colour is
-   given when it is drawn, so a card's picture can be the card's colour.
+   just a name. Every icon is drawn in black and one colour, chosen here from
+   what the icon is (NATURAL below), never from the card it sits on.
    ===================================================================== */
 (function(){
   "use strict";
@@ -43,10 +43,72 @@
   const has = (name) => /^ip:/.test(name || "") && !!data && Object.prototype.hasOwnProperty.call(data.icons, bare(name));
   /* The pack's lines are a twelfth of the icon wide, which beside the stickers
      looked like a child had gone over them in marker pen. */
-  const BLUE = /#2F88FF/gi, SECOND = /#43CCF8/gi, LINE = /stroke-width="4"/g;
+  const BLUE = /#2F88FF/gi, SECOND = /#43CCF8/gi, LINE = /stroke-width="4"/g, WHITE_LINE = /stroke="#fff"/gi;
+
+  /* A colour of its own for anything that has one in real life. Everything
+     used to come out in the card's colour, which on a blue card made every
+     face, hand, apple and tree blue. A thing with no colour of its own (a
+     laptop, a folder) is a light grey. It used to take the card's colour
+     instead, and the teacher asked for that to go: on a blue card most of
+     the pictures were still blue. Matched on whole parts of the icon's name, so
+     "star" is not "start" and "tea" is not "team". */
+  const PLAIN = "#D5DCE4", YELLOW = "#F7C744", GOLD = "#E9A92B", GREEN = "#5DB565", RED = "#E25A4F", ORANGE = "#F08A3C",
+        BROWN = "#B87B48", PINK = "#F29AB8", PURPLE = "#9466C9", WATER = "#4A9BE0", CLOUD = "#C3CEDC", ICE = "#BDE3F4";
+  const NATURAL = [
+    [PINK,   "pig icecream cream candy lollipop flamingo peach"],
+    [ICE,    "snow snowflake snowman ice frost"],
+    [YELLOW, "sun sunny lightning bulb lemon banana cheese egg eggshell chick duck bee honey moon star pineapple popcorn"],
+    [GOLD,   "crown trophy medal coin coins gold"],
+    [GREEN,  "leaf leaves tree sapling seedling plant grass cactus clover bamboo broccoli lettuce cabbage cucumber pear avocado peas scallion vegetables vegetable frog germs bug coronavirus caterpillar recycling recycle green fruiter lotus snake"],
+    [RED,    "heart love fire flame apple cherry strawberry tomato chili radish watermelon crab shrimp lifebuoy fireworks"],
+    [ORANGE, "orange carrot pumpkin pizza basketball fox tiger croissant juice french fries"],
+    [BROWN,  "coffee tea chocolate bread cookie cake doughnut hamburger sandwich dog bear horse monkey owl wood potato nut bone hedgehog squirrel deer koala cattle rabbit turkey drumstick barbecue sheep"],
+    [PURPLE, "grape grapes eggplant aubergine plum butterfly"],
+    [WATER,  "water rain raindrop fish whale dolphin shark ocean sea"],
+    [GOLD,   "padlock lock locking unlock keyhole"]
+  ].map(([hue, words]) => [hue, new Set(words.split(" "))]);
+  /* Names where a part means something else here: a tree diagram is an
+     algorithm, not a plant, and a bug report is not a beetle. */
+  const NOT_NATURAL = /(^|-)(diagram|list|network|structure|mindmap|map|report|storage|computer|data|folder|file|nuclear|power)(-|$)/;
+  const FACES = /^(people|peoples|user|avatar|me|woman|women|baby|boy|girl|family|children|crying|holding|add-user|reduce-user|right-user|wrong-user|every-user)/;
+  const natural = {};
+  function naturalHue(name){
+    if (name in natural) return natural[name];
+    const it = data.icons[name], cat = data.cats[it[0]];
+    let hue = "";
+    /* Faces, hands and heads are emoji yellow, the colour everyone already
+       reads as a face without it being anybody's skin. */
+    if (cat === "Emoji" || cat === "Hands" || ((cat === "Peoples" || cat === "Baby") && FACES.test(name))) hue = YELLOW;
+    else if (cat === "Weather" && /cloud|fog|wind|sandstorm|thunder/.test(name)) hue = CLOUD;
+    /* a door key, but not a key on a keyboard (enter-key, one-key) */
+    else if (/^key(-one|-two)?$/.test(name)) hue = GOLD;
+    else if (!NOT_NATURAL.test(name)){
+      const parts = name.split("-");
+      const hit = NATURAL.find(([, words]) => parts.some(p => words.has(p)));
+      if (hit) hue = hit[0];
+      else if (cat === "Character" && /^(check|correct|success)/.test(name)) hue = GREEN;
+      else if (cat === "Character" && /^(close|error|forbid|big-x)/.test(name)) hue = RED;
+      else if (cat === "Character" && /^attention/.test(name)) hue = ORANGE;
+      else if (cat === "Animals") hue = BROWN;
+      else if (cat === "Foods" && !/bottle|bowl|board|chopsticks|cook|cup|dish|fork|glove|kettle|knife|machine|measuring|oven|pot|refrigerator|shovel|spoon|thermos|tray|chef/.test(name)) hue = ORANGE;
+    }
+    return (natural[name] = hue);
+  }
+  /* A light colour under white lines loses them: a yellow face with the white
+     eyes and mouth the pack draws on a blue one has no face at all. */
+  function isLight(hex){
+    const n = parseInt(String(hex).replace("#", ""), 16);
+    if (isNaN(n) || String(hex).length !== 7) return false;
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170;
+  }
   function body(name, hue){
-    const it = data && data.icons[bare(name)];
-    return it ? it[1].replace(BLUE, hue || "#4587D0").replace(SECOND, "#FFD54A").replace(LINE, 'stroke-width="2.7"') : "";
+    const key = bare(name), it = data && data.icons[key];
+    if (!it) return "";
+    /* `hue` is still passed by every caller and no longer used: see PLAIN */
+    const fill = naturalHue(key) || PLAIN;
+    let out = it[1].replace(BLUE, fill).replace(SECOND, fill === YELLOW || fill === GOLD ? "#FFFFFF" : "#FFD54A").replace(LINE, 'stroke-width="2.7"');
+    if (isLight(fill)) out = out.replace(WHITE_LINE, 'stroke="#1D1D1B"');
+    return out;
   }
   function svg(name, size, hue){
     const b = body(name, hue);
@@ -74,20 +136,21 @@
     "phish": "fishing email-security mail", "spam": "email-block inbox", "scam": "caution fishing", "blagg": "caution people-unknown", "shoulder": "preview-open eyes",
     "firewall": "protection shield fire", "antivirus": "shield-add bug", "secur": "shield lock security", "protect": "protect shield protection", "password": "key lock keyhole",
     "passcode": "key lock", "authent": "fingerprint face-recognition", "biometric": "fingerprint face-recognition eyes", "fingerprint": "fingerprint", "2fa": "message-security phone",
-    "encrypt": "file-lock data-lock lock", "decrypt": "unlock key", "cipher": "key lock file-code", "caesar": "key crown", "key": "key key-one", "private": "personal-privacy lock",
+    "encrypt": "file-lock data-lock lock", "decrypt": "unlock key", "cipher": "key lock file-code", "caesar": "key crown", "key": "enter-key key key-one", "private": "personal-privacy lock",
     "privacy": "personal-privacy preview-close", "backup": "save cloud-storage", "update": "refresh download-computer", "patch": "repair tool", "penetration": "target aiming", "permission": "permissions lock",
     "cpu": "cpu chip", "processor": "cpu chip", "core": "cpu", "clock speed": "speed time", "clock": "time big-clock", "speed": "speed speed-one", "cache": "memory lightning", "register": "memory-one list",
     "alu": "calculator arithmetic", "control unit": "control", "fetch": "refresh cycle", "execute": "play", "decode": "file-code", "bus": "bus connection", "fde": "cycle refresh",
     "memory": "memory memory-one memory-card", "ram": "memory", "rom": "memory-one chip", "virtual memory": "hard-disk memory", "storage": "hard-disk disk database-point", "secondary": "hard-disk ssd", "hard": "hard-disk hdd",
     "ssd": "solid-state-disk ssd", "solid state": "solid-state-disk", "flash": "usb-memory-stick lightning", "magnetic": "magnet hard-disk", "optical": "cd record-disc", "disc": "cd record-disc", "disk": "disk hard-disk", "floppy": "save",
-    "usb": "usb usb-memory-stick", "capacity": "database-proportion box", "kilobyte": "data", "megabyte": "data", "gigabyte": "data-all", "byte": "data", "bit": "data", "binary": "code data", "denary": "calculator", "hexadecimal": "pound-sign hashtag-key", "nibble": "data",
+    "usb": "usb usb-memory-stick", "memory stick": "usb-memory-stick", "pen drive": "usb-memory-stick", "flash drive": "usb-memory-stick",
+    "boot": "power", "java": "code file-code", "tree": "tree-diagram", "stack": "layers", "queue": "list-view", "capacity": "database-proportion box", "kilobyte": "data", "megabyte": "data", "gigabyte": "data-all", "byte": "data", "bit": "data", "binary": "code data", "denary": "calculator", "hexadecimal": "pound-sign hashtag-key", "nibble": "data",
     "hardware": "computer devices chip", "software": "application code-computer", "computer": "computer laptop", "laptop": "laptop laptop-computer", "desktop": "computer", "tablet": "ipad pad", "ipad": "ipad", "smartphone": "phone", "mobile": "phone", "embedded": "chip washing-machine", "peripheral": "keyboard mouse",
     "input": "keyboard mouse microphone", "output": "printer speaker monitor-one", "process": "cpu setting", "keyboard": "keyboard keyboard-one", "mouse": "mouse mouse-one", "monitor": "computer tv", "screen": "computer tv", "printer": "printer", "scanner": "scan scanning", "sensor": "thermometer induction-lock", "actuator": "engineering-vehicle control", "microphone": "microphone", "webcam": "webcam", "camera": "camera",
     "operating": "system setting-computer", "utility": "toolkit tool", "driver": "type-drive connect", "user interface": "application layout-one", "gui": "application layout-one", "multitask": "more-app all-application", "file manag": "folder file-cabinet", "defrag": "hard-disk optimize", "compress": "compression zip", "lossy": "compression image-files", "lossless": "zip",
     "algorithm": "tree-diagram mindmap-map", "flowchart": "tree-diagram", "pseudocode": "file-code notes", "decompos": "split puzzle", "abstract": "filter circles-seven", "pattern": "puzzle grid-nine", "computational": "thinking-problem brain", "sequence": "ordered-list list-numbers", "selection": "branch fork", "if": "branch fork", "else": "branch-two fork", "condition": "branch",
     "iterat": "cycle refresh loop-once", "loop": "cycle refresh loop-once", "while": "cycle", "for loop": "cycle", "repeat": "cycle refresh", "variable": "box label", "constant": "lock pin", "assign": "label box", "function": "formula api", "procedure": "list setting", "parameter": "formula", "argument": "formula", "return": "return", "recurs": "cycle", "array": "grid-four list-view", "list": "list list-view", "dictionary": "book-one", "string": "text quote", "character": "text", "integer": "arithmetic calculator", "float": "calculator percentage", "real": "calculator", "boolean": "switch-one check-correct", "casting": "transform", "concatenat": "link merge", "operator": "add-subtract arithmetic", "arithmetic": "add-subtract arithmetic", "comparison": "balance", "logic": "api branch", "gate": "gate api", "truth": "table", "syntax": "code error", "error": "error bug", "debug": "bug repair", "test": "experiment check-correct", "trace": "table search", "validat": "check-correct protect", "program": "code code-computer", "code": "code code-brackets", "coding": "code code-laptop", "python": "code file-code", "html": "code web-page", "css": "color-filter web-page", "scratch": "puzzle cat", "compiler": "transform file-code", "interpreter": "translate", "translator": "translate", "ide": "code-computer", "library": "bookshelf", "sort": "ranking", "search": "search find", "bubble": "bubble-chart", "merge": "merge", "linear": "right search", "input valid": "check-correct",
     "network": "network-tree connection", "lan": "network-tree connection-point", "wan": "earth globe", "internet": "globe earth", "world wide web": "browser earth", "www": "browser", "website": "web-page browser", "web": "browser web-page", "browser": "browser", "url": "link", "hyperlink": "link", "dns": "address-book server", "ip address": "local address-book", "mac address": "label", "router": "router router-one", "switch": "network-drive switch", "hub": "connection-point", "server": "server data-server", "client": "computer", "peer": "people connection", "topology": "network-tree", "star": "star network-tree", "mesh": "connection", "ethernet": "ethernet-on", "wifi": "wifi", "wi-fi": "wifi", "wireless": "wifi signal", "bluetooth": "bluetooth", "cable": "plug ethernet-on", "fibre": "lightning ethernet-on", "bandwidth": "speed-one data-switching", "latency": "time hourglass", "packet": "mail-package box", "protocol": "cooperative-handshake agreement", "http": "browser", "ftp": "folder-upload", "smtp": "send-email", "email": "mail envelope", "cloud": "cloud-storage link-cloud", "streaming": "video play", "download": "download", "upload": "upload-computer", "host": "server",
-    "data": "data data-all", "database": "database-network database-point", "record": "form list", "field": "form", "table": "table", "query": "database-search", "spreadsheet": "excel table", "cell": "cell", "formula": "formula", "chart": "chart-histogram chart-pie", "graph": "chart-line chart-graph", "average": "average", "information": "info", "knowledge": "brain book-open", "csv": "file-txt",
+    "data": "data data-all", "database": "database-network database-point", "record": "form list", "field": "form", "table": "table", "query": "database-search", "spreadsheet": "excel table", "cell": "insert-table table", "formula": "formula", "chart": "chart-histogram chart-pie", "graph": "chart-line chart-graph", "average": "average", "information": "info", "knowledge": "brain book-open", "csv": "file-txt",
     "pixel": "mosaic grid-nine grid-sixteen", "image": "pic picture", "bitmap": "mosaic picture", "vector": "bezier-curve", "resolution": "full-screen grid-sixteen", "colour": "color-filter color-card", "color": "color-filter color-card", "metadata": "tag file-tips", "sound": "sound-wave sound", "sample": "sound-wave sinusoid", "audio": "audio-file sound", "video": "video", "animation": "movie play", "frame": "film", "ascii": "text", "unicode": "chinese english text", "font": "font-size text", "photo": "camera picture", "photoshop": "layers picture", "layer": "layers", "mask": "mask", "blender": "cube", "3d": "cube cube-three", "model": "cube",
     "law": "gavel balance-two", "legal": "gavel", "legislation": "gavel", "copyright": "copyright", "licen": "certificate agreement", "ethic": "balance-two balance", "moral": "balance-two", "misuse": "caution gavel", "gdpr": "data-lock", "freedom": "bird", "environment": "leaves green-new-energy", "e-waste": "recycling recycle-bin", "recycl": "recycling recycle-bin", "energy": "lightning battery-full", "power": "lightning power", "electric": "lightning plug", "carbon": "leaf", "digital divide": "imbalance", "cultur": "earth people", "social": "communication people", "social media": "message like", "cyberbull": "angry-face message-failed", "bully": "angry-face", "online safety": "shield people-safe", "stranger": "people-unknown", "grooming": "caution people-unknown", "report": "report attention", "block": "forbid", "footprint": "preview-open", "fake news": "newspaper-folding error", "cookie": "web-page", "addict": "game", "health": "heart", "wellbeing": "heart emotion-happy",
     "ai": "robot brain", "artificial": "robot brain", "machine learning": "brain robot", "robot": "robot robot-one", "automat": "robot setting", "internet of things": "devices wifi", "smart": "devices", "drone": "drone", "vr": "vr-glasses virtual-reality-glasses", "virtual": "vr-glasses",
@@ -171,6 +234,9 @@
   }
   window.iconPack = {
     load, has, svg, dataUrl, label, search, guess,
+    /* the pack's own heading for an icon ("Hardware", "Foods"), which the
+       picture picker sorts its tabs by */
+    catOf: (name) => { const it = data && data.icons[bare(name)]; return it ? data.cats[it[0]] : ""; },
     ready: () => !!data,
     /* run once the pack is here, or now if it is */
     when(fn){ if (data) fn(); else { waiting.push(fn); load(); } },

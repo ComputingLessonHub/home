@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
 <link rel="stylesheet" href="motion.css">
-<script src="motion.js"></script>
+<script src="motion.js?v=19.0.2"></script>
 <script src="icons.js"></script>
 <script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
 <script src="config.js"></script>
@@ -153,6 +153,13 @@ setTimeout(function(){
          they will fill one back in. autocomplete="off" here is what stopped
          them: the box was left empty and the key typed out every lesson. -->
     <form id="keyForm">
+      <!-- A name for the key, never shown. Everyone shares one key, so there
+           is no username to type, but a key saved with no name is one the
+           browser will fill into a box and will not hand to the page through
+           navigator.credentials, which is the only way it will sign anyone in
+           without a click. With this, the form and rememberKey() save it
+           under the same name, so there is one entry rather than two. -->
+      <input type="text" name="username" autocomplete="username" value="Teacher console" hidden>
       <div class="field"><input type="password" id="keyIn" name="teacher-key"
            placeholder="Teacher key" aria-label="Teacher key" autocomplete="current-password"></div>
       <div class="field" id="codeField" hidden>
@@ -315,6 +322,8 @@ setTimeout(function(){
       <h2 id="hubUnitName"></h2>
       <button class="btn-ghost iconbtn" id="renameHubUnitBtn" title="Rename unit">&#9998;</button>
       <button class="btn-ghost iconbtn" id="deleteHubUnitBtn" title="Delete unit">&#128465;</button>
+      <button class="btn-ghost iconbtn" id="downloadHubUnitBtn" title="Download these as JSON files"><span data-icon="download" data-size="18"></span></button>
+      <button class="btn-ghost iconbtn" id="updateHubUnitBtn" title="Update from files"><span data-icon="upload" data-size="18"></span></button>
     </div>
     <div class="toolrow">
       <button class="btn-ghost iconbtn refresh" id="refUnitPage" title="Refresh">&#8635;</button>
@@ -466,9 +475,9 @@ setTimeout(function(){
 
   <div id="pwView" hidden>
     <button class="crumb" id="backFromPw">&larr; Back</button>
-    <h2 style="margin:14px 0 4px">Password updates</h2>
-    <div class="toolrow">
-      <span class="hint" id="pwPollMsg"></span>
+    <div class="pwtop">
+      <h2>Passwords</h2>
+      <span class="pwlive" id="pwPollMsg"></span>
       <button class="btn-ghost" id="pwRefresh" hidden>&#8635; Refresh</button>
     </div>
     <div id="pwList"></div>
@@ -508,6 +517,23 @@ setTimeout(function(){
     <!-- The grids themselves are made inside this, one per sub-point of the
          unit, so a heading can sit between them. -->
     <div id="lessonGrid"></div>
+    <!-- Manage lesson as a panel: the trial in Settings (hub_prefs.ui.managePage).
+         It opens on the right of this screen and the lessons shrink into a
+         skinny column on its left, so the class's other lessons stay one
+         click away. openManage() fills it; the pop-up is untouched for
+         everyone else. -->
+    <section id="manageView" class="mg-panel" hidden aria-labelledby="mgTitle">
+      <div class="mg-bar">
+        <!-- first in the bar, with words, so the way back to the lessons is
+             found without looking for a small cross on the far side -->
+        <button class="btn-ghost mg-close" id="closeManage">&larr; Close</button>
+        <h2 id="mgTitle"></h2>
+      </div>
+      <div class="mg-body" id="mgBody">
+        <div class="mg-main" id="mgMain"></div>
+        <aside class="mg-side" id="mgSide"></aside>
+      </div>
+    </section>
   </div>
 
 </div>
@@ -626,23 +652,40 @@ function crumbs(trail){
     }
   });
 }
-/* Where the browser knows (the Navigation API), a step with nowhere to go
-   is shown as unavailable; elsewhere both are always pressable and a step
-   with nowhere to go simply does nothing. */
-function paintNavButtons(){
+/* The console's Back and Forward stay inside the console. The tab's history
+   also holds the pages it hands over to (Mark work, View work, a preview)
+   and the console as it was before those, loaded again from scratch; the
+   browser's own Back steps into those, and so did these, onto a page whose
+   work was out of date. Where the browser says which steps belong to this
+   page (the Navigation API's sameDocument), these only take those, and are
+   shown as unavailable at the edge of them. Elsewhere they are the plain
+   history steps they always were. */
+function consoleStep(dir){
   const nav = window.navigation;
-  if (!nav || !("canGoBack" in nav)) return;
+  if (!nav || !nav.currentEntry || typeof nav.entries !== "function") return undefined;
+  const next = nav.entries()[nav.currentEntry.index + (dir === "back" ? -1 : 1)];
+  return next && next.sameDocument ? next : null;
+}
+function paintNavButtons(){
   const back = $("navBack"), fwd = $("navForward");
-  if (back) back.disabled = !nav.canGoBack;
-  if (fwd) fwd.disabled = !nav.canGoForward;
+  const b = consoleStep("back"), f = consoleStep("forward");
+  if (b === undefined) return;
+  if (back) back.disabled = !b;
+  if (fwd) fwd.disabled = !f;
 }
 /* A closed pop-up leaves its history entry ahead of the screen, with no
    screen of its own in it, so Forward would land on nothing and look broken.
    Forward steps over such entries until it reaches a screen. */
 let goingForward = 0;
+/* Each screen is pushed after its trail is drawn, so the buttons are
+   repainted whenever the step changes rather than with the trail. */
+try{ window.navigation && window.navigation.addEventListener("currententrychange", paintNavButtons); }catch(e){}
 function navStep(dir){
-  if (dir === "back") history.back();
-  else { goingForward = Date.now(); history.forward(); }
+  const step = consoleStep(dir);
+  if (step === null) return;                 // the edge of the console's own steps
+  if (dir === "forward") goingForward = Date.now();
+  if (step){ window.navigation.traverseTo(step.key); return; }
+  if (dir === "back") history.back(); else history.forward();
 }
 /* What the Refresh in the trail does: the screen's own refresh where it has
    one, which knows what to fetch again, and otherwise the screen drawn again
@@ -790,6 +833,9 @@ function show(view, quiet){
   /* Kept in sessionStorage, so refreshing lands back where you were but
      closing the browser does not. localStorage would put a teacher back into
      last Tuesday's class the next time they opened the console. */
+  /* The Manage panel belongs to a class's lessons, so going anywhere else
+     shuts it, and the hub_manage it leaves would only reopen it there. */
+  if (view !== "lessonsView") shutManagePanel(true);
   if (view !== "keyView" && view !== "whoView"){
     try{
       sessionStorage.setItem("hub_spot", JSON.stringify(
@@ -818,7 +864,11 @@ function show(view, quiet){
           history.state.hubYear !== hubYear || history.state.hubUnit !== hubUnit ||
           history.state.hubStrand !== hubStrand || history.state.hubPoint !== hubPoint ||
           (view === "studentView" && history.state.stu !== state.stu)){
-        history.pushState(state, "", location.pathname + location.search);
+        /* The step the page loaded on has no screen in it yet. The first
+           screen fills it rather than adding one after it, or Back's first
+           press landed on that empty step and nothing changed. */
+        if (!history.state) history.replaceState(state, "", location.pathname + location.search);
+        else history.pushState(state, "", location.pathname + location.search);
       }
     }catch(e){}
   }
@@ -849,7 +899,8 @@ try{
     }
     setTimeout(paintNavButtons, 0);
     if (!st || !st.view){
-      if (st && st.modal && Date.now() - goingForward < 1500){ goingForward = Date.now(); history.forward(); }
+      /* not past the last of the console's own steps into another page */
+      if (st && st.modal && Date.now() - goingForward < 1500 && consoleStep("forward") !== null){ goingForward = Date.now(); history.forward(); }
       return;
     }
     goingForward = 0;
@@ -1103,6 +1154,7 @@ async function tryKey(){
     }catch(e){}
     $("codeField").hidden = true;
     $("codeIn").value = "";
+    if (!keyFromBrowser) rememberKey(KEY);
     const g = await fetch(API + "/api/teacher/groups", { headers: H(), cache: "no-store" });
     const gd = await g.json();
     if (!g.ok) throw new Error(gd.error || "That key was not accepted.");
@@ -1387,12 +1439,30 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") keepTeache
    happens below is that a box which filled on its own presses Sign in. A
    teacher opens the console address and lands on Home.
 
-   Filling does not announce itself the same way everywhere, so three things
-   are watched. Chromium marks the box :-webkit-autofill, and style.css starts
-   a do-nothing animation on it purely so that an event arrives. An input
-   event carrying no inputType is a value that came from somewhere other than
-   the keyboard. And a short poll covers a fill that landed before this script
-   ran, or a browser that says nothing at all.
+   The box alone could never do it, and for a long time it was the only route.
+   Chromium fills a password box with a value the page is not allowed to read
+   until somebody has clicked or pressed a key: the box shows dots, but its
+   value reads "" from script. So the fill was noticed every time, the box was
+   found empty, and nothing was sent. On top of that the box is hidden behind
+   the loading dots while the browser has its go, and nothing is filled into
+   a box that is not on screen.
+
+   What does work without a click is asking the browser for the key outright,
+   with navigator.credentials.get({ mediation: "silent" }). It never shows
+   anything: it hands back a key saved for this site with a name (see the
+   hidden username in the form) when the browser's own "Sign in
+   automatically" is on, which it is unless somebody turned it off, and
+   otherwise it hands back nothing. That is asked first, the moment the
+   script runs, and it is the route that opens the console with no press.
+
+   The box is still watched as before, for a browser without that API or a
+   key saved before it had a name: :-webkit-autofill starts a do-nothing
+   animation in style.css purely so that an event arrives, an input event with
+   no inputType is a value that did not come from the keyboard, and a short
+   poll covers a fill that landed before this script ran. A fill that cannot
+   be read is left to Sign in, with nothing said about it: a line asking for
+   a click anywhere was tried in 19.2.5 and taken out, because it asked for
+   the very press this was meant to save.
 
    Anything typed stops all of it, because half a key must never be sent, and
    it is only ever tried once: a key the server refuses would otherwise be
@@ -1487,10 +1557,60 @@ on("keyIn", "animationstart", (e) => {
   if (e.animationName === "autofilled") setTimeout(autoSignIn, 0);
 });
 
-/* One last look at the box, and if it is still empty the browser is not going
-   to fill it and the teacher had better be asked. */
-function decideKey(){
+/* ---- asking the browser for the key ----
+   The name the key is saved under. It is in the form's hidden username box
+   as well, and the two have to agree or the browser keeps two entries, and
+   with two it will not choose between them without asking. */
+const KEY_NAME = "Teacher console";
+/* True while the key being tried came from the browser rather than the box,
+   so a sign-in that worked is not handed straight back to be saved again. */
+let keyFromBrowser = false;
+let browserKeyAsk = null;
+function browserKey(){
+  if (browserKeyAsk) return browserKeyAsk;
+  browserKeyAsk = (async () => {
+    try{
+      if (!window.PasswordCredential || !navigator.credentials) return "";
+      const c = await navigator.credentials.get({ password: true, mediation: "silent" });
+      return (c && c.type === "password" && c.password) ? c.password : "";
+    }catch(e){ return ""; }           // not over https, or a browser that says no
+  })();
+  return browserKeyAsk;
+}
+/* Signs in with the key the browser handed over, if it handed one over and
+   nothing has started since. True when an attempt went off. */
+function signInWith(k){
+  if (OFFLINE || !k || autoTried || typedKey || TOKEN || keyStage !== "wait") return false;
+  /* All of it before anything is awaited, so decideKey, looking straight
+     after, finds the stage moved on and does not put the box up as well. */
+  $("keyIn").value = k;
+  autoTried = true;
+  keyFromBrowser = true;
+  keyStage = "trying";
+  tryKey().finally(() => { keyFromBrowser = false; });
+  return true;
+}
+async function browserSignIn(){ return signInWith(await browserKey()); }
+/* After a key is accepted, it is offered to the browser under its name. A key
+   the browser already holds under that name is left as it is, with nothing on
+   screen; a new or changed one is what brings up the browser's own offer to
+   save it, which is the teacher's to accept. */
+function rememberKey(k){
+  try{
+    if (!k || !window.PasswordCredential || !navigator.credentials || !navigator.credentials.store) return;
+    navigator.credentials.store(new PasswordCredential({ id: KEY_NAME, name: KEY_NAME, password: k }))
+      .catch(() => {});
+  }catch(e){}
+}
+
+/* One last look, and if nothing has come of the browser either way, the
+   teacher had better be asked. The browser's answer is waited for, but only
+   briefly: one that never answers must not keep the sign-in hidden. */
+async function decideKey(){
   if (OFFLINE || keyStage !== "wait") return;
+  const k = await Promise.race([browserKey(), new Promise(r => setTimeout(() => r(""), 700))]);
+  if (keyStage !== "wait") return;
+  if (signInWith(k)) return;
   autoSignIn();
   if (keyStage === "wait") askForKey();
 }
@@ -1509,6 +1629,11 @@ if (!OFFLINE){
   /* Early looks as well, so a fill that has already landed is acted on at
      once rather than waiting out the floor. */
   [60, 250].forEach(ms => setTimeout(autoSignIn, ms));
+  /* And the browser asked for the key straight away, which is the route that
+     usually opens the console: its answer comes back well inside the floor.
+     A teacher still inside their six hours is "trying" already, and this
+     stands aside; if that session turns out stale, decideKey asks again. */
+  browserSignIn();
 }
 
 /* ---------- classes grid ---------- */
@@ -2686,6 +2811,51 @@ function paintHubUnits(){
     g.appendChild(el("p","hint","No units here yet, press “+ New unit”."));
 }
 
+/* Every lesson file on the tab that is open, in one zip: the unit's lessons,
+   its home learning, or the cover lessons in its topic (the Cover tab's own
+   list, other topics left out). Each original brings its versions, so the
+   zip is everything Update from files needs to take back in.
+   Fetched four at a time; one that will not come is left out and said. */
+async function downloadUnitJson(){
+  const unitName = hubUnit, kind = lessonKind;
+  const originals = kind === "cover" && coverHubYear(hubYear)
+    ? coverShelves(hubYear, unitName).inTopic
+    : lessonsOfUnit(unitName).filter(l => kindOf(l) === kind);
+  const list = [];
+  originals.forEach(l => { list.push(l); versionsOf(l.lesson_id).forEach(v => list.push(v)); });
+  if (!list.length){ say("Nothing to download", "There are no " + kindWords(kind) + " here yet."); return; }
+  const btn = $("downloadHubUnitBtn");
+  btn.disabled = true;
+  const files = [], missed = [], used = new Set();
+  const queue = list.slice();
+  const worker = async () => {
+    while (queue.length){
+      const l = queue.shift();
+      try{
+        const data = lessonFileWithId(l.lesson_id, await fetchLesson(l.lesson_id));
+        let name = String(l.lesson_id).replace(/[\\/:*?"<>|]/g, "_");
+        while (used.has(name.toLowerCase())) name += "_";
+        used.add(name.toLowerCase());
+        files.push({ name: name + ".json", text: JSON.stringify(data, null, 2) });
+      }catch(e){ missed.push(titleOf(l.lesson_id)); }
+    }
+  };
+  try{ await Promise.all([1, 2, 3, 4].map(worker)); }
+  finally{ btn.disabled = false; }
+  if (!files.length){ say("Could not download them", "None of the " + kindWords(kind) + " could be fetched just now."); return; }
+  const tab = LESSON_KINDS.find(k => k.id === kind).name;
+  const zipName = ((unitName || "Not in a unit") + " - " + tab).replace(/[\\/:*?"<>|]/g, "_") + ".zip";
+  const url = URL.createObjectURL(window.makeZip(files));
+  const a = document.createElement("a");
+  a.href = url; a.download = zipName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  if (missed.length) say("Some were left out", "These could not be fetched, so they are not in the zip: " + missed.join(", ") + ".");
+}
+on("downloadHubUnitBtn", "click", downloadUnitJson);
+/* Offline there is nowhere to save to: lessons are files in GitHub. */
+on("updateHubUnitBtn", "click", () => window.lessonUpdate.open());
+
 function openHubUnit(u, kind){
   hubUnit = u;
   lessonKind = kind || "lessons";
@@ -2693,6 +2863,7 @@ function openHubUnit(u, kind){
   $("backUnitYear").textContent = hubYear || "Lessons";
   showIf("renameHubUnitBtn", u);
   showIf("deleteHubUnitBtn", u);
+  showIf("updateHubUnitBtn", !OFFLINE);
   show("hubLessonsView");
   paintHub();
 }
@@ -4378,6 +4549,7 @@ async function toResults(){
 /* Offline there are no results to read, the same as Practice. */
 if (!OFFLINE){ const tile = $("openResults"); if (tile) tile.hidden = false; }
 on("openResults", "click", toResults);
+on("closeManage", "click", () => shutManagePanel(false));
 on("refResults", "click", async () => {
   try{ await loadCatalogue(true); }catch(e){}
   toResults().then(() => window.resultsBook.refresh());
@@ -4512,7 +4684,7 @@ async function loadResets(){
     if (!mine.length) return;
     const card = el("div","station"); card.style.marginBottom = "18px";
     card.appendChild(el("b","","Password help requested"));
-    card.appendChild(el("p","hint","Approving puts the new password they chose in place and signs them in on their screen. A request only waits 5 minutes, then it goes and they ask again."));
+    card.appendChild(el("p","hint","Approving puts the new password they chose in place and signs them in on their screen. A request from a lesson waits 5 minutes. One from a home learning link waits 7 days, and they are signed in the next time they open the Lesson Hub on that device."));
     mine.forEach(x => {
       const line = el("div","who-row");
       line.appendChild(el("span","nm", x.display_name + " (" + x.username + ")"));
@@ -4528,7 +4700,9 @@ async function loadResets(){
 }
 async function resetAction(action, username){
   try{
-    const r = await fetch(API + "/api/teacher/" + action, { method:"POST", headers: HJ(), body: JSON.stringify({ username }) });
+    /* by: who pressed it, so the student's own teacher can be told when a
+       colleague answered for them (History, on Passwords). */
+    const r = await fetch(API + "/api/teacher/" + action, { method:"POST", headers: HJ(), body: JSON.stringify({ username, by: meCode }) });
     if (!r.ok){
       /* Nearly always the five minutes running out between the request
          appearing and Approve being pressed. Without this the row simply
@@ -5004,8 +5178,25 @@ let lessonKind = "lessons";
 /* Kept for as long as the page is open. Reloading the page starts again,
    and every screen has a refresh button for when something has changed. */
 let catLoaded = false;
+let catFresh = null, copyUsed = false;
 async function loadCatalogue(force){
   if (catLoaded && !force) return;
+  /* Not forced (forced means something was just saved and has to be read
+     back): answer from this tab's copy now, fetch behind it, and redraw the
+     screen that is up when the real one arrives. */
+  /* Once per page load only: after that, an unforced call comes from
+     something just saved (catPost), which must read the real one back. */
+  if (!force && !catLoaded && !catFresh && !copyUsed && catalogueFromCopy()){
+    copyUsed = true;
+    catLoaded = true;
+    paintClassTabs();
+    catFresh = fetchCatalogue().then(() => {
+      if (window.lessonOrder) window.lessonOrder.sortUnits(cat.units);
+      paintClassTabs();
+      window.dispatchEvent(new Event("hubcatalogue"));
+    }).catch(() => {}).finally(() => { catFresh = null; });
+    return;
+  }
   await fetchCatalogue();
   /* Sorted here, once, for both ways in. Every tile, heading and list on the
      console reads the units in the order this list holds them. */
@@ -5014,7 +5205,8 @@ async function loadCatalogue(force){
   paintClassTabs();
 }
 async function fetchCatalogue(){
-  fileLessons = [];
+  /* fileLessons is replaced below, not emptied here: emptied first, every
+     title on screen read as its id while a refresh was on its way. */
   /* No server, so lessons/index.json is the whole catalogue. It already
      says which year and unit every lesson belongs to, which is exactly the
      shape the hub files them in. */
@@ -5062,16 +5254,39 @@ async function fetchCatalogue(){
     ({ id: l.id, title: l.title || l.id, unit: l.unit || "", fromDb: true }));
   cat = catalog;
   assigns = cat.assignments || [];
+  /* Kept for this tab, so the next visit or refresh can draw at once (see
+     loadCatalogue). Too big to keep is fine: it just loads the slow way. */
+  try{ sessionStorage.setItem(CAT_COPY, JSON.stringify({ catalog, titles, at: Date.now() })); }catch(e){}
+}
+const CAT_COPY = "hub_cat_copy";
+/* The last catalogue this tab saw. Lessons, assessments and Home were all
+   waiting on two round trips to Vercel before drawing anything; with this
+   they draw from the copy and are drawn again when the fresh one lands. */
+function catalogueFromCopy(){
+  if (OFFLINE) return false;
+  let copy = null;
+  try{ copy = JSON.parse(sessionStorage.getItem(CAT_COPY) || "null"); }catch(e){}
+  if (!copy || !copy.catalog || Date.now() - (copy.at || 0) > 12 * 3600000) return false;
+  fileLessons = ((copy.titles && copy.titles.lessons) || []).map(l =>
+    ({ id: l.id, title: l.title || l.id, unit: l.unit || "", fromDb: true }));
+  cat = copy.catalog;
+  assigns = cat.assignments || [];
+  if (window.lessonOrder) window.lessonOrder.sortUnits(cat.units);
+  return true;
 }
 const catOf = (id) => (cat.lessons || []).find(l => l.lesson_id === id) || { unit: "", published: 0, position: 0, version_of: "" };
 /* The way into a lesson's work, which is what the button on its card is for.
-   A practical is marked by hand, so it opens on the work. A test and home
-   learning mark themselves, so what a teacher wants first is the whole class
-   at once, and they open on the mark book. A lesson is looked at. */
+   A practical is marked by hand, so it opens on the work. A test
+   marks itself, so what a teacher wants first is the whole class at once,
+   and it opens on the mark book. Home learning opens on View work, which
+   for it is the class as cards (19.5). A lesson is looked at. */
 const workWay = (id) => {
   const l = catOf(id);
   if (l.practical) return { label:"Mark work", tab:"" };
-  if (l.assessment || kindOf(l) === "homework") return { label:"Mark book", tab:"markbook" };
+  /* Home learning that is only a Revision task has no marks to open on:
+     what there is to see is what each student made, on the View work tab. */
+  if (l.revision) return { label:"View work", tab:"glance" };
+  if (l.assessment) return { label:"Mark book", tab:"markbook" };
   return { label:"View work", tab:"" };
 };
 const titleOf = (id) => { const l = fileLessons.find(x => x.id === id); return l ? l.title : id; };
@@ -5180,6 +5395,18 @@ function openUnit(name, kind){
 /* A lesson on its class's lessons page, picked out: the class named, the
    catalogue there, the unit and the part it is filed under, then the card
    glows. Used by a student's profile. */
+/* hubMotion.glow, or the bare class where a browser still holds a motion.js
+   from before glow existed: one such copy threw inside View lesson and
+   dropped the teacher on the class page instead. */
+window.hubGlow = window.hubGlow || function(el, since){
+  if (!el) return;
+  if (window.hubMotion && hubMotion.glow) return hubMotion.glow(el, since);
+  since = Math.max(0, since || 0);
+  if (since >= 3000) return;
+  el.style.animationDelay = since ? -since + "ms" : "";
+  el.classList.remove("jump-found"); void el.offsetWidth; el.classList.add("jump-found");
+  setTimeout(() => { el.classList.remove("jump-found"); el.style.animationDelay = ""; }, 3100 - since);
+};
 let flashLesson = "", flashUntil = 0;
 async function showLessonInClass(group, id){
   try{
@@ -5190,7 +5417,11 @@ async function showLessonInClass(group, id){
     /* opened on the shelf it is on, or there would be no card to pick out */
     openUnit(l.unit || "", kindOf(l));
     if (partsOfUnit().length) openPart(l.subunit || "");
-  }catch(e){ openClass(group); }
+  }catch(e){
+    /* said out loud: falling back to the class in silence hid why it failed */
+    console.error("View lesson could not open " + id + " for " + group, e);
+    openClass(group);
+  }
 }
 /* The grid is drawn twice on the way in (again once the padlocks arrive),
    so the glow is put back on the new card until its time is up. */
@@ -5200,13 +5431,10 @@ function flashCard(){
   const card = document.querySelector('#lessonGrid .lessonpill[data-lesson="' + CSS.escape(flashLesson) + '"]');
   if (!card) return;
   if (!flashUntil){
-    flashUntil = Date.now() + 2300;
+    flashUntil = Date.now() + 3000;
     card.scrollIntoView({ block:"center", behavior:"smooth" });
   }
-  card.classList.remove("jump-found");
-  void card.offsetWidth;
-  card.classList.add("jump-found");
-  card.addEventListener("animationend", () => card.classList.remove("jump-found"), { once:true });
+  hubGlow(card, 3000 - (flashUntil - Date.now()));
 }
 
 /* One part of a unit, or everything filed against the whole of it. */
@@ -5442,6 +5670,10 @@ function paintLessonGrid(){
     const closed = live && a && a.close_on && a.close_on < ymd(new Date());
     const card = el("div","lessonpill");
     card.dataset.lesson = l.lesson_id;
+    /* for the Manage panel's slim column, which greys closed lessons, folds
+       drafts away and puts them back in this order when it shuts */
+    card.dataset.state = scheduled ? "scheduled" : closed ? "closed" : live ? "open" : "draft";
+    card.dataset.order = String(grid.children.length);
     const head = el("div","lp-head");
     head.appendChild(el("b","", titleOf(l.lesson_id)));
     /* The pill shows its state, and swaps to the date when pointed at —
@@ -5514,6 +5746,15 @@ function paintLessonGrid(){
        since none of its pages lock, so it has no Manage at all. It had Cover
        details in that place until 17.8.4. */
     if (!cover && (live || !homework)) acts.appendChild(man);
+    /* With the Manage panel open the cards are a skinny column of titles,
+       and the card itself is how another lesson is picked. */
+    if (!cover && !homework){
+      card.addEventListener("click", (e) => {
+        if (!$("lessonsView").classList.contains("mg-open")) return;
+        if (e.target.closest("button, a, .menu") || l.lesson_id === lessonId) return;
+        manageLesson(l.lesson_id);
+      });
+    }
     /* View work is its own button, unless the screen is too narrow for four */
     const extras = [["Edit in the builder", () => editLesson(l.lesson_id)],
                     ["Download lesson JSON", () => downloadLessonJson(l.lesson_id)],
@@ -5532,6 +5773,7 @@ function paintLessonGrid(){
     card.appendChild(acts);
     grid.appendChild(card);
   });
+  markManagedCard();
   flashCard();
 }
 
@@ -5541,9 +5783,12 @@ function paintLessonGrid(){
 
 /* The lesson's file, saved straight to the teacher's computer: the same
    JSON the builder's Import a lesson takes back in. */
+/* A downloaded lesson carries its own id first, so Update from files can
+   tell which lesson a file is even after it has been renamed. */
+const lessonFileWithId = (id, data) => Object.assign({ id: id }, data, { id: id });
 async function downloadLessonJson(id){
   try{
-    const data = await fetchLesson(id);
+    const data = lessonFileWithId(id, await fetchLesson(id));
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type:"application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = id + ".json";
@@ -5863,13 +6108,22 @@ function arborInstructions(id){
   const lines = ["Your home learning is on the Computing Lesson Hub.", "",
                  "1. Click this link:", homeLearningLink(id),
                  "2. Sign in with your username and password if it asks you to.",
-                 "3. Your home learning will open. Do every task, then press Hand in."];
+                 "3. Your home learning will open."];
   const later = a && a.release_at && a.release_at > new Date().toISOString();
   if (later || (a && a.close_on)) lines.push("");
   if (later) lines.push("It opens on " + longDate(localDay(a.release_at)) + " at " + hhmm(a.release_at) + ".");
-  if (a && a.close_on) lines.push("Complete it by " + longDate(a.close_on) + ".");
+  /* It closes at midnight the day before, but students can still finish it
+     after that, so the line names the lesson it is due for: work done that
+     morning or in the lesson is late, and that is what a teacher looks for. */
+  if (a && a.close_on){
+    const due = lessonAfter(new Date(a.close_on + "T23:59:59"));
+    lines.push(due ? "The deadline is your lesson on " + longDate(ymd(due.date)) + "."
+                   : "Complete it by " + longDate(a.close_on) + ".");
+  }
   return lines.join("\n");
 }
+/* Arbor's home learning needs a title as well as the instructions. */
+const arborTitle = (id) => "Computing: " + titleOf(id);
 /* The same words as a web page, with the address made a real link. Arbor's
    message box is a rich text editor: pasting plain text there leaves the
    address as words nobody can click, and it only becomes a link when the
@@ -5896,7 +6150,9 @@ async function copyLinked(text){
   }
   await navigator.clipboard.writeText(text);
 }
-function sharePopup(id, justPublished){
+async function sharePopup(id, justPublished){
+  /* The deadline line names the class's lesson, so the timetable has to be in. */
+  await timetableReady();
   const a = assignOf(id);
   const later = a && a.release_at && a.release_at > new Date().toISOString();
   openModal(box => {
@@ -5904,6 +6160,26 @@ function sharePopup(id, justPublished){
     box.appendChild(el("p","modal-text",
       later ? "The link will open for " + cls + " from " + niceDate(a.release_at) + " at " + hhmm(a.release_at) + "."
       : "Now tell " + cls + " about it. The link takes them straight to it, signing in first if they need to."));
+    const titleRow = el("div","sharetitle");
+    const titleIn = el("input");
+    titleIn.readOnly = true;
+    titleIn.value = arborTitle(id);
+    titleIn.setAttribute("aria-label", "Title for Arbor");
+    const copyTitle = el("button","sharetitle-copy");
+    copyTitle.type = "button";
+    copyTitle.title = "Copy the title";
+    copyTitle.setAttribute("aria-label", "Copy the title");
+    const copyIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    copyTitle.innerHTML = copyIcon;
+    copyTitle.addEventListener("click", async () => {
+      try{
+        await navigator.clipboard.writeText(titleIn.value);
+        copyTitle.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+        setTimeout(() => { copyTitle.innerHTML = copyIcon; }, 1500);
+      }catch(e){ titleIn.focus(); titleIn.select(); }
+    });
+    titleRow.appendChild(titleIn); titleRow.appendChild(copyTitle);
+    box.appendChild(titleRow);
     /* What is about to be copied, and the way to get it if a school has
        switched off the clipboard for scripts: it is ready to select. */
     const words = el("textarea","sharewords");
@@ -6166,7 +6442,20 @@ function lastManaged(){ try{ return sessionStorage.getItem("hub_manage") || ""; 
 async function manageLesson(id){
   lessonId = id;
   workCache = { key: "", rows: [], t: 0 };
-  openModal(box => {                       // something to look at while it loads
+  mgPick = -1;
+  if (managePanelHere()){
+    /* The panel opens straight away with a wait in it, as the pop-up does,
+       and the lesson fills it once it has arrived. Already open, it is
+       another lesson picked from the column, so only what is in it changes. */
+    lessonJson = null;
+    const switching = !$("manageView").hidden;
+    $("mgTitle").textContent = titleOf(id);
+    $("mgMain").innerHTML = ""; $("mgSide").innerHTML = "";
+    $("mgMain").appendChild(waiting("Loading the lesson", true));
+    if (!switching) openManagePanel();
+    markManagedCard();
+    rememberManaging(id);
+  } else openModal(box => {                // something to look at while it loads
     box.classList.add("wide");
     modalTitle(box, titleOf(id));
     box.appendChild(waiting("Loading the lesson", true));
@@ -6176,6 +6465,11 @@ async function manageLesson(id){
     await refreshRelease();
     openManage();
   }catch(e){
+    if (managePanelHere()){
+      $("mgMain").innerHTML = "";
+      $("mgMain").appendChild(el("p","hint","Could not open that lesson. " + e.message));
+      return;
+    }
     openModal(box => {
       modalTitle(box, "Could not open that lesson");
       box.appendChild(el("p","modal-text", e.message));
@@ -6186,12 +6480,33 @@ async function manageLesson(id){
   }
 }
 function openManage(){
+  if (managePanelHere()){
+    /* Everything that reopens Manage after a pop-up (Who has done it,
+       Publish, Unpublish) lands here, so the panel is simply redrawn under
+       whatever closed. */
+    const main = $("mgMain");
+    main.innerHTML = "";
+    $("mgTitle").textContent = titleOf(lessonId);
+    fillManage(main);
+    if ($("manageView").hidden) openManagePanel();
+    mgArrive($("mgBody"));
+    markManagedCard();
+    rememberManaging(lessonId);
+    paintManageSide();
+    return;
+  }
   openModal(box => {
     box.classList.add("wide");
     modalTitle(box, titleOf(lessonId));
     const x = el("button","btn-ghost iconbtn modal-x","\u2715"); x.title = "Close";
     x.addEventListener("click", closeModal);
     box.appendChild(x);
+    fillManage(box);
+  });
+}
+/* What Manage holds, the same in the pop-up and on the page. */
+function fillManage(box){
+  {
     /* First, because it is the thing a teacher opens Manage for once the
        class has handed in. */
     if (lessonJson && lessonJson.assessment){
@@ -6254,6 +6569,293 @@ function openManage(){
        push this off the bottom again. */
     const foot = el("div","modal-foot"); foot.id = "summaryFoot"; box.appendChild(foot);
     paintTasks();
+  }
+}
+
+/* ---------- Manage as a panel (trial) ----------
+   Off unless a teacher turns it on in Settings, and per device, so trying
+   it changes nothing for anyone else. The pacing on the left of the panel
+   and a preview of one task beside it: the last task opened, until a row is
+   picked. Where each student has got to was tried here and taken out: it
+   needed every student's work fetched before it could say anything, and
+   the wait was worse than not knowing. */
+function managePageOn(){
+  try{ return !!((JSON.parse(localStorage.getItem("hub_prefs") || "{}").ui || {}).managePage); }
+  catch(e){ return false; }
+}
+function managePanelHere(){
+  /* The panel lives on a class's lessons screen. Manage opened from anywhere
+     else (Home's Live now) is still the pop-up, because there is no column
+     of lessons there to sit beside. */
+  return managePageOn() && !$("lessonsView").hidden;
+}
+let mgPick = -1;           // the task a teacher picked; -1 is the last one opened
+function mgShown(){
+  if (mgPick >= 0) return mgPick;
+  /* where the teacher has paced the class to: the task before the first lock */
+  const n = lessonJson ? lessonJson.blocks.length : 0;
+  for (let i = 0; i < n; i++) if (locks.has(i)) return Math.max(i - 1, 0);
+  return 0;
+}
+/* Movement here is the Web Animations API, as in motion.js: style.css stops
+   every CSS transition on a machine with Windows animation effects off,
+   which is every machine in school. Settings > Reduce animation still
+   turns it all off. */
+const MG_EASE = "cubic-bezier(.16, 1, .3, 1)";
+function mgMoves(){ return document.documentElement.dataset.motion !== "less"; }
+function mgAnim(node, frames, ms, ease){
+  if (!node || !node.animate || !mgMoves()) return null;
+  try{ return node.animate(frames, { duration: ms, easing: ease || MG_EASE }); }catch(e){ return null; }
+}
+/* A finish that happens whether or not the animation gets to run: a tab
+   that is not being drawn holds its animations still, and something waiting
+   on one would never happen. */
+function mgThen(anim, ms, fn){
+  let done = false;
+  const once = () => { if (!done){ done = true; fn(); } };
+  if (anim){ anim.onfinish = once; setTimeout(once, ms + 80); } else once();
+}
+function mgArrive(node){
+  mgAnim(node, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 260);
+}
+/* Each lesson card glides from where it was to where it lands: measured
+   before the layout changes and played back from there (first, last,
+   invert, play). Width and height are animated rather than scaled, so the
+   words in a card are never squashed on the way. */
+function mgCardRects(){
+  return [...document.querySelectorAll("#lessonGrid .lessonpill")].map(c => [c, c.getBoundingClientRect()]);
+}
+function mgGlide(before){
+  before.forEach(([c, r]) => {
+    const n = c.getBoundingClientRect();
+    if (!n.width || !r.width) return;
+    mgAnim(c, [{ transform: "translate(" + (r.left - n.left) + "px," + (r.top - n.top) + "px)",
+                 width: r.width + "px", height: r.height + "px", overflow: "hidden" },
+               { transform: "none", width: n.width + "px", height: n.height + "px", overflow: "hidden" }], 380);
+  });
+}
+function openManagePanel(){
+  const view = $("lessonsView"), panel = $("manageView");
+  const before = mgCardRects();
+  view.classList.add("mg-open");
+  panel.hidden = false;
+  mgFoldDrafts(true);
+  mgGlide(before);
+  /* the preview is scaled to its column, which is still growing */
+  mgThen(mgAnim(panel, [{ opacity: 0, transform: "translateX(32px)" }, { opacity: 1, transform: "none" }], 380),
+         380, fitManageFrame);
+}
+function shutManagePanel(quick){
+  const view = $("lessonsView"), panel = $("manageView");
+  if (!panel || panel.hidden) return;
+  mgFullShut(true);
+  forgetManaging();
+  const a = quick ? null : mgAnim(panel, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(32px)" }],
+                                  180, "cubic-bezier(.4, 0, 1, 1)");
+  mgThen(a, 180, () => {
+    const before = quick ? [] : mgCardRects();
+    view.classList.remove("mg-open");
+    panel.hidden = true;
+    $("mgMain").innerHTML = ""; $("mgSide").innerHTML = "";
+    markManagedCard();          // unfolds the drafts, now the panel is hidden
+    mgGlide(before);
+  });
+}
+/* The lesson open in the panel is picked out in the column. Called after
+   every repaint of the lessons, so it is also where the drafts are folded. */
+function markManagedCard(){
+  const open = !$("manageView").hidden;
+  mgFoldDrafts(open);
+  document.querySelectorAll("#lessonGrid .lessonpill").forEach(c =>
+    c.classList.toggle("mg-current", open && c.dataset.lesson === lessonId));
+  /* a draft being managed is not hidden in a folded list */
+  const cur = document.querySelector("#lessonGrid .mg-drafts .mg-current");
+  if (cur) cur.closest("details").open = true;
+}
+/* In the slim column the drafts go under one folded Drafts line at the
+   bottom, since nobody is pacing a lesson the class cannot see yet. The
+   cards themselves move, and go back in their old order when the panel
+   shuts, so the grid is never drawn twice. */
+function mgFoldDrafts(on){
+  const grid = document.querySelector("#lessonGrid .lessongrid"); if (!grid) return;
+  let fold = grid.querySelector(":scope > details.mg-drafts");
+  if (!on){
+    if (!fold) return;
+    fold.querySelectorAll(".lessonpill").forEach(c => grid.appendChild(c));
+    fold.remove();
+    [...grid.children].sort((x, y) => (+x.dataset.order) - (+y.dataset.order)).forEach(c => grid.appendChild(c));
+    return;
+  }
+  const drafts = [...grid.querySelectorAll(":scope > .lessonpill[data-state=draft]")];
+  if (!drafts.length && !fold) return;
+  if (!fold){
+    fold = document.createElement("details");
+    fold.className = "mg-drafts";
+    fold.appendChild(document.createElement("summary"));
+    grid.appendChild(fold);
+  }
+  drafts.forEach(c => fold.appendChild(c));
+  fold.querySelector("summary").textContent = "Drafts (" + fold.querySelectorAll(".lessonpill").length + ")";
+}
+function paintManageSide(){
+  const side = $("mgSide"); if (!side || !lessonJson) return;
+  const i = mgShown(), b = lessonJson.blocks[i];
+  if (!b){ side.innerHTML = ""; return; }
+  let frameBox = side.querySelector(".mg-frame");
+  const head = side.querySelector(".mg-head") || el("div","mg-head");
+  head.innerHTML = "";
+  head.appendChild(el("b","", "Task " + (i + 1) + " · " + stepTitle(b, i)));
+  head.appendChild(el("span","sub", mgPick >= 0 ? "Picked from the list" : "The last task opened"));
+  if (!frameBox){
+    side.innerHTML = "";
+    side.appendChild(head);
+    frameBox = el("div","mg-frame");
+    const f = document.createElement("iframe");
+    f.title = "Preview of this task"; f.tabIndex = -1;
+    /* drawn at the size of the screen and scaled to the column in fitManageFrame */
+    /* A thumbnail has no use for the preview's own way out. Full screen it
+       is the way out, top right where the button that opened it was, and
+       pressing it shrinks the preview back (lesson.html). Same origin, so it
+       can be reached in. */
+    f.addEventListener("load", () => {
+      try{
+        const d = f.contentDocument;
+        const s = d.createElement("style");
+        s.textContent = "html:not(.mg-in-full) .viewbar{display:none !important}";
+        d.head.appendChild(s);
+      }catch(e){}
+      f.dataset.ready = "1";
+      mgAnim(f, [{ opacity: 0 }, { opacity: 1 }], 220, "ease-out");
+      /* a task picked while it was still loading */
+      if (f.dataset.want){ const w = parseInt(f.dataset.want, 10); delete f.dataset.want; mgShowTask(f, w); }
+    });
+    frameBox.appendChild(f);
+    /* Full screen grows this same frame over the page, so the lesson in it
+       is never loaded twice. */
+    const fs = el("button","btn-ghost iconbtn mg-fs");
+    fs.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" ' +
+                   'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    fs.type = "button"; fs.title = "Full screen"; fs.setAttribute("aria-label", "Show the preview full screen");
+    fs.addEventListener("click", mgFullOpen);
+    frameBox.appendChild(fs);
+    /* the small preview itself is a way in too; full screen it is the lesson,
+       and its clicks belong to the lesson */
+    frameBox.addEventListener("click", () => { if (!frameBox.classList.contains("mg-full")) mgFullOpen(); });
+    side.appendChild(frameBox);
+    if (!fitManageFrame.wired){
+      window.addEventListener("resize", fitManageFrame);
+      document.addEventListener("keydown", e => { if (e.key === "Escape") mgFullShut(false); });
+      fitManageFrame.wired = true;
+    }
+  }
+  mgShowTask(frameBox.querySelector("iframe"), i);
+  fitManageFrame();
+}
+/* Picking another task turns the page inside the lesson that is already
+   loaded, which is instant; loading lesson.html again for every row clicked
+   showed its loading screen every time. Only a new lesson loads. */
+function mgShowTask(f, i){
+  const w = f.contentWindow;
+  if (f.dataset.lesson === lessonId && f.dataset.ready && w && typeof w.showStep === "function"){
+    if (f.dataset.step === String(i)) return;
+    try{
+      w.showStep(i);
+      w.scrollTo(0, 0);
+      f.dataset.step = String(i);
+      mgAnim(f, [{ opacity: .4 }, { opacity: 1 }], 200, "ease-out");
+      return;
+    }catch(e){ /* falls through to loading it */ }
+  }
+  if (f.dataset.lesson === lessonId && !f.dataset.ready){
+    if (f.dataset.step !== String(i)) f.dataset.want = String(i);
+    return;
+  }
+  f.dataset.lesson = lessonId; f.dataset.step = String(i);
+  delete f.dataset.ready;
+  f.src = "lesson.html?id=" + encodeURIComponent(lessonId) + "&preview=" + i;
+}
+/* The small preview is the lesson drawn at the size and shape of this
+   screen, shrunk to fit the column. That is so full screen is the very same
+   picture at full size: growing and shrinking is then one even zoom, with
+   nothing in the lesson laid out again part way through. Drawn at any other
+   size, the lesson rearranged itself mid-zoom and snapped at the end. */
+function fitManageFrame(){
+  const box = document.querySelector("#mgSide .mg-frame"); if (!box) return;
+  const f = box.querySelector("iframe");
+  const vw = innerWidth, vh = innerHeight;
+  f.style.width = vw + "px"; f.style.height = vh + "px";
+  if (box.classList.contains("mg-full")){
+    box.style.aspectRatio = "";
+    f.style.transform = "none";
+    return;
+  }
+  box.style.aspectRatio = vw + " / " + vh;
+  const w = box.clientWidth; if (!w) return;
+  f.style.transform = "scale(" + (w / vw) + ")";
+}
+/* Where the small preview sits, as the transform that puts the full screen
+   frame there. One scale for both directions, because the two are the same
+   shape, and the corner rounded by the amount that looks like 12px once it
+   is shrunk. */
+function mgSmallAt(r){
+  const k = r.width / innerWidth;
+  return { transformOrigin: "0 0", borderRadius: (12 / k) + "px",
+           transform: "translate(" + r.left + "px," + r.top + "px) scale(" + k + ")" };
+}
+/* even rather than snappy: a sharp start covered most of the screen in the
+   first moments and read as a jump */
+const MG_ZOOM = "cubic-bezier(.4, 0, .2, 1)";
+const MG_ZOOM_MS = 220;
+/* Full screen grows the preview out of its place in the panel to cover the
+   page, and shrinks it back. The frame itself moves, by position:fixed, and
+   is never taken out of the page: moving an iframe in the page reloads it. */
+function mgFullOpen(){
+  const box = document.querySelector("#mgSide .mg-frame");
+  if (!box || box.classList.contains("mg-full")) return;
+  /* A transform still running on anything around it (the panel sliding in)
+     makes position:fixed measure from that instead of the screen, and full
+     screen would only fill the panel. So whatever is moving finishes first. */
+  for (let n = box.parentElement; n; n = n.parentElement)
+    if (n.getAnimations) n.getAnimations().forEach(x => x.finish());
+  const r = box.getBoundingClientRect();
+  const hold = el("div","mg-frame-hold"); hold.style.height = r.height + "px";
+  box.parentNode.insertBefore(hold, box);
+  box.classList.add("mg-full");
+  document.documentElement.classList.add("mg-full-on");
+  fitManageFrame();
+  /* Exit preview is in place before it starts to grow, fading in as it
+     does, so it is already there when the preview reaches full size rather
+     than appearing with a jolt afterwards. */
+  mgFrameFull(box, true);
+  mgAnim(box, [mgSmallAt(r), { transformOrigin: "0 0", borderRadius: "0px", transform: "none" }], MG_ZOOM_MS, MG_ZOOM);
+}
+/* Shows or hides the lesson's own Exit preview. Faded by the Web Animations
+   API from out here, since the lesson page's stylesheet stops CSS
+   animation on a school machine just as the console's does. */
+function mgFrameFull(box, on){
+  let d, bar;
+  try{ d = box.querySelector("iframe").contentDocument; bar = d.querySelector(".viewbar"); }catch(e){ return; }
+  if (on){
+    d.documentElement.classList.add("mg-in-full");
+    mgAnim(bar, [{ opacity: 0 }, { opacity: 1 }], MG_ZOOM_MS, "ease-out");
+    return;
+  }
+  mgThen(mgAnim(bar, [{ opacity: 1 }, { opacity: 0 }], 90, "ease-in"), 90,
+         () => d.documentElement.classList.remove("mg-in-full"));
+}
+function mgFullShut(quick){
+  const box = document.querySelector("#mgSide .mg-frame");
+  if (!box || !box.classList.contains("mg-full")) return;
+  const hold = box.parentNode.querySelector(".mg-frame-hold");
+  const r = hold ? hold.getBoundingClientRect() : null;
+  mgFrameFull(box, false);        // fades straight away, ahead of the shrink
+  const a = (quick || !r) ? null :
+    mgAnim(box, [{ transformOrigin: "0 0", borderRadius: "0px", transform: "none" }, mgSmallAt(r)], MG_ZOOM_MS, MG_ZOOM);
+  mgThen(a, MG_ZOOM_MS, () => {
+    box.classList.remove("mg-full");
+    document.documentElement.classList.remove("mg-full-on");
+    if (hold) hold.remove();
+    fitManageFrame();
   });
 }
 async function refreshRelease(){
@@ -6341,6 +6943,15 @@ function paintTasks(){
     const row = el("div","taskrow" + (open ? "" : " shut"));
     row.appendChild(el("span","tn", (i+1) + "."));
     const t = el("span","", stepTitle(b, i)); t.style.flex = "1"; row.appendChild(t);
+    if (managePageOn() && $("taskList").closest("#manageView")){
+      /* Picking the row shows it on the right. The row is the button, so
+         the lock and the rest stop their clicks reaching it. */
+      row.classList.add("mg-pickable");
+      if (i === mgShown()) row.classList.add("mg-picked");
+      row.tabIndex = 0;
+      row.addEventListener("click", e => { if (e.target.closest(".taskbtns")) return; mgPick = i; paintTasks(); paintManageSide(); });
+      row.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === row){ mgPick = i; paintTasks(); paintManageSide(); } });
+    }
     row.appendChild(el("span","statechip " + (open ? "open" : "shut"), open ? "Open" : "Locked"));
     const btns = el("span","taskbtns");
     const canLock = canLockPages();
@@ -6519,89 +7130,384 @@ async function whoFinished(backToManage){
 let pwPoll = null, pwStop = 0, pwFrom = "classesView";
 function showPwView(){
   pwFrom = VIEWS.find(v => !$(v).hidden) || "classesView";
+  /* What was new on the last visit has been seen, and the fold starts shut
+     on every visit, the new ones included. */
+  pwNewNow = []; closePwHistory();
   show("pwView");
   startPwPolling();
 }
 on("pwBtn", "click", showPwView);
-on("backFromPw", "click", () => { stopPwPolling(); show(pwFrom); });
+on("backFromPw", "click", () => { stopPwPolling(); closePwHistory(); show(pwFrom); });
 on("pwRefresh", "click", startPwPolling);
 function startPwPolling(){
   clearInterval(pwPoll);
   $("pwRefresh").hidden = true;
   pwStop = Date.now() + 60000;
-  loadResetQueue();
+  loadResetQueue(true);
   pwPoll = setInterval(() => {
     if (Date.now() > pwStop){ stopPwPolling(true); return; }
     loadResetQueue();
   }, 5000);
-  $("pwPollMsg").textContent = "Checking every 5 seconds\u2026";
+  pwLive("on");
 }
 function stopPwPolling(showRefresh){
   clearInterval(pwPoll); pwPoll = null;
   if (showRefresh){
     $("pwRefresh").hidden = false;
-    $("pwPollMsg").textContent = "Stopped checking, press Refresh to look again.";
+    pwLive("off");
   }
 }
-async function loadResetQueue(){
+/* The list is drawn again every five seconds, and nearly always nothing in
+   it has changed. Thrown away and rebuilt each time, the students flashed
+   and whatever was under the pointer lost its hover. So the new list is
+   built off the page and only swapped in when it says something different
+   from the last one drawn. force is for after Approve, Deny or Let them
+   back in, where a button left saying "…" has to be drawn again even if the
+   answer did not change anything. */
+let pwListHtml = null;
+async function loadResetQueue(force){
   try{
     const r = await fetch(API + "/api/teacher/resets", { headers: H(), cache: "no-store" });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not load requests.");
-    const list = d.requests || [];
-    const locked = d.lockouts || [];
+    const isMine = (x) => !!myClasses([{ name: x.group_name || "" }]).length;
+    const allAsks = d.requests || [], allLocked = d.lockouts || [];
+    const list = allAsks.filter(isMine), locked = allLocked.filter(isMine);
+    const otherAsks = allAsks.filter(x => !isMine(x)), otherLocked = allLocked.filter(x => !isMine(x));
+    /* Only this teacher's own students count on the badge. Another teacher's
+       request is theirs to approve, and a number that never went down because
+       of someone else's class taught everyone to ignore it. */
     $("pwCount").textContent = list.length + locked.length;
     $("pwCount").hidden = !(list.length + locked.length);
-    const box = $("pwList"); box.innerHTML = "";
-    /* First, because a child locked out is sat there doing nothing until a
-       teacher presses this. Shown only while somebody is. */
+    const box = document.createElement("div");
+    const inLessonFirst = (rows) => rows.filter(x => !x.home).concat(rows.filter(x => x.home));
+    /* What has been decided for this teacher's students, theirs included.
+       Only somebody else's decision is ever news; Admin has no students of
+       its own, so for Admin nothing is. */
+    const decided = (d.history || []).filter(isMine);
+    const byOthers = meCode ? decided.filter(x => x.by !== meCode) : [];
+    paintPwNotice(list, byOthers);
+    /* Locked out first, because a child locked out is sat there doing nothing
+       until a teacher presses this. Shown only while somebody is. */
     if (locked.length){
-      box.appendChild(el("b","","Locked out of signing in"));
-      box.appendChild(el("p","hint","Too many wrong passwords. Letting them back in keeps their password as it is; if they have forgotten it, they can press Forgot password."));
-      locked.forEach(x => {
-        const line = el("div","who-row");
-        const mins = Math.max(1, Math.ceil(x.left / 60000));
-        line.appendChild(el("span","nm", x.display_name + " · " + x.username + (x.group_name ? " · " + x.group_name : "")));
-        line.appendChild(el("span","st no", x.fails + " wrong tries · " + mins + " minute" + (mins === 1 ? "" : "s") + " left"));
-        const go = el("button","btn-primary","Let them back in");
-        go.addEventListener("click", async () => {
-          go.disabled = true; go.textContent = "…";
-          try{
-            const r2 = await fetch(API + "/api/teacher/unlock-signin", { method:"POST", headers: HJ(),
-              body: JSON.stringify({ username: x.username }) });
-            if (!r2.ok) throw new Error();
-          }catch(e){ go.disabled = false; go.textContent = "Try again"; return; }
-          loadResetQueue();
-        });
-        line.appendChild(go);
-        box.appendChild(line);
-      });
-      if (list.length) box.appendChild(el("b","","Password help requested"));
+      box.appendChild(pwHead("Locked out", locked.length));
+      box.appendChild(pwCard(locked.map(lockRow)));
     }
-    if (!list.length){
-      if (!locked.length) box.appendChild(el("p","hint","Nothing waiting. Requests appear here within a few seconds of a student asking, and go again 5 minutes later."));
-      return;
+    /* History is a small button on this line rather than a section of its
+       own: it is looked at now and then, and the requests are the work. */
+    pwHist = { rows: decided, byOthers, days: d.historyDays || 3 };
+    const headRow = el("div","pwhead-row");
+    headRow.appendChild(pwHead("Waiting for you", list.length));
+    /* Always there, empty or not, so it is always in the same place to look. */
+    headRow.appendChild(pwHistButton());
+    box.appendChild(headRow);
+    if (list.length) box.appendChild(pwCard(inLessonFirst(list).map(resetRow)));
+    else {
+      const empty = el("div","pwcard pwempty");
+      empty.appendChild(el("span","pwempty-mark","✓"));
+      const words = el("div","");
+      words.appendChild(el("b","","Nothing waiting"));
+      words.appendChild(el("small","","Lesson requests last 5 minutes. Home Learning requests last " + (d.homeDays || 7) + " days."));
+      empty.appendChild(words);
+      box.appendChild(empty);
     }
-    list.forEach(x => {
-      const line = el("div","who-row");
-      line.appendChild(el("span","nm", x.display_name + " \u00b7 " + x.username + (x.group_name ? " \u00b7 " + x.group_name : "")));
-      line.appendChild(el("span","st " + (x.hasNewPassword ? "yes" : "no"),
-        x.hasNewPassword ? "New password ready" : "Waiting"));
-      const yes = el("button","btn-primary","Approve");
-      const no = el("button","btn-ghost","Deny"); no.style.marginLeft = "8px";
-      yes.addEventListener("click", async () => { yes.textContent = "\u2026"; await resetAction("approve-reset", x.username); loadResetQueue(); });
-      no.addEventListener("click", async () => { no.textContent = "\u2026"; await resetAction("deny-reset", x.username); loadResetQueue(); });
-      line.appendChild(yes); line.appendChild(no);
-      box.appendChild(line);
-    });
-    if (pwPoll) $("pwPollMsg").textContent = "Checking every 5 seconds…";
+    /* Other teachers' students, folded away. Kept open across the five second
+       repaint once a teacher has opened it, or it would shut under them. */
+    if (otherAsks.length || otherLocked.length){
+      box.appendChild(pwFold("Other teachers' students", otherAsks.length + otherLocked.length,
+        "Their own teacher sees these too. They are here in case you are covering.",
+        otherLocked.map(lockRow).concat(inLessonFirst(otherAsks).map(resetRow)),
+        () => pwOthersOpen, (v) => { pwOthersOpen = v; }));
+    }
+    /* compared with what was built last time, not with the page: icons.js
+       swaps characters for pictures once they are on it */
+    if (force || box.innerHTML !== pwListHtml){
+      pwListHtml = box.innerHTML;
+      $("pwList").replaceChildren(...box.childNodes);
+    }
+    if (pwPopOpen) paintPwPop();
+    pwLive(pwPoll ? "on" : "off");
   }catch(e){
     /* This runs on a timer and off the Approve and Deny buttons, and nothing
        was catching what it threw. The list simply stopped changing, with the
        line above it still promising a check every five seconds. */
-    $("pwPollMsg").textContent = "Could not check for requests just now. Still trying.";
+    pwLive("error");
   }
 }
+let pwOthersOpen = false;
+/* The one line at the top that says whether the list is still being kept up
+   to date, as a dot and a word rather than a sentence. */
+function pwLive(state){
+  const m = $("pwPollMsg");
+  m.dataset.state = state;
+  m.textContent = state === "on" ? "Live" : state === "error" ? "Can't reach the server, still trying" : "Paused";
+  m.title = state === "on" ? "Checking every 5 seconds for a minute" : "";
+}
+function pwHead(text, n){
+  const h = el("h3","pwhead", text);
+  if (n) h.appendChild(el("span","pwn", String(n)));
+  return h;
+}
+function pwCard(rows){
+  const card = el("div","pwcard");
+  rows.forEach(r => card.appendChild(r));
+  return card;
+}
+function pwFold(text, n, note, rows, isOpen, setOpen){
+  const fold = el("details","pwfold");
+  fold.open = isOpen();
+  fold.addEventListener("toggle", () => setOpen(fold.open));
+  const sum = el("summary","", text);
+  sum.appendChild(el("span","pwn quiet", String(n)));
+  fold.appendChild(sum);
+  if (note) fold.appendChild(el("p","pwnote", note));
+  fold.appendChild(pwCard(rows));
+  return fold;
+}
+/* The name, with the class and username under it in small print: the name
+   is what a teacher is looking for. No initials: most students are stored
+   by first name only, and one letter in a circle says nothing. */
+function pwRow(x){
+  const row = el("div","pwrow");
+  const who = el("div","pwwho");
+  who.appendChild(el("b","", x.display_name || x.username));
+  who.appendChild(el("small","", [x.group_name, x.username].filter(Boolean).join(" · ")));
+  row.appendChild(who);
+  const state = el("div","pwstate");
+  row.appendChild(state);
+  return { row, state };
+}
+const pwTag = (kind, text) => el("span","pwtag " + kind, text);
+function lockRow(x){
+  const { row, state } = pwRow(x);
+  const mins = Math.max(1, Math.ceil(x.left / 60000));
+  state.appendChild(pwTag("bad", x.fails + " wrong tries"));
+  state.appendChild(el("span","pwwhen", mins + " min left"));
+  const acts = el("div","pwacts");
+  const go = el("button","btn-primary","Let them back in");
+  go.title = "Keeps their password as it is. If they have forgotten it, they can press Forgot password.";
+  go.addEventListener("click", async () => {
+    go.disabled = true; go.textContent = "…";
+    try{
+      const r2 = await fetch(API + "/api/teacher/unlock-signin", { method:"POST", headers: HJ(),
+        body: JSON.stringify({ username: x.username }) });
+      if (!r2.ok) throw new Error();
+    }catch(e){ go.disabled = false; go.textContent = "Try again"; return; }
+    loadResetQueue(true);
+  });
+  acts.appendChild(go);
+  row.appendChild(acts);
+  return row;
+}
+function resetRow(x){
+  const { row, state } = pwRow(x);
+  if (x.home){
+    state.appendChild(pwTag("home", "For Home Learning"));
+    state.appendChild(el("span","pwwhen", "Asked " + whenSaid(x.reset_req)));
+  } else {
+    state.appendChild(pwTag("now", "In a lesson"));
+  }
+  /* Quietly, because a new iPad is ordinary: the request came from a device
+     that was not one they had signed in on, while they do have one. Worth a
+     word with them before approving, not an alarm. */
+  if (x.otherDevice){
+    const away = el("button","pwaway","i");
+    away.type = "button";
+    away.setAttribute("aria-label","Asked from a different device");
+    away.title = "Asked from a different device";
+    away.addEventListener("click", () => say("Asked from a different device",
+      "This student asked for this reset from home on a device they have not signed in on before, although they have signed in on another one. Check it was them before you approve it."));
+    row.querySelector(".pwwho small").appendChild(away);
+  }
+  const acts = el("div","pwacts");
+  const yes = el("button","btn-primary","Approve");
+  const no = el("button","btn-ghost","Deny");
+  yes.addEventListener("click", async () => { yes.textContent = "…"; await resetAction("approve-reset", x.username); loadResetQueue(true); });
+  no.addEventListener("click", async () => { no.textContent = "…"; await resetAction("deny-reset", x.username); loadResetQueue(true); });
+  acts.appendChild(yes); acts.appendChild(no);
+  row.appendChild(acts);
+  return row;
+}
+/* The database's own UTC time, "YYYY-MM-DD HH:MM:SS", said the way a
+   teacher would: the time if it was today, then yesterday, then the date.
+   Days are counted by the calendar, not by 24 hours, so 4pm yesterday is
+   yesterday at 9am today; rounding copes with the clocks changing. */
+function whenSaid(at){
+  const t = new Date(String(at || "").replace(" ", "T") + "Z");
+  if (isNaN(t)) return "";
+  const now = new Date();
+  const dayOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((dayOf(now) - dayOf(t)) / 86400000);
+  if (days <= 0) return "at " + t.toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" });
+  if (days === 1) return "yesterday";
+  return "on " + t.toLocaleDateString("en-GB", { day:"numeric", month:"short",
+    year: t.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+
+/* ---------- history ----------
+   A colleague covering can approve a request from a student who is not
+   theirs, and the student's own teacher used to have no way of knowing.
+   History lists every request approved or denied for this teacher's
+   students over RESET_LOG_DAYS, their own decisions too, in a small pop-up
+   off a button beside Waiting for you. One somebody else made puts a new
+   count on the button until the pop-up is opened.
+   "Seen" is per browser and per teacher picked: there is one shared key,
+   so the console has no account to remember it against. */
+let pwNewNow = [];        // history ids shown as new on this visit
+const pwSeenKey = () => "hub_pw_answered_seen_" + (meCode || "_all");
+function pwSeenIds(){
+  try{ const a = JSON.parse(localStorage.getItem(pwSeenKey()) || "[]"); return Array.isArray(a) ? a : []; }
+  catch(e){ return []; }
+}
+const pwByName = (code) => (meCode && code === meCode) ? "You" : !code ? "Admin" : (teacherNames[code] || code);
+let pwHist = { rows: [], byOthers: [], days: 3 };
+let pwPopOpen = false;
+const pwUnseen = () => { const seen = pwSeenIds(); return pwHist.byOthers.filter(x => !seen.includes(x.id)); };
+function pwHistButton(){
+  const b = el("button","btn-ghost pwhistbtn","History");
+  b.type = "button";
+  b.setAttribute("aria-haspopup", "dialog");
+  const n = pwUnseen().length;
+  if (n) b.appendChild(el("span","pwn", n + " new"));
+  b.addEventListener("click", () => pwPopOpen ? closePwHistory() : openPwHistory());
+  return b;
+}
+/* Opening it is what counts as seeing it. What was new stays marked as new,
+   above the Older line, until Passwords is next opened. */
+function openPwHistory(){
+  const fresh = pwUnseen().map(x => x.id);
+  if (fresh.length){
+    pwNewNow = pwNewNow.concat(fresh);
+    try{ localStorage.setItem(pwSeenKey(), JSON.stringify(pwSeenIds().concat(fresh).slice(-500))); }catch(e){}
+  }
+  let pop = $("pwPop");
+  if (!pop){
+    pop = el("div","pwpop"); pop.id = "pwPop"; pop.hidden = true;
+    pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "History");
+    document.body.appendChild(pop);
+    document.addEventListener("mousedown", (e) => {
+      if (pwPopOpen && !pop.contains(e.target) && !e.target.closest(".pwhistbtn")) closePwHistory();
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pwPopOpen) closePwHistory(); });
+    addEventListener("resize", placePwPop);
+    addEventListener("scroll", placePwPop, true);
+  }
+  pwPopOpen = true;
+  const pill = document.querySelector(".pwhistbtn .pwn");
+  if (pill) pill.remove();
+  paintPwPop();
+  pop.hidden = false;
+  placePwPop();
+}
+function closePwHistory(){
+  pwPopOpen = false;
+  const pop = $("pwPop");
+  if (pop) pop.hidden = true;
+}
+/* Its top right corner on the button's, so it opens from where it was
+   pressed, then kept on the screen. Fixed rather than in the page, so it
+   follows the button when the page scrolls under it. */
+function placePwPop(){
+  const pop = $("pwPop"), btn = document.querySelector(".pwhistbtn");
+  if (!pwPopOpen || !pop) return;
+  if (!btn || $("pwView").hidden){ closePwHistory(); return; }
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px";
+  pop.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + "px";
+}
+/* Two short lines for a student: who and what happened, then who did it and
+   when. Repainted with the list every five seconds while open, keeping
+   its place. */
+function paintPwPop(){
+  const pop = $("pwPop");
+  if (!pop) return;
+  const keep = pop.querySelector(".pwpop-list");
+  const scrolled = keep ? keep.scrollTop : 0;
+  pop.innerHTML = "";
+  const top = el("div","pwpop-top");
+  top.appendChild(el("b","","History"));
+  top.appendChild(el("span","pwpop-days","Last " + pwHist.days + " days"));
+  const x = el("button","pwpop-x","\u00d7"); x.type = "button"; x.title = "Close"; x.setAttribute("aria-label", "Close");
+  x.addEventListener("click", closePwHistory);
+  top.appendChild(x);
+  pop.appendChild(top);
+  const listBox = el("div","pwpop-list");
+  const fresh = pwHist.rows.filter(r => pwNewNow.includes(r.id));
+  const older = pwHist.rows.filter(r => !pwNewNow.includes(r.id));
+  fresh.forEach(r => listBox.appendChild(pwPopRow(r, true)));
+  if (fresh.length && older.length) listBox.appendChild(el("div","pwdivider","Older"));
+  older.forEach(r => listBox.appendChild(pwPopRow(r, false)));
+  if (!pwHist.rows.length) listBox.appendChild(el("p","pwpop-none","Nothing approved or denied lately."));
+  pop.appendChild(listBox);
+  listBox.scrollTop = scrolled;
+}
+function pwPopRow(x, isNew){
+  const row = el("div","pwpop-row" + (isNew ? " is-new" : ""));
+  const who = el("div","pwpop-who");
+  who.appendChild(el("b","", x.display_name || x.username));
+  if (x.group_name) who.appendChild(el("span","", x.group_name));
+  row.appendChild(who);
+  row.appendChild(el("span","pwpop-st " + (x.action === "approved" ? "good" : "quiet"), x.action === "approved" ? "Approved" : "Denied"));
+  row.appendChild(el("small","pwpop-by", pwByName(x.by) + " " + whenSaid(x.at) + (x.home ? " · For Home Learning" : "")));
+  return row;
+}
+/* A small pop-up pointing at Passwords, so a request is seen without opening
+   it. Only for this teacher's students, only for a request not pointed out
+   already in this browser tab, and gone after five seconds. */
+let pwTipTimer = null;
+function paintPwNotice(list, decided){
+  const mine = list.filter(x => !!myClasses([{ name: x.group_name || "" }]).length);
+  let seen = [];
+  try{ seen = JSON.parse(sessionStorage.getItem("hub_pw_seen") || "[]"); }catch(e){}
+  const fresh = mine.filter(x => !seen.includes(x.username + "@" + x.reset_req));
+  /* With nothing waiting, an answer from another teacher not yet seen on
+     Passwords gets the same pointer, once in this tab. */
+  const unseen = fresh.length ? [] :
+    (decided || []).filter(x => !pwSeenIds().includes(x.id) && !seen.includes("answered@" + x.id));
+  if ((!fresh.length && !unseen.length) || !$("pwView").hidden) return;
+  /* The rail's Passwords where it is on screen, the menu button where the
+     rail has folded away into a drawer (it is still laid out, off the left
+     edge), otherwise the padlock. */
+  const onScreen = (b) => { if (!b || !b.offsetParent) return false;
+                            const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; };
+  const target = [document.querySelector('.rail-item[data-go="pw"]'), $("railToggle"), $("pwBtn")].find(onScreen);
+  if (!target) return;
+  sessionStorage.setItem("hub_pw_seen", JSON.stringify(seen.concat(fresh.map(x => x.username + "@" + x.reset_req))
+                                                             .concat(unseen.map(x => "answered@" + x.id)).slice(-200)));
+  let tip = $("pwTip");
+  if (!tip){
+    tip = el("button","pwtip"); tip.id = "pwTip"; tip.type = "button";
+    tip.addEventListener("click", () => { tip.classList.remove("on"); showPwView(); });
+    document.body.appendChild(tip);
+  }
+  tip.textContent = fresh.length
+    ? (mine.length === 1 ? mine[0].display_name + " is" : mine.length + " of your students are") + " waiting for a new password"
+    : (unseen.length === 1 ? pwByName(unseen[0].by) + " " + (unseen[0].action === "approved" ? "approved" : "denied") +
+                             " a new password for " + unseen[0].display_name
+                           : "Other teachers answered " + unseen.length + " password requests from your students");
+  /* Beside the rail's item, under a button in the top bar, with the arrow
+     moved along to sit under the middle of whichever it is. */
+  const r = target.getBoundingClientRect();
+  const beside = target.classList.contains("rail-item");
+  tip.classList.toggle("beside", beside);
+  const left = beside ? r.right + 12 : Math.min(Math.max(8, r.left + r.width / 2 - 30), innerWidth - 268);
+  tip.style.left = left + "px";
+  tip.style.top = (beside ? r.top + r.height / 2 : r.bottom + 12) + "px";
+  tip.style.setProperty("--arrow-x", Math.max(10, r.left + r.width / 2 - left - 7) + "px");
+  tip.classList.add("on");
+  clearTimeout(pwTipTimer);
+  pwTipTimer = setTimeout(() => tip.classList.remove("on"), 5000);
+}
+/* Asked every minute while the console is open and in front, so the badge
+   and the notice are there without anyone opening Passwords. A request from
+   home waits for days with nobody in the room to say they asked. */
+function pwQuietCheck(){
+  if (document.hidden || pwPoll || OFFLINE || $("topbar").hidden) return;
+  loadResetQueue();
+}
+setInterval(pwQuietCheck, 60000);
+/* and once soon after the console opens, rather than a minute in */
+setTimeout(pwQuietCheck, 4000);
 
 /* ---------- boot ---------- */
 if (!OFFLINE) window.settingsExtra = { label: "Change teacher", run: changeTeacher };
@@ -6663,11 +7569,12 @@ if (OFFLINE){
 window.consoleReady = true;
 </script>
 <!-- the newer layout, built on top of everything above -->
-<script src="console-ui.js"></script>
+<script src="console-ui.js?v=19.2.1"></script>
+<script src="lesson-update.js"></script>
 <script src="arbor-import.js"></script>
-<script src="timetable.js"></script>
+<script src="timetable.js?v=19.2.1"></script>
 <script src="student-profile.js"></script>
-<script src="console-search.js"></script>
+<script src="console-search.js?v=19.0.2"></script>
 <script src="voice.js"></script>
 <script src="year-voice.js"></script>
 </body>

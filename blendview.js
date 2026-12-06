@@ -681,8 +681,12 @@
     /* ---- the frame showing, and where everything is on it ----
        Worked out once a frame and kept, since the camera view, the
        outlines and picking all ask. */
-    const anim = geo.anim || null;
-    let frameNow = anim ? Math.max(anim.start, Math.min(anim.end, Math.round(anim.cur))) : 0;
+    /* Always opens on frame 0, not the frame the student happened to leave
+       it on when saving, so a teacher sees the animation from its start.
+       Scenes usually start at 1, so the timeline is stretched back to take
+       in 0; the curves read before their first key the way Blender does. */
+    const anim = geo.anim ? Object.assign({}, geo.anim, { start: Math.min(0, geo.anim.start), cur: 0 }) : null;
+    let frameNow = 0;
     let poses = new Map();
     const IDENT = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
     const pose = (i) => window.blendGeometry.worldAt(anim, i, frameNow, poses);
@@ -859,7 +863,9 @@
     function tick(now){
       if (!playing) return;
       const span = anim.end - anim.start + 1;
-      const passed = Math.floor((now - playAt) / 1000 * (anim.fps || 24));
+      /* The first tick's time can be a moment before Play was pressed,
+         which counted as -1 frames and flashed the last frame. */
+      const passed = Math.max(0, Math.floor((now - playAt) / 1000 * (anim.fps || 24)));
       setFrame(anim.start + ((playFrom - anim.start + passed) % span + span) % span);
       requestAnimationFrame(tick);
     }
@@ -891,6 +897,9 @@
       timeBar.appendChild(playBtn); timeBar.appendChild(slider); timeBar.appendChild(frameLabel); timeBar.appendChild(span);
       wrap.appendChild(timeBar);
       wrap.classList.add("has-time");
+      /* Plays from frame 0 as soon as it is opened, so a teacher sees the
+         animation without having to find the button. */
+      play();
     }
 
     /* ---- what is written over the view, as Blender writes it ---- */

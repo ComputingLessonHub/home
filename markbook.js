@@ -79,7 +79,7 @@
     return String(x || "").toLowerCase().trim().replace(/\s+/g, " ").replace(/[.,!?;:'"]+$/g, "");
   }
   function markQuestion(b, v){
-    if (b.type === "mc") return { max:1, got: v === b.answer ? 1 : 0 };
+    if (b.type === "mc" || b.type === "pick") return { max:1, got: v === b.answer ? 1 : 0 };
     /* a mark a line, the rule in ordermarks.js */
     if (b.type === "order"){
       const m = window.orderMarks.marks(b, v);
@@ -147,7 +147,7 @@
          lesson page gives it no number either. */
       if (reading.includes(b.type) || b.type === "page") return;
       n++;
-      if (["mc","order","blanks","short","exam"].includes(b.type) ||
+      if (["mc","pick","order","blanks","short","exam"].includes(b.type) ||
           ((b.type === "table" || b.type === "label" || b.type === "hotspot" ||
             b.type === "ide" || b.type === "web") && markQuestion(b, null))){
         out.push({ id: b.id, n: n, block: b,

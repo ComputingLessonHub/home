@@ -294,7 +294,7 @@
           L.fonts = fontsIn(d.EngineData);
           L.kind = "text";
         }
-        else if (key === "tySh"){ L.kind = "text"; L.text = ""; }
+        else if (key === "tySh") L.kind = "text";     // words not read: left unknown rather than blank
         else if (key === "SoLd" || key === "PlLd" || key === "SoLE") L.kind = "smart";
         else if (key === "vmsk" || key === "vsms") L.vector = true;
         else if (key === "vscg") L.fillKind = "Shape";
@@ -345,7 +345,7 @@
       if (L.opacity < 255) row.o = Math.round(L.opacity / 2.55);
       if (L.fill !== undefined && L.fill < 255) row.f = Math.round(L.fill / 2.55);
       if (kind === "text"){
-        row.t = String(L.text || "").replace(/\r/g, "\n").trim().slice(0, 300);
+        if (typeof L.text === "string") row.t = String(L.text).replace(/\r/g, "\n").trim().slice(0, 300);
         if (L.fonts && L.fonts.length) row.fo = L.fonts;
       }
       if (kind === "pixel" && L.empty) row.e = 1;
@@ -789,11 +789,22 @@
      the file check meant. */
   const named = (test) => (L) => L.filter(test).map(l => String(l.n || "").trim() || "No name");
   const each = (key) => (L) => Array.from(new Set([].concat.apply([], L.map(l => l[key] || []))));
+  /* A text layer only counts once something is typed on it. A layer made
+     with the Type tool and left empty, or emptied afterwards, is a text
+     layer with nothing in it. The words are the test wherever they were
+     read, rather than the layer's name: Photoshop names a text layer after
+     what is typed but leaves the name alone when the words are deleted, and
+     a layer renamed by hand still has its words. Where the words were not
+     read (the old type tool's layers, or work handed in before they were
+     kept), the name stands in: a blank one or Photoshop's own "Layer 3"
+     means nothing was typed. */
+  const typed = (l) => l.k === "text" && (typeof l.t === "string" ? !!l.t.trim()
+    : !!String(l.n || "").trim() && !/^layer\s*\d*$/i.test(String(l.n).trim()));
   const FOUND = {
     psdLayers:  named(l => l.k !== "group"),
     psdImages:  named(isImage),
     /* the words themselves, which say more than the layer's name does */
-    psdText:    (L) => L.filter(l => l.k === "text")
+    psdText:    (L) => L.filter(typed)
                         .map(l => String(l.t || l.n || "").replace(/\s+/g, " ").trim() || "No words"),
     psdShapes:  named(l => l.k === "shape"),
     psdStyles:  named(l => l.fx && l.fx.length),

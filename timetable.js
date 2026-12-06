@@ -1111,8 +1111,12 @@
     const today = panel(dash, "calendar", "Today");
     today.id = "dashToday";
     paintToday(today);
-    const live = panel(dash, "eye", "Live now");
+    const live = panel(dash, "eye", "Open and scheduled");
     live.appendChild(UI ? UI.skeleton("lines", 3) : waiting("Loading"));
+    /* Drawn now, empty, so it never jumps in once the practicals are known. */
+    const marking = panel(dash, "check", "Marking");
+    marking.classList.add("dash-marking");
+    marking.appendChild(UI ? UI.skeleton("lines", 2) : waiting("Loading"));
     clearInterval(clock);
     clock = setInterval(() => {
       const t = $("dashToday");
@@ -1125,7 +1129,9 @@
     if (no !== paintNo) return;
     const mine = new Set(classList().map(n => String(n).toLowerCase()));
     const ours = (name) => !who() || mine.has(String(name || "").toLowerCase());
+    paintToday(today);
     paintLive(live, ours);
+    paintMarking(marking, ours, no);
   }
   function panel(dash, icon, title){
     const p = el("section","dash-panel");
@@ -1204,6 +1210,7 @@
     list = withDoubles(list);
     const isToday = when === now;
     let nextMarked = false;
+    const dueShown = new Set();      // a class taught twice in a day: the pill on the first only
     list.forEach(x => {
       const a = toMins(x.start), b = toMins(x.end);
       let state = "";
@@ -1226,7 +1233,22 @@
                    x.parts.length > 1 ? "Double" : "", (x.split || "").trim()].filter(Boolean).join("  ·  ");
       if (sub) t.appendChild(el("span","", sub));
       r.appendChild(t);
-      if (x.slot.cls) r.appendChild(btn("View class", "btn-ghost bmini2", () => openClass(x.slot.cls)));
+      if (x.slot.cls){
+        /* Home learning that was due for this lesson, on a pill beside the
+           button so it is seen while taking the register. */
+        const k = String(x.slot.cls).toLowerCase();
+        const due = dueShown.has(k) ? [] : homeDueFor(x.slot.cls, new Date(when.getFullYear(), when.getMonth(), when.getDate()));
+        dueShown.add(k);
+        if (due.length){
+          /* opens the home learning on its unit's shelf, picked out, as View
+             lesson does; with more than one due, the most recent one */
+          const last = due.slice().sort((a, b) => String(b.close_on).localeCompare(String(a.close_on)))[0];
+          const pill = btn("HL due", "home-chip hl-due", () => showLessonInClass(last.group_name, last.lesson_id));
+          pill.title = due.map(a => titleOf(a.lesson_id)).join(", ") + " was due for this lesson";
+          r.appendChild(pill);
+        }
+        r.appendChild(btn("View class", "btn-ghost bmini2", () => openClass(x.slot.cls)));
+      }
       p.appendChild(r);
     });
   }
@@ -1244,6 +1266,14 @@
     if (a.close_on && a.close_on < isoDay(new Date())) return false;
     return true;
   };
+  /* Lessons first, home learning under them, each as its own short list.
+     Lessons get twice the room home learning does, and both grow together
+     until one more row would make the page scroll; whatever is left over is
+     behind a quiet Show more. A list that runs out early hands its room to
+     the other. Only on a screen too short for one of each does it scroll. */
+  let liveOpen = { lessons:false, homework:false };
+  /* Published with a time still to come: on its way, shown under the open ones. */
+  const scheduledNow = (a) => !!(a && a.published && a.release_at && a.release_at > new Date().toISOString());
   function paintLive(p, ours){
     body(p);
     /* First released at the top. One published straight away has no
@@ -1251,33 +1281,195 @@
        time, and the catalogue's own order (the order they were added)
        settles the rest. */
     const live = (assigns || []).map((a, i) => ({ a, i }))
-      .filter(x => ours(x.a.group_name) && liveNow(x.a))
-      .sort((x, y) => String(x.a.release_at || "").localeCompare(String(y.a.release_at || "")) || x.i - y.i)
+      .filter(x => ours(x.a.group_name) && (liveNow(x.a) || scheduledNow(x.a)))
+      /* open ones first, then scheduled ones soonest first */
+      .sort((x, y) => (scheduledNow(x.a) - scheduledNow(y.a)) ||
+                      String(x.a.release_at || "").localeCompare(String(y.a.release_at || "")) || x.i - y.i)
       .map(x => x.a);
-    if (!live.length){ p.appendChild(el("p","hint","Nothing is open to your classes at the moment.")); return; }
-    const byClass = new Map();
-    live.forEach(a => {
-      const k = a.group_name;
-      if (!byClass.has(k)) byClass.set(k, []);
-      byClass.get(k).push(a);
+    if (!live.length){ p.appendChild(el("p","hint","Nothing is open or scheduled for your classes at the moment.")); return; }
+    const teachingNow = classesNow();
+    const isHome = (a) => typeof kindOf === "function" && typeof catOf === "function" && kindOf(catOf(a.lesson_id) || {}) === "homework";
+    const lessons = live.filter(a => !isHome(a)), homes = live.filter(isHome);
+    const holder = el("div","live-lists");
+    p.appendChild(holder);
+    const sect = (key, title, list, cap) => {
+      if (!list.length) return;
+      const s = el("div","live-sect");
+      s.appendChild(el("p","dash-sub", title));
+      const shown = liveOpen[key] ? list : list.slice(0, cap);
+      shown.forEach(a => {
+        const go = btn("View lesson", "btn-ghost bmini2", () => showLessonInClass(a.group_name, a.lesson_id));
+        const due = key === "homework" && a.close_on ? "due " + dueLesson(a.group_name, a.close_on) : "";
+        const opens = scheduledNow(a) ? "Scheduled  ·  opens " + opensWhen(a.release_at) : "";
+        const r = row(s, titleOf(a.lesson_id), [a.group_name, opens, due].filter(Boolean).join("  ·  "), [go]);
+        if (opens) r.classList.add("live-later");
+        /* the class in front of this teacher now: their lesson stands out */
+        else if (key === "lessons" && teachingNow.has(String(a.group_name || "").toLowerCase())) r.classList.add("live-teaching");
+      });
+      if (list.length > shown.length){
+        const more = btn("Show " + (list.length - shown.length) + " more", "live-more", () => {
+          liveOpen[key] = true; paintLive(p, ours);
+        });
+        s.appendChild(more);
+      } else if (liveOpen[key] && list.length > 1){
+        s.appendChild(btn("Show fewer", "live-more", () => { liveOpen[key] = false; paintLive(p, ours); }));
+      }
+      holder.appendChild(s);
+    };
+    const draw = (lc, hc) => {
+      holder.innerHTML = "";
+      sect("lessons", "Lessons", lessons, lc);
+      sect("homework", "Home learning", homes, hc);
+    };
+    /* The page's own height, which takes in its padding below the panels.
+       Measured against the smallest this list can be, so a long Today beside
+       it that already makes the page scroll does not starve Live now. */
+    const page = () => document.documentElement.scrollHeight;
+    draw(Math.min(1, lessons.length), Math.min(1, homes.length));
+    const floor = Math.max(window.innerHeight, page());
+    const scrolls = () => page() > floor;
+    /* grow two lessons to one home learning while it fits */
+    let lc = 2, hc = 1;
+    draw(lc, hc);
+    if (!scrolls()){
+      for (;;){
+        const room = (lc < lessons.length) || (hc < homes.length);
+        if (!room) break;
+        const nl = lc < lessons.length ? lc + 2 : lc;
+        const nh = hc < homes.length ? hc + 1 : hc;
+        draw(nl, nh);
+        if (scrolls()){ draw(lc, hc); break; }
+        lc = nl; hc = nh;
+      }
+    } else {
+      /* Too short even for this: one of each, and the page scrolls. */
+      lc = 1; draw(lc, hc);
+    }
+    if (!liveFitHooked){
+      liveFitHooked = true;
+      let t = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(t);
+        t = setTimeout(() => { const box = p.isConnected ? p : null; if (box && !$("homeView").hidden) paintLive(box, ours); }, 200);
+      });
+    }
+  }
+  let liveFitHooked = false;
+  /* Classes on this teacher's timetable in the period going on now. */
+  function classesNow(){
+    const out = new Set();
+    if (!tt) return out;
+    const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+    const plan = dayPlan(tt, now);
+    if (plan.kind !== "school") return out;
+    withDoubles(plan.list).forEach(x => {
+      const a = toMins(x.start), b = toMins(x.end);
+      if (x.slot.cls && a !== null && b !== null && mins >= a && mins < b) out.add(String(x.slot.cls).toLowerCase());
     });
-    /* A Map keeps keys in the order they went in, so each class sits where
-       its first released lesson does. */
-    Array.from(byClass.keys()).slice(0, 8).forEach(g => {
-      const list = byClass.get(g);
-      const names = list.map(a => titleOf(a.lesson_id));
-      /* Straight to the unit when everything open is in the one unit (and
-         the one part of it); the class's own page when it is spread about. */
-      const shelves = new Set(list.map(a => {
-        const l = (cat.lessons || []).find(x => x.lesson_id === a.lesson_id) || {};
-        return (l.unit || "") + "\u0000" + (l.subunit || "");
-      }));
-      const go = shelves.size === 1
-        ? btn("View lessons", "btn-ghost bmini2", () => { const [u, part] = Array.from(shelves)[0].split("\u0000"); goToUnit(g, u, part); })
-        : btn("View class", "btn-ghost bmini2", () => openClass(g));
-      row(p, g, names.slice(0, 2).join(", ") + (names.length > 2 ? " and " + (names.length - 2) + " more" : ""), [go]);
+    return out;
+  }
+
+  /* ---------- practicals waiting to be marked ----------
+     A practical is waiting while anyone in the class who has work saved for
+     it has no feedback yet: the same test as the tick beside a name in Mark
+     work's list (savedFeedback in work.html), so the two always agree. Only
+     drawn when there is something, and narrower than the two beside it. */
+  const hasFeedback = (row) => {
+    let f = {};
+    try{ f = JSON.parse((row && row.feedback) || "{}") || {}; }catch(e){ f = {}; }
+    return !!(f.strength || f.target || f.comment);
+  };
+  /* What Marking last showed in this tab, drawn straight away next time
+     while the real answer is asked for. */
+  const MARK_COPY = "hub_marking_copy";
+  async function paintMarking(p, ours, no){
+    if (typeof catOf !== "function" || OFFLINE){ fillMarking(p, []); return; }
+    const nowIso = new Date().toISOString();
+    const wanted = (assigns || []).filter(a => ours(a.group_name) && a.published &&
+      !(a.release_at && a.release_at > nowIso) && catOf(a.lesson_id).practical);
+    try{
+      const copy = JSON.parse(sessionStorage.getItem(MARK_COPY) || "null");
+      if (copy && copy.who === who()) fillMarking(p, copy.list.filter(w => wanted.some(a => a.lesson_id === w.a.lesson_id && a.group_name === w.a.group_name)));
+    }catch(e){}
+    const waiting = [];
+    /* brief=1: names and feedback only. A server not yet given brief sends
+       everything, which is slower but counts the same. */
+    await Promise.all(wanted.map(async a => {
+      try{
+        const r = await fetch(API + "/api/teacher/work?brief=1&lesson=" + encodeURIComponent(a.lesson_id) +
+                              "&group=" + encodeURIComponent(a.group_name), { headers: H(), cache:"no-store" });
+        if (!r.ok) return;
+        const d = await r.json();
+        const rows = d.rows || [];
+        const left = rows.filter(x => !hasFeedback(x)).length;
+        if (left) waiting.push({ a: { lesson_id: a.lesson_id, group_name: a.group_name }, left, of: rows.length });
+      }catch(e){}
+    }));
+    if (no !== paintNo || !p.isConnected) return;
+    try{ sessionStorage.setItem(MARK_COPY, JSON.stringify({ who: who(), list: waiting })); }catch(e){}
+    fillMarking(p, waiting);
+  }
+  function fillMarking(p, waiting){
+    body(p);
+    if (!waiting.length){ p.appendChild(el("p","hint","No practicals waiting to be marked.")); return; }
+    waiting = waiting.slice().sort((x, y) => String(x.a.group_name).localeCompare(String(y.a.group_name)) ||
+                           titleOf(x.a.lesson_id).localeCompare(titleOf(y.a.lesson_id)));
+    waiting.forEach(w => {
+      const go = btn("Mark", "btn-ghost bmini2", () => {
+        consoleNav.go("work.html?lesson=" + encodeURIComponent(w.a.lesson_id) + "&group=" + encodeURIComponent(w.a.group_name));
+      });
+      const r = row(p, w.a.group_name, titleOf(w.a.lesson_id), [go], "mark-row");
+      r.title = w.left + " of " + w.of + " still to mark";
     });
-    if (byClass.size > 8) p.appendChild(el("p","hint","And " + (byClass.size - 8) + " more classes."));
+  }
+  const opensWhen = (iso) => {
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    const t = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    return isoDay(d) === isoDay(new Date()) ? "today " + t
+         : d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" }) + " " + t;
+  };
+  /* Home learning closes at the end of the day before the lesson it is for,
+     so the day worth saying is that lesson's, not the closing day: closing
+     Thursday for a Friday P1 class reads "due Fri 4 Dec, P1". Without a
+     timetable entry for the class, the day after it closes. */
+  function dueLesson(cls, closeOn){
+    const k = String(cls || "").toLowerCase();
+    const start = parseDay(closeOn);
+    if (start && tt){
+      for (let i = 1; i < 70; i++){
+        const d = addDays(start, i);
+        const plan = dayPlan(tt, d);
+        if (plan.kind !== "school") continue;
+        const x = withDoubles(plan.list).find(y => String(y.slot.cls || "").toLowerCase() === k);
+        if (x) return shortDay(isoDay(d)) + ", " + partsName(x.parts);
+      }
+    }
+    return start ? shortDay(isoDay(addDays(start, 1))) : shortDay(closeOn);
+  }
+  const shortDay = (ymd) => {
+    const d = new Date(ymd + "T12:00:00");
+    return isNaN(d) ? ymd : d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
+  };
+
+  /* Home learning a class was set that this lesson is the one it was due
+     for. Home learning closes the day before the lesson it is for, so this
+     lesson's is the one closing on or after the class's lesson before it
+     and before this one. */
+  function homeDueFor(cls, day){
+    if (typeof kindOf !== "function" || typeof catOf !== "function") return [];
+    const k = String(cls || "").toLowerCase();
+    const to = isoDay(day);
+    let from = "";
+    for (let i = 1; i < 70 && !from; i++){
+      const d = addDays(day, -i);
+      const plan = dayPlan(tt, d);
+      if (plan.kind === "school" && plan.list.some(x => String(x.slot.cls || "").toLowerCase() === k)) from = isoDay(d);
+    }
+    return (assigns || []).filter(a => a.published && a.close_on &&
+      String(a.group_name || "").toLowerCase() === k &&
+      a.close_on < to && (!from || a.close_on >= from) &&
+      kindOf(catOf(a.lesson_id) || {}) === "homework");
   }
 
   /* A class's lessons in one unit, the way coming back to them after a

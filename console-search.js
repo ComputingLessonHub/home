@@ -69,14 +69,25 @@
   }
   const best = (rows, max) => rows.filter(r => r.s > 0).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name)).slice(0, max);
 
+  let otherClassRows = [];
   function localResults(term){
+    otherClassRows = [];
     const groups = [];
     const areas = AREAS.filter(a => !(a.online && OFFLINE) && (!a.when || a.when()))
       .map(a => Object.assign({ s: score(term, a.name, a.words), meta:"" }, a));
     groups.push({ head:"Console", rows: best(areas, 5) });
 
     if (!OFFLINE){
-      const mine = (typeof myClasses === "function") ? myClasses(allClasses()) : allClasses();
+      const all = allClasses();
+      const mine = (typeof myClasses === "function") ? myClasses(all) : all;
+      const mineSet = new Set(mine.map(c => c.name));
+      /* Another teacher's classes are found too, but listed last of all
+         (see paint), so a teacher typing "8B" sees their own 8B first. */
+      otherClassRows = all.filter(c => !mineSet.has(c.name)).map(c => ({
+        s: score(term, c.name, "class"), name: c.name, icon:"classes",
+        meta: c.students + " student" + (c.students === 1 ? "" : "s"),
+        go: () => openClass(c.name) }));
+      otherClassRows = best(otherClassRows, 6);
       const classRows = [];
       mine.forEach(c => {
         const s = score(term, c.name, "class");
@@ -149,10 +160,7 @@
     const card = holder.querySelector('[data-lesson="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
     if (!card) return;
     card.scrollIntoView({ block:"center", behavior:"smooth" });
-    card.classList.remove("jump-found");
-    void card.offsetWidth;                  // start the glow again if it is picked twice
-    card.classList.add("jump-found");
-    card.addEventListener("animationend", () => card.classList.remove("jump-found"), { once:true });
+    hubGlow(card);
     if (card.tabIndex >= 0) card.focus({ preventScroll:true });
   }
   /* A student is shown in their class's list, with that list narrowed to
@@ -176,20 +184,19 @@
     const row = rows.find(r => r.textContent.indexOf(st.username) >= 0);
     if (row){
       row.scrollIntoView({ block:"center", behavior:"smooth" });
-      row.classList.add("jump-found");
-      row.addEventListener("animationend", () => row.classList.remove("jump-found"), { once:true });
+      hubGlow(row);
     }
   }
 
   /* ---------- students, from the server ---------- */
 
-  let stuRows = [], stuState = "", stuAsked = "", stuTimer = null, stuSeq = 0;
+  let stuRows = [], otherStuRows = [], stuState = "", stuAsked = "", stuTimer = null, stuSeq = 0;
   function askStudents(term){
     clearTimeout(stuTimer);
     if (OFFLINE || term.length < 2){ stuRows = []; stuState = ""; stuAsked = ""; return; }
     if (term === stuAsked) return;
     /* what came back for the last thing typed is not an answer to this */
-    stuRows = []; stuAsked = "";
+    stuRows = []; otherStuRows = []; stuAsked = "";
     stuState = "wait";
     stuTimer = setTimeout(async () => {
       const seq = ++stuSeq;
@@ -197,17 +204,19 @@
         /* every word typed, across the name and the username together */
         const found = await findStudents(term);
         if (seq !== stuSeq) return;
-        /* This teacher's classes only, as on the Practice screen. */
-        const mine = meCode ? found.filter(st => myClasses([{ name: st.group_name || "" }]).length) : found;
-        stuRows = mine.slice(0, 8).map(st => ({
+        /* This teacher's classes in their own group, everyone else's last. */
+        const isMine = (st) => !meCode || !!myClasses([{ name: st.group_name || "" }]).length;
+        const row = (st) => ({
           name: st.display_name || st.username, icon:"classes",
           meta: st.username + " · " + (st.group_name || "no class"),
           go: () => goStudent(st)
-        }));
+        });
+        otherStuRows = found.filter(st => !isMine(st)).slice(0, 6).map(row);
+        stuRows = found.filter(isMine).slice(0, 8).map(row);
         stuAsked = term; stuState = "";
       }catch(e){
         if (seq !== stuSeq) return;
-        stuRows = []; stuState = "fail";
+        stuRows = []; otherStuRows = []; stuState = "fail";
       }
       if (low(inp.value.trim()) === term) paint();
     }, 250);
@@ -226,6 +235,12 @@
       groups.push({ head:"Students", rows: stuRows, note:
         stuState === "wait" && !stuRows.length ? "Looking for students…" :
         stuState === "fail" ? "Could not search students just now." : "" });
+    }
+    /* Everything outside this teacher's own classes, at the very bottom and
+       headed as such, so it is never mistaken for their own. */
+    if (!OFFLINE){
+      groups.push({ head:"Other teachers' classes", rows: otherClassRows });
+      if (term.length >= 2) groups.push({ head:"Other teachers' students", rows: otherStuRows });
     }
     groups.forEach(g => {
       if (!g.rows.length && !g.note) return;

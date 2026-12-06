@@ -245,9 +245,12 @@ function cameFromConsole(){
    (the Preview above all) adds steps to the tab's history as the frame moves
    about, some before this page could count them, so Back only stepped about
    inside the frame and Console took several presses. The console reopens on
-   the screen it was showing, which it keeps in this tab's sessionStorage. */
+   the screen it was showing, which it keeps in this tab's sessionStorage.
+   It takes the place of the page it is leaving rather than adding a step,
+   so the tab's history does not fill with work pages that are out of date
+   by the time anyone steps back onto them. */
 function backToConsole(){
-  location.href = "admin.html";
+  location.replace("admin.html");
 }
 /* A Console button for the left end of a page's top bar. */
 function consoleButton(){

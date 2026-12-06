@@ -5,7 +5,7 @@
    copied three times over, because this project has already had scores
    quietly disagree between screens once before. */
 (function(){
-  const TASK_LABEL = { quiz:"Quiz", mc:"Multiple choice", order:"Put in order",
+  const TASK_LABEL = { quiz:"Quiz", mc:"Multiple choice", pick:"Pick one", order:"Put in order",
                        blanks:"Fill the gaps", short:"Short answer",
                        ide:"Coding task", web:"Coding task", scratch:"Coding task", image:"Photoshop task",
                        table:"Table", label:"Label a picture", hotspot:"Click the right spot",
@@ -133,7 +133,7 @@
       const got = (v && Array.isArray(v.solved)) ? v.solved.filter(Boolean).length : 0;
       return { got: got, max: n };
     }
-    if (b.type === "mc") return { got: (v !== null && v !== undefined && v === b.answer) ? 1 : 0, max: 1 };
+    if (b.type === "mc" || b.type === "pick") return { got: (v !== null && v !== undefined && v === b.answer) ? 1 : 0, max: 1 };
     if (b.type === "order"){
       const m = window.orderMarks.marks(b, v);
       return { got: m.got, max: m.max };

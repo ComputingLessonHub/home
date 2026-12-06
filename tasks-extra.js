@@ -442,6 +442,14 @@
       ["#D5D9E0", "M14 32h72a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6h-72a6 6 0 0 1-6-6v-28a6 6 0 0 1 6-6z"],
       [null, "M18 43h6M32 43h6M46 43h6M60 43h6M74 43h8M18 52h6M32 52h6M46 52h6M60 52h6M74 52h8M30 62h40", 4]
     ] },
+    /* One key off a keyboard, seen from the front, with a letter on it. The
+       Key sticker is a door key, which is right for encryption and wrong
+       for "press a key". */
+    { name:"keycap", label:"Keyboard key", group:"Computing", parts: [
+      ["#AEB6C2", "M24 20h52a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8h-52a8 8 0 0 1-8-8v-48a8 8 0 0 1 8-8z"],
+      ["#F2F4F7", "M29 24h42a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6h-42a6 6 0 0 1-6-6v-34a6 6 0 0 1 6-6z"],
+      [null, "M39 60l11-26l11 26M43.5 50h13", 5]
+    ] },
     { name:"mouse", label:"Mouse", group:"Computing", parts: [
       ["#FFFFFF", "M50 14a24 24 0 0 1 24 24v24a24 24 0 0 1-48 0v-24a24 24 0 0 1 24-24z"],
       ["#7FB2E5", "M50 14a24 24 0 0 1 24 24v8h-24z"],
@@ -2332,16 +2340,27 @@
      { type:"label", image, words:[...], spots:[{x,y,w,h,answer}] }
      Boxes are drawn on the picture in the builder; students drag a word
      into each one. Everything is a percentage, so it works at any size.
+
+     { type:"label", layout:"list", spots:[{text, answer}] } has no picture:
+     each spot is a line of words with its box beside it. Matching keys to
+     jobs or words to definitions used to need a picture drawing for every
+     question, which was a picture of nothing but text, made outside the
+     site and impossible to correct without making it again.
      =================================================================== */
   window.rLabel = function(b, ctx){
-    const s = make("section", "labeltask");
+    const listed = b.layout === "list";
+    const s = make("section", "labeltask" + (listed ? " label-listed" : ""));
     const layout = make("div", "label-layout");
-    const holder = make("div", "label-pic");
-    const img = make("img");
-    img.src = b.image || "";
-    img.alt = b.alt || "";
-    img.draggable = false;
-    holder.appendChild(img);
+    /* holder is where the boxes live, whichever way they are drawn: the
+       dragging below only asks whether a box is inside it */
+    const holder = make("div", listed ? "label-rows" : "label-pic");
+    if (!listed){
+      const img = make("img");
+      img.src = b.image || "";
+      img.alt = b.alt || "";
+      img.draggable = false;
+      holder.appendChild(img);
+    }
     layout.appendChild(holder);
     const side = make("div", "label-side");
     layout.appendChild(side);
@@ -2350,12 +2369,19 @@
     const placed = {};        // spot index -> the word in it
     const spots = (b.spots || []).map((sp, i) => {
       const box = make("div", "label-spot");
-      box.style.left = sp.x + "%";
-      box.style.top = sp.y + "%";
-      box.style.width = sp.w + "%";
-      box.style.height = sp.h + "%";
       box.dataset.index = String(i);
-      holder.appendChild(box);
+      if (listed){
+        const row = make("div", "label-line");
+        row.appendChild(make("span", "label-def", String(sp.text || "")));
+        row.appendChild(box);
+        holder.appendChild(row);
+      } else {
+        box.style.left = sp.x + "%";
+        box.style.top = sp.y + "%";
+        box.style.width = sp.w + "%";
+        box.style.height = sp.h + "%";
+        holder.appendChild(box);
+      }
       return { box, answer: sp.answer };
     });
 
@@ -3171,7 +3197,13 @@
       box.badgeName = name;
       box.badge.innerHTML = drawn;
       box.badge.classList.toggle("is-empty", !name);
+      const hadBadge = box.wrap.classList.contains("has-badge");
       box.wrap.classList.toggle("has-badge", !!name);
+      /* A badge widens the box's left padding, so a picture chosen after the
+         box was sized (a pause after typing, or the icon pack arriving)
+         has to be sized for again. paint() lays out once itself, after
+         every badge, so only a later one needs this. */
+      if (opened && hadBadge !== !!name) layout();
       if (name && was !== undefined && window.hubMotion) window.hubMotion.pop(box.badge);
     }
     /* --- how much room the words take --- */
@@ -3188,7 +3220,14 @@
       const least = isRoot ? 150 : 96;
       const el = box.text;
       const shown = el.value || el.placeholder || "";
-      const pad = 30;
+      /* The box's own padding and border, read rather than assumed. It was
+         a flat 30px, and the middle box has 42px (thicker border, wider
+         padding) while a branch with a picture has 17px on its left: the
+         words were given 8 to 12px too little and broke mid-word, as in
+         "Programmin g". 30 is still the guess for a box not on the page. */
+      const cs = getComputedStyle(el);
+      const pad = ["paddingLeft","paddingRight","borderLeftWidth","borderRightWidth"]
+        .reduce((sum, k) => sum + (parseFloat(cs[k]) || 0), 0) || 30;
       const w = Math.round(Math.max(least, Math.min(most, textWidth(shown, el) + pad + 4)));
       el.style.width = w + "px";
       el.style.height = "auto";
@@ -4764,6 +4803,85 @@
       /* Two lost fights are enough, unless a cover lesson's teacher wants
          it won (ctx.carryOn). */
       done: () => won || (tries >= 2 && (!ctx.carryOn || ctx.carryOn()))
+    };
+  };
+
+  /* ===================================================================
+     PICK ONE
+     { type:"pick", prompt, options:[{ text, imgId | url, alt }], answer }
+     Multiple choice drawn as cards: each option a picture, some words, or
+     both, and the whole card is the button. Saved as the number of the
+     card picked, exactly as multiple choice saves its answer, so marking
+     is the same one line everywhere. It replaced "click on the one that is
+     a bitmap" done as a spot on a picture of two stars, where a click in
+     the gap between them was a wrong answer nobody meant to give.
+     =================================================================== */
+  /* What a card is called where it cannot be drawn: the review's line,
+     the PDF and the markbook. Its words, or which picture it was. */
+  window.pickOptionText = function(b, j){
+    const o = (Array.isArray(b && b.options) ? b.options : [])[j];
+    if (!o) return "";
+    const words = String(o.text || "").trim();
+    return words || (o.alt ? String(o.alt).trim() : "") || "Picture " + (j + 1);
+  };
+  window.pickOptionSrc = function(o){
+    if (!o || (!o.imgId && !o.url)) return "";
+    return typeof window.pictureSrc === "function" ? window.pictureSrc(o) : (o.url || "");
+  };
+  window.rPick = function(b, ctx){
+    const s = make("section", "picktask");
+    const opts = Array.isArray(b.options) ? b.options : [];
+    const grid = make("div", "pick-grid");
+    grid.setAttribute("role", "radiogroup");
+    /* Words alone sit as a column of wide cards; pictures as a row of
+       squares that wraps, so two pictures are side by side the way the
+       question compares them. */
+    if (!opts.some(o => o && (o.imgId || o.url))) grid.classList.add("pick-words-only");
+    let chosen = null;
+    const cards = opts.map((o, j) => {
+      o = o || {};
+      /* A label round the radio, so a press anywhere on the card picks it
+         and the arrow keys move between cards as they do between radios. */
+      const card = make("label", "pick-card");
+      const radio = make("input");
+      radio.type = "radio";
+      radio.name = "pick-" + (b.id || "x");
+      radio.value = String(j);
+      radio.addEventListener("change", () => { chosen = j; paint(); if (ctx && ctx.changed) ctx.changed(); });
+      const src = window.pickOptionSrc(o);
+      if (src){
+        const frame = make("span", "pick-frame");
+        const img = make("img", "pick-pic");
+        img.src = src;
+        img.alt = String(o.alt || o.text || "Picture " + (j + 1));
+        img.draggable = false;
+        frame.appendChild(img);
+        card.appendChild(frame);
+      }
+      const foot = make("span", "pick-foot");
+      foot.appendChild(radio);
+      const words = String(o.text || "").trim();
+      if (words) foot.appendChild(make("span", "pick-words", words));
+      card.appendChild(foot);
+      grid.appendChild(card);
+      return { card, radio };
+    });
+    function paint(){
+      cards.forEach((c, k) => {
+        c.card.classList.toggle("chosen", k === chosen);
+        c.radio.checked = k === chosen;
+      });
+    }
+    s.appendChild(grid);
+    return {
+      section: s,
+      get: () => chosen,
+      set: (v) => {
+        if (typeof v !== "number" || v < 0 || v >= cards.length) return;
+        chosen = v;
+        paint();
+      },
+      done: () => chosen !== null || !cards.length
     };
   };
 

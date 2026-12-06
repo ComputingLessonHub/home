@@ -32,9 +32,9 @@
 <script src="pixels.js"></script>
 <script src="games.js"></script>
 <script src="quest.js"></script>
-<script src="psd.js"></script>
-<script src="blend.js"></script>
-<script src="blendview.js"></script>
+<script src="psd.js?v=19.2.9"></script>
+<script src="blend.js?v=19.2.6"></script>
+<script src="blendview.js?v=19.2.3"></script>
 <script src="dragline.js"></script>
 <script src="config.js"></script>
 <script src="signin.js"></script>
@@ -597,6 +597,19 @@ async function loadMyMark(){
   }catch(e){}
 }
 
+/* The student has had their feedback in front of them, so Home stops
+   flashing it and shows the Strength and Target on its card from now on.
+   Told to the server, inside the feedback, so it holds on every device.
+   Only their own feedback: never a teacher looking, a preview or offline. */
+let feedbackSeenSent = false;
+function markFeedbackSeen(f){
+  if (feedbackSeenSent || !f || f.seen || spectate || guest || OFFLINE || !token || !apiReady) return;
+  feedbackSeenSent = true;
+  fetch(API + "/api/work", { method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ seen: lessonId }) }).catch(() => { feedbackSeenSent = false; });
+}
+
 function showFeedback(raw){
   teacherNote = parseFeedback(raw);
   /* feedback fetched after the work was put back: its ticks go on now, and
@@ -784,6 +797,7 @@ function feedbackCard(f){
   /* The grade or mark is shown at the top of the page, so this card is just
      what the teacher wrote. */
   if (!f || (!f.strength && !f.target && !f.comment)) return null;
+  markFeedbackSeen(f);
   const card = el("div","st-card");
   card.appendChild(el("h2","sect-head","Your feedback"));
   if (f.strength){
@@ -1889,7 +1903,9 @@ const handedOver = handedLesson();
         const home = $("homeLink"); if (home) home.hidden = true;
         hideLoader();                       // otherwise the work stays behind it
         sendStrengthAndTarget();            // fills the marking boxes straight away
-        if (markingParam !== null && lesson.assessment && !lesson.practical){
+        /* Home learning is shown the same way since 19.5: its View work opens
+           the marked work beside the feedback, read only, not the page. */
+        if (markingParam !== null && ((lesson.assessment && !lesson.practical) || homeworkView())){
           showMarkingView();
           return;
         }
@@ -1913,14 +1929,31 @@ const handedOver = handedLesson();
         if (highlightParam) highlightBlock(highlightParam);
         return;
       }
-      const vb = el("div","viewbar");
+      /* The Manage panel trial (Settings > Console layout) also tries a
+         quieter preview: one small Exit preview button in place of the band
+         across the top and the Teacher console link. Only on a preview, not
+         on a student's work, where the band carries the switcher. */
+      let quietPreview = false;
+      try{ quietPreview = viewParam === null &&
+                          !!((JSON.parse(localStorage.getItem("hub_prefs") || "{}").ui || {}).managePage); }catch(e){}
+      const vb = el("div","viewbar" + (quietPreview ? " vb-quiet" : ""));
       const backBit = el("button","vb-back", viewParam !== null
         ? "Viewing " + (inspectName || "a student") + "'s work, click here to go back"
+        : quietPreview ? "Exit preview"
         : "Teacher preview, this is what students will see \u00b7 click here to go back");
       backBit.type = "button";
+      /* the same shrink icon as the Manage panel's full screen preview */
+      if (quietPreview) backBit.insertAdjacentHTML("afterbegin",
+        '<svg class="vb-shrink" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" ' +
+        'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       /* Opened in the console's own tab now, where window.close does nothing,
-         so it steps back to the console rather than trying to shut itself. */
+         so it steps back to the console rather than trying to shut itself.
+         Inside the Manage panel's full screen preview it shrinks the preview
+         back instead: the console is already right there underneath. */
       backBit.addEventListener("click", () => {
+        try{
+          if (window.top !== window && typeof window.top.mgFullShut === "function"){ window.top.mgFullShut(false); return; }
+        }catch(e){}
         if (window.consoleNav) window.consoleNav.back(); else location.href = "admin.html";
       });
       vb.appendChild(backBit);
@@ -1952,7 +1985,15 @@ const handedOver = handedLesson();
       }
       document.body.appendChild(vb);           // position:fixed, order doesn't matter
       const home = $("homeLink");
-      if (home){
+      /* Exit preview is the way out, top right in the bar where Save work
+         sits (a preview has nothing to save), to match the full screen
+         button on the Manage panel's preview. */
+      const saveSpot = $("saveBtn");
+      if (home && quietPreview){
+        if (saveSpot) saveSpot.parentNode.insertBefore(vb, saveSpot); else home.parentNode.insertBefore(vb, home);
+        home.hidden = true;
+      }
+      else if (home){
         /* Only the words change: the logo in front of them is the same way
            out as a student's Home. */
         home.querySelector("span").textContent = "Teacher console"; home.href = "admin.html";
@@ -2615,7 +2656,7 @@ function questionAnswered(it){
   try{ v = fields[b.id] ? fields[b.id].get() : null; }catch(e){ v = null; }
   const filled = (x) => String(x == null ? "" : x).trim() !== "";
   switch (b.type){
-    case "mc": return v !== null && v !== undefined;
+    case "mc": case "pick": return v !== null && v !== undefined;
     /* A list starts shuffled, so it counts once it has been moved. */
     case "order": return Array.isArray(v) && v.join(",") !== orderStart(b).join(",");
     case "blanks": return Array.isArray(v) && v.every(filled);
@@ -5412,7 +5453,7 @@ function buildBlock(b, i){
               pdfview:rPdfView, scratch:rScratch, binary:rBinary, binadd:rBinAdd,
               board:rBoardTask, storyboard:rStoryboardTask, label:rLabelTask, notes:rNotesTask, mindmap:rMindmapTask, web:rWeb,
               keywords:rKeywordsTask, helper:rHelperTask,
-              mc:rMC, order:rOrder, blanks:rBlanks, short:rShort, ide:rIDE, page:rPage,
+              mc:rMC, pick:rPickTask, order:rOrder, blanks:rBlanks, short:rShort, ide:rIDE, page:rPage,
               exam:rExamTask, table:rTableTask, hotspot:rHotspotTask,
               extension:rExtension, group:rGroup, choice:rChoice,
               poster:rPosterTask, boss:rBossTask, pixels:rPixelsTask,
@@ -5439,7 +5480,7 @@ function buildBlock(b, i){
    "Put in order" used to be in here and did nothing: any order can be handed
    in, so its check passes from the moment it is drawn. Nothing ever became
    finished, so nothing was ever brought into view. */
-const FINISHABLE = ["quiz","mc","blanks","binary","binadd","label","caesar","password"];
+const FINISHABLE = ["quiz","mc","pick","blanks","binary","binadd","label","caesar","password"];
 
 /* ---------- holding back the rest of a page ----------
    A teacher can set a task that can be marked to keep everything below it
@@ -6999,7 +7040,8 @@ function applyTeacherEdits(){
    then, but this browser still holds its own copy of the work and hands
    that in whole, which would put them straight back. So the copy here
    loses them too, once, for the time they were binned. A photo taken
-   after that time is a new one and stays. */
+   after that time is a new one and stays. Photos are no longer cleared
+   (19.5), so this only ever acts on ones cleared before then. */
 function applyBinnedPhotos(){
   const binned = teacherNote && teacherNote.binned;
   if (spectate || !binned || typeof binned !== "object") return;
@@ -9254,6 +9296,18 @@ const rPosterTask  = (b) => Object.assign(wrapExtra(b, window.rPoster, "Poster")
                                           { brief: { eyebrow: "Poster", title: b.title || "", text: "" } });
 const rBossTask    = (b) => wrapExtra(b, window.rBoss,    "Boss battle");
 const rHotspotTask = (b) => wrapExtra(b, window.rHotspot, "Click the right spot");
+/* Pick one asks its question the way multiple choice does, in prompt, so
+   the heading, the number in an assessment and the review all read it the
+   same way; wrapExtra would look in title. */
+function rPickTask(b){
+  const made = window.rPick(b, { changed: markDirty });
+  fields[b.id] = { get: made.get, set: made.set };
+  return {
+    section: made.section,
+    check: () => (b.required === false || made.done()) ? { ok:true } : { ok:false, message:"Choose an answer" },
+    brief: { eyebrow: "Question", title: askHtml(b.prompt || ""), text: b.note || "" }
+  };
+}
 const rPixelsTask  = (b) => wrapExtra(b, window.rPixels,  "Pixel studio");
 const rBoardGameTask = (b) => wrapExtra(b, window.rBoardGame, "Board game");
 const rSwipeTask   = (b) => wrapExtra(b, window.rSwipe,   "Swipe");
@@ -11640,7 +11694,7 @@ function computeAssessment(){
       && Array.isArray(b.checks)
       && b.checks.some(c => (parseInt(c.marks, 10) || 0) > 0));
     const quizHere = home && b.type === "quiz" && (b.questions || []).length > 0;
-    if (!codingMarks && !quizHere && !["mc","order","blanks","short","exam","table","label","hotspot"].includes(b.type)
+    if (!codingMarks && !quizHere && !["mc","pick","order","blanks","short","exam","table","label","hotspot"].includes(b.type)
         && !(b.type === "pixels" && b.target)){
       noMark(b);
       return;
@@ -11664,6 +11718,12 @@ function computeAssessment(){
       pts = chosen === b.answer ? 1 : 0;
       review = { yours: chosen === null ? "(not answered)" : stripTags(b.options[chosen]),
                  correct: stripTags(b.options[b.answer]) };
+    } else if (b.type === "pick"){
+      max = 1;
+      const chosen = (v === null || v === undefined) ? null : v;
+      pts = chosen === b.answer ? 1 : 0;
+      review = { yours: chosen === null ? "(not answered)" : window.pickOptionText(b, chosen),
+                 correct: window.pickOptionText(b, b.answer) };
     } else if (b.type === "order"){
       /* a mark for every line in its right place, decided in ordermarks.js */
       const m = window.orderMarks.marks(b, v);
@@ -11763,7 +11823,7 @@ function computeAssessment(){
 }
 
 /* What a question with no heading of its own is called in the review. */
-const REVIEW_NAME = { table:"Complete the table", label:"Label the picture", hotspot:"Click the right spot",
+const REVIEW_NAME = { table:"Complete the table", label:"Label the picture", hotspot:"Click the right spot", pick:"Pick one",
                       pixels:"Copy the picture" };
 
 /* Best topic -> strength, worst topic -> target. Sentences live in the
@@ -12136,6 +12196,27 @@ function buildReview(res, marking){
       });
     }
 
+    if (q.type === "pick"){
+      const grid = el("div","rev-pick");
+      (b.options || []).forEach((o, j) => {
+        let c = "rev-pick-card";
+        if (j === v) c += " picked " + (j === b.answer ? "good" : "bad");
+        if (j === b.answer) c += " answer";
+        const card = el("div", c);
+        const src = window.pickOptionSrc(o);
+        if (src){
+          const img = el("img","rev-pick-pic");
+          img.src = src; img.alt = window.pickOptionText(b, j); img.draggable = false;
+          card.appendChild(img);
+        }
+        if (o && String(o.text || "").trim()) card.appendChild(el("span","rev-pick-words", o.text));
+        if (j === b.answer) card.appendChild(el("span","tag","Correct"));
+        else if (j === v) card.appendChild(el("span","tag","Your answer"));
+        grid.appendChild(card);
+      });
+      body.appendChild(grid);
+    }
+
     if (q.type === "mc"){
       const opts = el("div","rev-opts");
       (b.options || []).forEach((text, j) => {
@@ -12253,7 +12334,53 @@ function buildReview(res, marking){
     if (marking) row.appendChild(markStepper(q, paintMark));
     rev.appendChild(row);
   });
+  if (homeworkView()) homeReviewTop(rev, res);
   return rev;
+}
+/* Home learning's marked work in the look the teacher's View work cards
+   have (19.5): how it went in one line, a bar, and one square per question
+   in the same colours as the card, each one jumping to its question. Each
+   question is then a card of its own, edged in its colour (.hwrev in
+   style.css). Counts rather than the score, because the score is already
+   said above this on the student's screen and beside it on the teacher's. */
+function homeReviewTop(rev, res){
+  rev.classList.add("hwrev");
+  const list = res.perQ || [];
+  const kind = (q) => !q.max ? "none" : q.pts === q.max ? "yes" : q.pts > 0 ? "part" : "no";
+  const n = { yes: 0, part: 0, no: 0, none: 0 };
+  list.forEach(q => n[kind(q)]++);
+  const top = el("div","hwrev-top");
+  const said = [];
+  if (n.yes) said.push(n.yes + " right");
+  if (n.part) said.push(n.part + " part right");
+  if (n.no) said.push(n.no + " wrong");
+  if (n.none) said.push(n.none + " not marked");
+  /* Nothing answered at all reads as every question wrong, which says the
+     wrong thing about somebody who has not opened it yet. */
+  const any = restoredData && Object.keys(restoredData).some(k => k.indexOf("__") !== 0);
+  top.appendChild(el("p","hwrev-said", any ? said.join(" · ") : "Nothing done yet"));
+  const got = list.reduce((a, q) => a + q.pts, 0), max = list.reduce((a, q) => a + q.max, 0);
+  if (max){
+    const bar = el("span","hwrev-bar");
+    const fill = el("span","hwrev-fill");
+    fill.style.width = Math.round(100 * got / max) + "%";
+    bar.appendChild(fill);
+    top.appendChild(bar);
+  }
+  const strip = el("div","hwrev-strip");
+  list.forEach(q => {
+    const k = kind(q);
+    const dot = el("button","hwrev-dot " + k, String(q.n));
+    dot.type = "button";
+    dot.title = q.n + ". " + (k === "yes" ? "Right" : k === "part" ? q.pts + " out of " + q.max : k === "no" ? "Wrong" : "Not marked");
+    dot.addEventListener("click", () => {
+      const row = rev.querySelector('.resq[data-q="' + (window.CSS && CSS.escape ? CSS.escape(q.id) : q.id) + '"]');
+      if (row) row.scrollIntoView({ block: "start", behavior: document.documentElement.dataset.motion === "less" ? "auto" : "smooth" });
+    });
+    strip.appendChild(dot);
+  });
+  top.appendChild(strip);
+  rev.insertBefore(top, rev.firstChild);
 }
 
 function renderAssessmentComplete(justFinished, res, st, sent){
@@ -12286,8 +12413,14 @@ function renderAssessmentComplete(justFinished, res, st, sent){
   const seeBtn = el("button","btn-primary done-save fadein", home ? "View my marked work" : "View my assessment");
   /* Home learning with nothing marked in it has nothing to show there: a
      revision resource is a line saying "8 flashcards", and the way to see it
-     is to be tested with it, just above. */
-  if (res.outOf || !home || spectate) hero.appendChild(seeBtn);
+     is to be tested with it, just above. Home learning with a revision task
+     in it is the same, whatever else it scored: its summary is for revising
+     with what they made, and a second big button pulled them away from it.
+     That holds for a teacher looking at it too, in the builder's preview or
+     from the console: showing it to anyone spectating was how it still
+     appeared on revision home learning after it had gone for students. */
+  const revising = home && homeworkTasks().some(b => b.type === "revise");
+  if (!revising && (spectate || !home || res.outOf)) hero.appendChild(seeBtn);
 
   /* The hero and the two cards sit side by side, and the cards slide in
      from the right once the score has landed. */
@@ -12873,6 +13006,22 @@ function reviewLabels(b, q){
     });
     wrap.appendChild(holder);
   }
+  /* With no picture, each line is shown with its answer beside it, since
+     the chips on their own would not say which line they belonged to. */
+  if (b.layout === "list"){
+    const rows = el("div","rev-label-lines");
+    (b.spots || []).forEach((sp, i) => {
+      const it = bySpot[i];
+      if (!it) return;
+      const row = el("div","rev-label-line");
+      row.appendChild(el("span","rev-label-def", String(sp.text || "")));
+      row.appendChild(answerChip(it));
+      rows.appendChild(row);
+    });
+    wrap.appendChild(rows);
+    wrap.appendChild(el("span","why", q.auto + " of " + q.max + " in the right place, one mark each."));
+    return wrap;
+  }
   const line = el("p","blanks");
   q.review.items.forEach(it => {
     line.appendChild(answerChip(it));
@@ -13110,15 +13259,20 @@ function showMarkingView(){
   /* The total sits at the top of the Feedback column (paintMarkTotal), so
      the questions start at the top of this one. */
   const testPane = el("div","mv-pane");
-  if (markRes.perQ.length) testPane.appendChild(buildReview(markRes, true));
-  else testPane.appendChild(el("p","mv-note","This test has no questions that are marked."));
+  /* Home learning is marked by the computer and read here, so its marks
+     have no buttons to change them. */
+  const home = homeworkView();
+  if (markRes.perQ.length) testPane.appendChild(buildReview(markRes, !home));
+  else testPane.appendChild(el("p","mv-note", home ? "There is nothing in this home learning to show."
+    : "This test has no questions that are marked."));
   paintMarkTotal();
 
   /* ---- what they did after it ---- */
   const respPane = el("div","mv-pane");
   const holder = el("div","mv-resp");
   let seen = { any: false };
-  if (starOn()){
+  if (home){ /* home learning has no response or extension tasks */ }
+  else if (starOn()){
     seen = responseTopicDone(markRes);
     renderResponses(holder, seen.topic, null);
   } else assessmentExtension(holder);
@@ -13308,7 +13462,7 @@ function renderResponses(container, targetTopic, statusEl){
     /* A choice too: the builder lets one into a response list, and without
        it here it was dropped without a word, so the reminders a teacher
        put there never reached anyone. */
-    const R = { question:rQuestion, quiz:rQuiz, python:rPython, blanks:rBlanks, mc:rMC, short:rShort,
+    const R = { question:rQuestion, quiz:rQuiz, python:rPython, blanks:rBlanks, mc:rMC, pick:rPickTask, short:rShort,
                 text:rText, picture:rPicture, video:rVideo, ide:rIDE, web:rWeb, order:rOrder, image:rImage,
                 embed:rEmbed, link:rLink, pastelink:rPasteLink, frame:rFrame, pdfview:rPdfView, page:rPage,
                 choice:rChoice }[b.type];
@@ -13348,7 +13502,7 @@ function renderResponses(container, targetTopic, statusEl){
     wrap.appendChild(el("p","resp-sub","Try these once you have finished the tasks above."));
     extras.forEach((b, i) => {
       if (!b.id) b.id = "ext_" + i;
-      const R = { question:rQuestion, quiz:rQuiz, python:rPython, blanks:rBlanks, mc:rMC, short:rShort,
+      const R = { question:rQuestion, quiz:rQuiz, python:rPython, blanks:rBlanks, mc:rMC, pick:rPickTask, short:rShort,
                   text:rText, picture:rPicture, video:rVideo, ide:rIDE, web:rWeb, order:rOrder, image:rImage,
                   embed:rEmbed, link:rLink, pastelink:rPasteLink, frame:rFrame, pdfview:rPdfView }[b.type];
       if (!R) return;
@@ -13788,7 +13942,7 @@ const ACH_PHRASE = {
    either way rather than guessed at. */
 function lessonTaskAttempted(b, v){
   if (b.type === "quiz") return !!(v && Array.isArray(v.checked) && v.checked.some(Boolean));
-  if (b.type === "mc") return v !== null && v !== undefined;
+  if (b.type === "mc" || b.type === "pick") return v !== null && v !== undefined;
   if (b.type === "blanks") return Array.isArray(v) && v.some(x => x !== null && x !== undefined && x !== "");
   if (b.type === "short") return window.shortAnswer.complete(b, v);
   if (b.type === "ide" || b.type === "web") return !!(v && v.ran);
@@ -13806,7 +13960,7 @@ function lessonTaskScore(b, v){
     const got = (v && Array.isArray(v.solved)) ? v.solved.filter(Boolean).length : 0;
     return { got: got, max: n };
   }
-  if (b.type === "mc") return { got: (v !== null && v !== undefined && v === b.answer) ? 1 : 0, max: 1 };
+  if (b.type === "mc" || b.type === "pick") return { got: (v !== null && v !== undefined && v === b.answer) ? 1 : 0, max: 1 };
   if (b.type === "order"){
     if (!Array.isArray(b.items)) return null;
     const m = window.orderMarks.marks(b, v);
@@ -14578,6 +14732,26 @@ function buildPdf(){
         text: (list.length === 1 ? "The answer: " : "Accepted answers: ") + list.join(" / ") });
       return out;
     }
+    if (b.type === "pick"){
+      /* A card with a letter on it and a picture says both, or "[x] A"
+         means nothing to a teacher reading the hand-in without the cards. */
+      const pickPdfName = (o, i) => {
+        const words = String((o && o.text) || "").trim(), alt = String((o && o.alt) || "").trim();
+        return words && alt && window.pickOptionSrc(o) ? words + ": " + alt : window.pickOptionText(b, i);
+      };
+      /* Named in words, not drawn: the PDF has no room for the cards, and
+         each picture says what it shows in alt for exactly this. */
+      out.push({ t: "ask", text: pdfText(b.prompt) || "Pick one" });
+      (b.options || []).forEach((opt, i) => {
+        const chose = i === v, right = i === b.answer;
+        out.push({ t: "text", face: "p",
+                   text: tick(chose) + pickPdfName(opt, i) + (right ? "   (correct answer)" : ""),
+                   colour: chose ? (right ? PDF.GREEN : PDF.RED) : (right ? PDF.GREEN : PDF.MUTED) });
+      });
+      if (v === null || v === undefined)
+        out.push({ t: "text", face: "small", text: "Not answered", colour: PDF.RED });
+      return out;
+    }
     if (b.type === "mc"){
       const asked = splitAtCode(b.prompt);
       out.push({ t: "ask", text: pdfText(asked.ask) || "Multiple choice" });
@@ -14858,11 +15032,13 @@ function buildPdf(){
       return out;
     }
     if (b.type === "label"){
-      out.push({ t: "text", face: "task", text: title || "Labelling a picture" });
+      out.push({ t: "text", face: "task", text: title || (b.layout === "list" ? "Matching words" : "Labelling a picture") });
       const placed = (v && v.placed) ? v.placed : {};
       (b.spots || []).forEach((sp, i) => {
         const given = placed[i] || placed[String(i)] || "";
-        out.push({ t: "text", face: "p", text: "Label " + (i + 1) + ":  " + (given || "left empty"),
+        /* with no picture, the line's own words say which box it was */
+        const which = b.layout === "list" && String(sp.text || "").trim() ? pdfText(String(sp.text).trim()) : "Label " + (i + 1);
+        out.push({ t: "text", face: "p", text: which + ":  " + (given || "left empty"),
                    colour: given ? PDF.INK : PDF.RED });
       });
       return out;

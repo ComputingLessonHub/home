@@ -28,9 +28,11 @@
   <div class="title" id="barTitle">Computing Lesson Hub</div>
   <span class="grow"></span>
   <div class="subtabs worktabs">
+    <!-- At a glance is first so that, on revision home learning, it sits
+         where View work does: it takes that tab's place there. -->
+    <button id="tabGlance" hidden>At a glance</button>
     <button class="on" id="tabWork">View work</button>
     <button id="tabProgress">Mark book</button>
-    <button id="tabGlance" hidden>At a glance</button>
   </div>
   <button class="btn-ghost iconbtn" id="setBtn" title="Settings">&#9881;&#65038;</button>
 </div>
@@ -66,9 +68,17 @@
 
 <!-- ================= viewing work ================= -->
 <div id="workPane" class="workwrap" hidden>
+  <!-- Home learning only: the class as cards, the way a revision resource is
+       looked over. Pressing one shrinks these to a column down the left and
+       brings that student's marked work in beside it (19.5). -->
+  <div class="hwcol" id="hwCol" hidden>
+    <div class="glance-bar"><p class="glance-stats" id="hwStats"></p></div>
+    <div class="hw-grid" id="hwGrid"></div>
+  </div>
   <div class="worksplit">
     <div class="workmain">
       <div class="workbar">
+    <button class="btn-ghost iconbtn" id="shutWork" title="Back to the whole class" aria-label="Back to the whole class" hidden>&#10005;</button>
     <button class="btn-ghost iconbtn" id="prevStu" title="Previous student">&larr;</button>
     <select id="stuPick"></select>
     <button class="btn-ghost iconbtn" id="nextStu" title="Next student">&rarr;</button>
@@ -154,16 +164,13 @@
 
 <!-- ================= a revision resource, a class at a time =================
      Home learning holding a Revision resource task: everyone's on one
-     screen, each with Done and Redo, so a class is checked without opening
-     thirty pieces of work one after another. -->
+     screen, small, so a class is looked over without opening thirty pieces
+     of work one after another. It is for looking, nothing more: a click
+     opens one in a pop-up to try it the way the student revises with it. -->
 <div id="glancePane" class="workwrap glancepane" hidden>
   <div class="glance-bar">
     <p class="glance-stats" id="glanceStats"></p>
-    <span class="grow"></span>
-    <button class="btn-ghost" id="glanceToCheck" aria-pressed="false">To check only</button>
-    <button class="btn-ghost" id="glanceBin">Recycle bin</button>
   </div>
-  <p class="hint" id="glanceMsg" role="status"></p>
   <div class="glance-grid" id="glanceGrid"></div>
 </div>
 
@@ -175,8 +182,8 @@
 <script src="coverwork.js"></script>
 <script src="ordermarks.js"></script>
 <script src="progressmath.js"></script>
-<script src="psd.js"></script>
-<script src="blend.js"></script>
+<script src="psd.js?v=19.2.9"></script>
+<script src="blend.js?v=19.2.6"></script>
 <script src="revision.js"></script>
 <script src="voice.js"></script>
 <script src="xlsx.js"></script>
@@ -218,7 +225,10 @@ function el(tag, cls, text){
    tells them apart. */
 function byUsername(a, b){ return (a.username || "").localeCompare(b.username || ""); }
 
-function openModal(build){
+let modalStays = false;      // the sign-in pop-up: pressing outside leaves it open
+function openModal(build, stays){
+  modalStays = !!stays;
+  if (modalLeave){ const leave = modalLeave; modalLeave = null; try{ leave(); }catch(e){} }
   const box = $("mBox");
   box.className = "modal";
   box.innerHTML = "";
@@ -231,7 +241,20 @@ function openModal(build){
   scrollBody(box);
   $("mBack").hidden = false;
 }
-function closeModal(){ $("mBack").hidden = true; }
+/* Something in the pop-up that has to be stopped when it goes: a revision
+   resource being tried out keeps timers and key listeners running. */
+let modalLeave = null;
+function closeModal(){
+  $("mBack").hidden = true;
+  if (modalLeave){ const leave = modalLeave; modalLeave = null; try{ leave(); }catch(e){} }
+}
+/* Pressing outside a pop-up closes it, as everywhere else on the site.
+   mousedown on the backdrop itself, so a drag that starts inside a tried-out
+   resource and ends outside it does not count. The sign-in pop-up is left
+   alone: it stays until a key is accepted. */
+document.getElementById("mBack").addEventListener("mousedown", (e) => {
+  if (e.target === e.currentTarget && !modalStays) closeModal();
+});
 
 const API = (window.HUB && window.HUB.API) || "";
 /* The session, or the key where there is no second factor to make one.
@@ -312,7 +335,7 @@ async function boot(){
        button into it says Mark work, so the tab it opens on does too. */
     if (lessonJson && (lessonJson.practical || lessonJson.assessment)) $("tabWork").textContent = "Mark work";
     /* a test has no pages to lay out on one, only its marked answers */
-    if (markingTest()) $("viewMode").hidden = true;
+    if (markedView()) $("viewMode").hidden = true;
     roster = students.sort(byUsername);
     rows = work;
     await addGuests();
@@ -331,8 +354,17 @@ async function boot(){
       document.title = "Student work \u00b7 " + (lessonJson && lessonJson.title ? lessonJson.title : lessonId);
     }
     if (!PRACTICE) paintSecondTab();
+    if (hwMode()){
+      $("hwCol").hidden = false;
+      $("workPane").classList.add("hw");
+    }
     if (!PRACTICE && reviseTasks().length){
       $("tabGlance").hidden = false;
+      $("tabWork").hidden = revisionOnly();
+      /* Where it takes View work's place it has View work's name. Beside the
+         real View work, on home learning with other tasks too, it keeps its
+         own, or there would be two tabs called the same thing. */
+      if (revisionOnly()) $("tabGlance").textContent = "View work";
       await loadRevisionCounts();
     }
     /* Never held up for this: it is a second fetch on top of the ones the
@@ -392,7 +424,7 @@ async function bootFromLink(){
 
   try{ lessonJson = await fetchLesson(); }
   catch(e){ return shut(e.message); }
-  if (markingTest()) $("viewMode").hidden = true;
+  if (markedView()) $("viewMode").hidden = true;
 
   /* One student, made to look like a class of one so the rest of the page
      does not have to know the difference. */
@@ -495,7 +527,7 @@ async function loadMarks(){
 function askToSignIn(then){
   openModal(box => window.teacherAuth.form(box, {
     close: closeModal, then: then,
-    why: "Sign in to see this class’s work." }));
+    why: "Sign in to see this class’s work." }), true);
 }
 
 /* Fetch what has been saved since the page was opened. Students carry on
@@ -533,6 +565,7 @@ async function refreshWork(){
     const back = roster.findIndex(x => x.username === who);
     paintPicker();
     if (!PRACTICE) paintSecondTab();
+    if (hwMode()) paintHwGrid();
     showStudent(back < 0 ? 0 : back);
     const now = new Date();
     $("workFresh").textContent = "Up to date as of " +
@@ -554,8 +587,11 @@ let wantedTab = (qs.get("tab") === "progress" || qs.get("tab") === "markbook") ?
               : qs.get("tab") === "glance" ? "glance" : "work";
 function tab(which){
   /* At a glance only exists for home learning with a revision resource in
-     it, so asking for it anywhere else is View work. */
+     it, so asking for it anywhere else is View work. Where the revision
+     resource is all there is, At a glance is the View work tab, so asking
+     for View work (a mark in the mark book, the console's button) is it. */
   if (which === "glance" && lessonJson && !reviseTasks().length) which = "work";
+  if (which === "work" && lessonJson && revisionOnly()) which = "glance";
   const progress = which === "progress", glance = which === "glance";
   wantedTab = which;
   $("tabProgress").classList.toggle("on", progress);
@@ -572,6 +608,7 @@ function tab(which){
      what it says: a mark saved there is a mark here. */
   if (progress && mb) paintMarkbookPane();
   else if (progress) syncProgressHeaderOffset();
+  if (!progress && hwMode()){ paintHwGrid(); if (!hwOpen()) return; }
   if (!progress && !framedYet) showStudent(idx);
 }
 on("tabProgress", "click", () => tab("progress"));
@@ -582,11 +619,11 @@ tab(wantedTab);
 /* ---------------- a revision resource, at a glance ----------------
    Everything here reads what is already fetched (rows, roster) apart from
    how often each student has revised with it, which lives in their own
-   __revision row and is fetched once. Done and Redo write the feedback
-   through revise-check; Clear photos moves them to the recycle bin. */
+   __revision row and is fetched once. Nothing here writes: it is for
+   looking. Done and Redo, and clearing photos to a recycle bin, were taken
+   out, and a photo handed in now stays in the work. */
 const REVISION_ID = "__revision";
 let revisionCounts = {};      // username -> { task id: { n, last } }
-let glanceToCheck = false;
 function reviseTasks(){
   const out = [];
   const walk = (list) => (list || []).forEach(b => {
@@ -596,6 +633,22 @@ function reviseTasks(){
   });
   if (lessonJson) walk(lessonJson.blocks);
   return out;
+}
+/* Home learning where the revision resource is the only thing a student
+   does. View work has nothing else to show there, so At a glance takes its
+   place. Anything else to fill in alongside keeps View work, or those
+   answers would have nowhere to be read. */
+const GLANCE_READING = ["page","group","text","picture","video","embed","link","frame","pdfview","helper"];
+function revisionOnly(){
+  if (!homeLearning() || !reviseTasks().length) return false;
+  let other = false;
+  const walk = (list) => (list || []).forEach(b => {
+    if (!b || other) return;
+    if (b.type !== "revise" && GLANCE_READING.indexOf(b.type) < 0) other = true;
+    if (Array.isArray(b.blocks)) walk(b.blocks);
+  });
+  walk(lessonJson.blocks);
+  return !other;
 }
 async function loadRevisionCounts(){
   revisionCounts = {};
@@ -609,10 +662,24 @@ async function loadRevisionCounts(){
     });
   }catch(e){}
 }
-function feedbackOf(row){
-  let f = {};
-  try{ f = JSON.parse((row && row.feedback) || "{}") || {}; }catch(e){ f = {}; }
-  return (f && typeof f === "object") ? f : {};
+/* The pictures on flashcards and the mind map come from the lesson page's
+   own scripts, which this page does not otherwise need. Fetched the first
+   time At a glance is opened, and the cards drawn again once they are in;
+   until then a card is drawn without its picture. */
+let glanceKit = null;
+function loadGlanceKit(){
+  if (glanceKit) return glanceKit;
+  const add = (src) => new Promise(done => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = s.onerror = () => done();
+    document.head.appendChild(s);
+  });
+  glanceKit = Promise.all([
+    window.drawKit ? null : add("tasks-extra.js"),
+    window.iconPack ? null : add("iconpack.js")
+  ]).then(() => window.iconPack ? window.iconPack.load() : null);
+  return glanceKit;
 }
 const KIND_NAMES = { cards: "Flashcards", quiz: "Quiz questions", mindmap: "Mind map", poster: "Poster", photo: "Photo of paper work" };
 function paintGlance(){
@@ -620,76 +687,129 @@ function paintGlance(){
   const grid = $("glanceGrid");
   grid.innerHTML = "";
   if (!tasks.length) return;
+  if (!glanceKit) loadGlanceKit().then(() => { if (!$("glancePane").hidden) paintGlance(); });
   const t = tasks[0];
-  let done = 0, redo = 0, toCheck = 0, none = 0;
+  let made = 0, none = 0;
   /* What has come in first; nothing handed in is the least to look at. */
   const madeIt = (st) => { const r = rows.find(x => x.username === st.username); return !!(r && r.raw && r.raw[t.id] && r.raw[t.id].kind); };
   roster.slice().sort((a, b) => (madeIt(b) ? 1 : 0) - (madeIt(a) ? 1 : 0)).forEach(st => {
     const row = rows.find(r => r.username === st.username);
     const v = row && row.raw ? row.raw[t.id] : null;
-    const made = !!(v && v.kind);
-    const check = feedbackOf(row).check || "";
-    if (!made) none++;
-    else if (check === "done") done++;
-    else if (check === "redo") redo++;
-    else toCheck++;
-    if (glanceToCheck && (!made || check)) return;
-    grid.appendChild(glanceCard(st, row, t, v, check));
+    if (v && v.kind) made++; else none++;
+    grid.appendChild(glanceCard(st, t, v));
   });
-  $("glanceStats").textContent = toCheck + " to check · " + done + " done · " + redo + " to redo · " + none + " not started";
-  if (!grid.children.length)
-    grid.appendChild(el("p","hint", glanceToCheck ? "Nothing left to check." : "Nobody in this class yet."));
+  $("glanceStats").textContent = made + (made === 1 ? " has made something" : " have made something") + " · " + none + " not started";
+  if (!grid.children.length) grid.appendChild(el("p","hint", "Nobody in this class yet."));
+  fitMiniMaps();
+  setTimeout(fitMiniMaps, 0);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMiniMaps);
 }
-function glanceCard(st, row, t, v, check){
-  const card = el("article","glance-card" + (check ? " is-" + check : ""));
+/* Shrinks each miniature mind map to its card and centres it. Measured
+   with offset sizes, which ignore the scale already applied, so it can run
+   again whenever the card or the words change size. */
+function fitMiniMaps(){
+  document.querySelectorAll("#glanceGrid .glance-mapmini").forEach(frame => {
+    const inner = frame.firstChild, sizer = frame.querySelector(".map-sizer");
+    const fw = frame.clientWidth, fh = frame.clientHeight;
+    if (!inner || !sizer || !fw || !fh || !sizer.offsetWidth) return;
+    const sw = sizer.offsetWidth, sh = sizer.offsetHeight;
+    const s = Math.min(1, (fw - 8) / sw, (fh - 8) / sh);
+    const x = fw / 2 - (sizer.offsetLeft + sw / 2) * s;
+    const y = fh / 2 - (sizer.offsetTop + sh / 2) * s;
+    inner.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
+  });
+}
+window.addEventListener("resize", () => { if (!$("glancePane").hidden) fitMiniMaps(); });
+/* Small enough for a class to fit on a screen or two: the thing itself,
+   shrunk, rather than a description of it. */
+function glancePreview(v){
+  const kind = v && v.kind;
+  const kit = window.reviseKit;
+  if (kind === "photo" && Array.isArray(v.photos) && v.photos.length){
+    const box = el("div","glance-pics");
+    v.photos.forEach(src => { const im = el("img"); im.src = src; im.alt = "Their photo"; box.appendChild(im); });
+    return box;
+  }
+  if (kind === "photo" && v.binned)
+    return el("p","glance-words", "These photos were cleared away " + niceSaved(v.binned) + ".");
+  if (kind === "poster" && v.poster && v.poster.img){
+    const box = el("div","glance-pics");
+    const im = el("img"); im.src = v.poster.img; im.alt = "Their poster"; box.appendChild(im);
+    return box;
+  }
+  if ((kind === "cards" || kind === "quiz") && kit && kit.items(v).length){
+    const fan = kit.fan(v);
+    fan.classList.add("glance-fan");
+    /* the fan is made to fly in on the student's finished screen; here it
+       is one of thirty and should simply be there */
+    fan.querySelectorAll("*").forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.finish()));
+    return fan;
+  }
+  if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes) && v.map.nodes.length > 1 && window.rMindmap){
+    /* The student's own map, drawn as they see it and shrunk to the card.
+       It is drawn 900px wide because under 620px the map lays itself out
+       as the tree a phone gets, then scaled down by fitMiniMaps() once it
+       is on the page and can be measured. No pictures: at this size they
+       are specks that crowd the words. */
+    const frame = el("div","glance-mapmini");
+    const inner = el("div","glance-mapmini-in");
+    inner.inert = true;
+    const made = window.rMindmap({ type: "mindmap", centre: "", readOnly: true, icons: false },
+                                 { changed(){}, icon: () => "", iconSvg: () => "", pickIcon(){} });
+    made.set(v.map);
+    inner.appendChild(made.section);
+    frame.appendChild(inner);
+    /* At this size the shape reads and the words do not, so how big it is
+       is said underneath rather than left to be counted. */
+    const nodes = v.map.nodes, root = nodes.find(n => n.parent === null);
+    const branches = nodes.filter(n => root && n.parent === root.id).length;
+    const box = el("div","glance-mapwrap");
+    box.appendChild(frame);
+    box.appendChild(el("p","glance-mapsize", branches + (branches === 1 ? " branch, " : " branches, ") +
+                       (nodes.length - 1) + (nodes.length === 2 ? " box in all" : " boxes in all")));
+    return box;
+  }
+  if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes) && v.map.nodes.length > 1){
+    /* until tasks-extra.js has arrived: the middle and its branches */
+    const nodes = v.map.nodes;
+    const root = nodes.find(n => n.parent === null);
+    const box = el("div","glance-map");
+    box.appendChild(el("span","glance-map-mid", (root && root.text) || "Mind map"));
+    const twigs = el("div","glance-map-twigs");
+    nodes.filter(n => root && n.parent === root.id && String(n.text || "").trim()).slice(0, 8)
+      .forEach(n => twigs.appendChild(el("span","glance-map-twig", n.text)));
+    box.appendChild(twigs);
+    return box;
+  }
+  return el("p","glance-words", kind ? "Started, nothing in it yet" : "Nothing handed in yet");
+}
+function glanceCard(st, t, v){
+  const card = el("article","glance-card");
   const head = el("div","glance-head");
   head.appendChild(el("b","", st.display_name || st.username));
   const kind = v && v.kind;
   head.appendChild(el("span","glance-kind", kind ? KIND_NAMES[kind] || kind : "Not started"));
   card.appendChild(head);
 
-  /* What they made, small enough for a class to fit on one screen. A
-     click opens it in View work, the whole thing, at their page. */
-  const look = el("button","glance-look");
-  look.type = "button";
-  look.title = "Open their work";
-  if (kind === "photo" && Array.isArray(v.photos) && v.photos.length){
-    v.photos.forEach(src => { const im = el("img"); im.src = src; im.alt = "Their photo"; look.appendChild(im); });
-  } else if (kind === "photo" && v.binned){
-    look.appendChild(el("p","glance-words", "Photos cleared away " + niceSaved(v.binned) + "."));
-  } else if (kind === "poster" && v.poster && v.poster.img){
-    const im = el("img"); im.src = v.poster.img; im.alt = "Their poster"; look.appendChild(im);
-  } else if (kind === "cards" || kind === "quiz"){
-    const list = (kind === "cards" ? v.cards : v.quiz) || [];
-    const full = list.filter(x => x && String(x.f || x.q || "").trim() && String(x.b || x.a || "").trim());
-    look.appendChild(el("p","glance-words", full.length + (kind === "cards" ? (full.length === 1 ? " card" : " cards") : (full.length === 1 ? " question" : " questions"))));
-    full.slice(0, 3).forEach(x => look.appendChild(el("p","glance-line", (x.f || x.q) + " → " + (x.b || x.a))));
-  } else if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes)){
-    const nodes = v.map.nodes;
-    const root = nodes.find(n => n.parent === null);
-    look.appendChild(el("p","glance-words", (root && root.text) || "Mind map"));
-    nodes.filter(n => root && n.parent === root.id).slice(0, 5)
-      .forEach(n => look.appendChild(el("p","glance-line", "• " + n.text)));
-    look.appendChild(el("p","glance-line", (nodes.length - 1) + " boxes in all"));
-  } else {
-    look.appendChild(el("p","glance-words", kind ? "Started, nothing in it yet" : "Nothing handed in yet"));
+  const kit = window.reviseKit;
+  const canOpen = !!(kind && ((kit && kit.canRevise(v)) || (kind === "photo" && Array.isArray(v.photos) && v.photos.length)));
+  const look = el(canOpen ? "button" : "div","glance-look" + (canOpen ? "" : " is-empty"));
+  if (canOpen){
+    look.type = "button";
+    look.title = kind === "photo" ? "See their photos bigger" : "Open it and try it out";
+    look.setAttribute("aria-label", (st.display_name || st.username) + ": " + look.title);
+    look.addEventListener("click", () => openGlance(st, t, v));
   }
+  look.appendChild(glancePreview(v));
+  card.appendChild(look);
+
   /* Against what was asked for, where the task asked for anything. */
-  const kit = window.reviseKit, aims = [];
   if (kit && kind && kind !== "photo"){
     const aim = kit.target(t, kind), got = kit.count(v), used = kit.wordsUsed(t, v);
     const wordCount = (t.words || []).filter(w => String(w || "").trim()).length;
-    if (aim) aims.push(el("p","glance-aim" + (got >= aim ? " met" : ""), got + " of " + aim + " " + kit.KINDS[kind].many));
-    if (used) aims.push(el("p","glance-aim" + (used.length >= wordCount ? " met" : ""), used.length + " of " + wordCount + " key words used"));
+    if (aim) card.appendChild(el("p","glance-aim" + (got >= aim ? " met" : ""), got + " of " + aim + " " + kit.KINDS[kind].many));
+    if (used) card.appendChild(el("p","glance-aim" + (used.length >= wordCount ? " met" : ""), used.length + " of " + wordCount + " key words used"));
   }
-  look.addEventListener("click", () => {
-    const at = roster.findIndex(x => x.username === st.username);
-    if (at >= 0) idx = at;
-    tab("work");
-    showStudent(idx);
-  });
-  card.appendChild(look);
-  aims.forEach(p => card.appendChild(p));
 
   /* How often they have revised from it. Only a digital one can say: a
      sheet of paper is revised from at the kitchen table. */
@@ -700,132 +820,215 @@ function glanceCard(st, row, t, v, check){
     : !kind ? ""
     : n ? "Revised with it " + n + (n === 1 ? " time" : " times") + ", last " + niceSaved(counted.last)
     : "Not revised with it yet"));
-
-  if (kind && !st.guest){
-    const btns = el("div","glance-btns");
-    const doneBtn = el("button","btn-ghost glance-done" + (check === "done" ? " on" : ""), "✓ Done");
-    const redoBtn = el("button","btn-ghost glance-redo" + (check === "redo" ? " on" : ""), "Redo");
-    [doneBtn, redoBtn].forEach(btn => { btn.type = "button"; });
-    doneBtn.setAttribute("aria-pressed", String(check === "done"));
-    redoBtn.setAttribute("aria-pressed", String(check === "redo"));
-    /* Pressed again, it takes the mark back off. */
-    doneBtn.addEventListener("click", () => setCheck(st, row, check === "done" ? "" : "done", card));
-    redoBtn.addEventListener("click", () => setCheck(st, row, check === "redo" ? "" : "redo", card));
-    btns.appendChild(doneBtn); btns.appendChild(redoBtn);
-    if (kind === "photo" && Array.isArray(v.photos) && v.photos.length){
-      const bin = el("button","btn-ghost glance-binit", "Clear photos");
-      bin.type = "button";
-      bin.title = "Move their photos to the recycle bin. They are kept there for 30 days.";
-      bin.addEventListener("click", () => binPhotos(st, row, t, bin));
-      btns.appendChild(bin);
-    }
-    card.appendChild(btns);
-  }
   return card;
 }
-function glanceSay(text){ $("glanceMsg").textContent = text || ""; }
-async function setCheck(st, row, check, card){
-  card.querySelectorAll(".glance-btns button").forEach(b => { b.disabled = true; });
-  try{
-    const r = await fetch(API + "/api/teacher/revise-check", { method: "POST", headers: HJ(),
-      body: JSON.stringify({ username: st.username, lesson: lessonId, check }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || "That did not save. Try again.");
-    const f = feedbackOf(row);
-    if (check) f.check = check; else delete f.check;
-    if (row) row.feedback = JSON.stringify(f);
-    else rows.push({ username: st.username, display_name: st.display_name, data: {}, raw: {}, feedback: JSON.stringify(f) });
-    glanceSay("");
-    paintGlance();
-  }catch(e){
-    glanceSay(e.message);
-    card.querySelectorAll(".glance-btns button").forEach(b => { b.disabled = false; });
-  }
-}
-async function binPhotos(st, row, t, btn){
-  btn.disabled = true;
-  try{
-    const r = await fetch(API + "/api/teacher/bin-photos", { method: "POST", headers: HJ(),
-      body: JSON.stringify({ username: st.username, lesson: lessonId, task: t.id }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || "Those photos could not be cleared. Try again.");
-    const v = Object.assign({}, row.raw[t.id], { photos: [], binned: d.at });
-    row.raw = Object.assign({}, row.raw, { [t.id]: v });
-    row.data = Object.assign({}, row.data, { [t.id]: v });
-    const f = feedbackOf(row);
-    f.binned = Object.assign({}, f.binned || {}, { [t.id]: d.at });
-    row.feedback = JSON.stringify(f);
-    glanceSay((st.display_name || st.username) + "'s photos are in the recycle bin for 30 days.");
-    paintGlance();
-  }catch(e){
-    glanceSay(e.message);
-    btn.disabled = false;
-  }
-}
-async function openBin(){
-  let d;
-  try{
-    const r = await fetch(API + "/api/teacher/photo-bin?group=" + encodeURIComponent(cls), { headers: H(), cache:"no-store" });
-    d = await r.json();
-    if (!r.ok) throw new Error(d.error || "The recycle bin could not be opened.");
-  }catch(e){ glanceSay(e.message); return; }
-  const mine = (d.rows || []).filter(x => x.lesson === lessonId);
-  openModal(box => {
-    box.classList.add("glance-binbox");
-    box.appendChild(el("h2","", "Recycle bin"));
-    box.appendChild(el("p","modal-text",
-      "Photos cleared away from this home learning. Each is emptied for good " + (d.days || 30) + " days after it was cleared."));
-    if (!mine.length){ box.appendChild(el("p","hint", "The recycle bin is empty.")); return; }
-    const list = el("div","glance-binlist");
-    mine.forEach(item => {
-      const line = el("div","glance-binrow");
-      const gone = new Date(new Date(item.at).getTime() + (d.days || 30) * 86400000);
-      const left = Math.max(0, Math.ceil((gone - Date.now()) / 86400000));
-      const who = el("div","glance-binwho");
-      who.appendChild(el("b","", item.name || item.username));
-      who.appendChild(el("span","hint", " cleared " + niceSaved(item.at) + ", " + left + (left === 1 ? " day" : " days") + " left"));
-      line.appendChild(who);
-      const peek = el("button","btn-ghost", "View");
-      const back = el("button","btn-ghost", "Restore");
-      const rid = el("button","btn-ghost", "Empty now");
-      [peek, back, rid].forEach(b => { b.type = "button"; });
-      const pics = el("div","glance-binpics");
-      peek.addEventListener("click", async () => {
-        if (pics.children.length){ pics.innerHTML = ""; return; }
-        const r = await fetch(API + "/api/teacher/photo-bin?id=" + item.id, { headers: H(), cache:"no-store" });
-        const got = await r.json().catch(() => ({}));
-        (got.photos || []).forEach(src => { const im = el("img"); im.src = src; im.alt = "Cleared photo"; pics.appendChild(im); });
-      });
-      const act = async (what) => {
-        back.disabled = rid.disabled = true;
-        const r = await fetch(API + "/api/teacher/photo-bin", { method: "POST", headers: HJ(),
-          body: JSON.stringify({ id: item.id, [what]: true }) });
-        const got = await r.json().catch(() => ({}));
-        if (!r.ok){ line.appendChild(el("p","hint", got.error || "That did not work. Try again.")); back.disabled = rid.disabled = false; return; }
-        line.remove();
-        if (what === "restore"){
-          rows = await fetchWork();
-          paintGlance();
-        }
-      };
-      back.addEventListener("click", () => act("restore"));
-      rid.addEventListener("click", () => act("remove"));
-      const btns = el("div","glance-btns");
-      btns.appendChild(peek); btns.appendChild(back); btns.appendChild(rid);
-      line.appendChild(btns);
-      line.appendChild(pics);
-      list.appendChild(line);
+/* The whole thing, in a pop-up, the way the student revises with it: the
+   same Test me page their summary opens. Nothing in it is saved, so a
+   teacher trying it cannot add to the count beside the card. */
+async function openGlance(st, t, v){
+  const who = st.display_name || st.username;
+  if (v.kind === "photo"){
+    openModal(box => {
+      box.classList.add("glance-pop");
+      box.appendChild(el("h2","", who + " · Photo of paper work"));
+      const pics = el("div","glance-bigpics");
+      v.photos.forEach(src => { const im = el("img"); im.src = src; im.alt = who + "'s photo"; pics.appendChild(im); });
+      box.appendChild(pics);
     });
-    box.appendChild(list);
+    return;
+  }
+  await loadGlanceKit();
+  openModal(box => {
+    box.classList.add("glance-pop");
+    const page = window.reviseKit.page(Object.assign({}, t, { title: who + " · " + (KIND_NAMES[v.kind] || "") }), v,
+                                       { back: closeModal, backSaid: "Close" });
+    box.appendChild(page);
+    modalLeave = () => { if (page.stop) page.stop(); };
+    /* after it is in the page: a mind map has to be measured to be drawn */
+    setTimeout(() => { if (page.isConnected && page.start) page.start(); }, 0);
   });
 }
-on("glanceToCheck", "click", () => {
-  glanceToCheck = !glanceToCheck;
-  $("glanceToCheck").setAttribute("aria-pressed", String(glanceToCheck));
-  $("glanceToCheck").classList.toggle("on", glanceToCheck);
-  paintGlance();
+
+/* ---------------- home learning, the class as cards ----------------
+   Home learning is marked by the computer as it is handed in, so what a
+   teacher wants first is the class at a glance: who has done it, how they
+   did, and which questions went wrong. A card opens that student's marked
+   work beside the Feedback column, with the cards shrunk to a column down
+   the left to move between them, as Manage does in the console. A revision
+   resource has its own glance (above) and never comes here. */
+function hwMode(){ return homeLearning() && !revisionOnly(); }
+function hwOpen(){ return $("workPane").classList.contains("hw-open"); }
+function hwTasks(){ return quantifiableTasks().filter(t => !t.extension); }
+function hwFigures(st){
+  const row = rows.find(r => r.username === st.username) || null;
+  const data = row ? row.data : null;
+  const state = homeLearningState(data);
+  let got = 0, max = 0;
+  const per = hwTasks().map(t => {
+    const sc = scoreTask(t.block, data ? data[t.id] : undefined);
+    got += sc.got; max += sc.max;
+    return { t: t, sc: sc, tried: attempted(data, t.id) };
+  });
+  return { row, data, state, got, max, per };
+}
+function paintHwGrid(){
+  const grid = $("hwGrid");
+  if (!grid || !lessonJson) return;
+  grid.innerHTML = "";
+  let done = 0, started = 0, none = 0;
+  /* Those who have done it first, then those part way, then the rest: what
+     has come in is what there is to look at. The order in the roster is
+     kept within each, so it still reads alphabetically. */
+  const list = roster.map((st, i) => ({ st, i, f: hwFigures(st) }));
+  list.sort((a, b) => b.f.state.rank - a.f.state.rank || a.i - b.i);
+  list.forEach(x => {
+    if (x.f.state.key === "done") done++; else if (x.f.state.began) started++; else none++;
+    grid.appendChild(hwCard(x.st, x.i, x.f));
+  });
+  if (!list.length) grid.appendChild(el("p","hint", "Nobody in this class yet."));
+  $("hwStats").textContent = done + " completed · " + started + " started · " + none + " not started";
+  markHwCards();
+}
+function hwCard(st, i, f){
+  const card = el("button","hw-card");
+  card.type = "button";
+  card.dataset.user = st.username;
+  card.title = "Open " + (st.display_name || st.username) + "\u2019s marked work";
+  const head = el("span","glance-head");
+  head.appendChild(el("b","", st.display_name || st.username));
+  head.appendChild(el("span","hlstate " + f.state.key, f.state.label));
+  card.appendChild(head);
+  /* The mark is the biggest thing on the card, and nought out of ten is a
+     different thing from never opening it, so that says so instead. */
+  const look = el("span","hw-look");
+  if (f.max && f.state.began){
+    look.appendChild(el("span","hw-score", f.got + " / " + f.max));
+    const bar = el("span","hw-bar");
+    const fill = el("span","hw-bar-fill");
+    fill.style.width = Math.round(100 * f.got / f.max) + "%";
+    bar.appendChild(fill);
+    look.appendChild(bar);
+  } else {
+    const tried = f.per.filter(p => p.tried).length;
+    look.appendChild(el("span","hw-none", !f.state.began ? "Nothing done yet"
+      : tried + " of " + f.per.length + (f.per.length === 1 ? " task" : " tasks") + " done"));
+  }
+  card.appendChild(look);
+  /* One mark per question, in order, so a question the whole class got
+     wrong shows as the same red square down every card. */
+  if (f.per.length && f.state.began){
+    const strip = el("span","hw-strip");
+    f.per.forEach((p, n) => {
+      const c = !p.tried ? "skip" : !p.sc.max ? "none" : p.sc.got === p.sc.max ? "yes" : p.sc.got > 0 ? "part" : "no";
+      const dot = el("span","hw-dot " + c);
+      dot.title = (n + 1) + ". " + p.t.label + ": " + (!p.tried ? "not answered" : !p.sc.max ? "not marked" : p.sc.got + "/" + p.sc.max);
+      strip.appendChild(dot);
+    });
+    card.appendChild(strip);
+  }
+  const foot = el("span","hw-foot");
+  const saved = niceSaved(lastSavedAt(f.data));
+  const tries = triesTaken(f.data, f.state);
+  foot.appendChild(el("span","", saved ? "Saved " + saved : ""));
+  if (tries > 1) foot.appendChild(el("span","", tries + " tries"));
+  card.appendChild(foot);
+  card.appendChild(el("span","hw-marked","\u2713 Feedback given"));
+  card.addEventListener("click", () => openHw(i));
+  return card;
+}
+/* Which card is open, and which have feedback: called whenever the picker
+   is, which is every time the student or their marking changes. */
+function markHwCards(){
+  if (!hwMode()) return;
+  const open = hwOpen(), now = roster[idx] && roster[idx].username;
+  document.querySelectorAll("#hwGrid .hw-card").forEach(c => {
+    c.classList.toggle("hw-current", open && c.dataset.user === now);
+    const st = roster.find(x => x.username === c.dataset.user);
+    c.classList.toggle("is-marked", !!st && isMarked(st));
+  });
+  const cur = open && document.querySelector("#hwGrid .hw-current");
+  if (cur) cur.scrollIntoView({ block: "nearest" });
+}
+/* The movement is done here rather than in CSS because a transition never
+   runs on a school machine, where reduced motion is on everywhere; the Web
+   Animations below are asked first whether motion is wanted at all. The
+   numbers are the console's Manage panel's, so the two feel the same. */
+const HW_EASE = "cubic-bezier(.16, 1, .3, 1)";
+function hwAnim(node, frames, ms, ease){
+  if (!node || !node.animate || (window.hubMotion && window.hubMotion.off())) return null;
+  try{ return node.animate(frames, { duration: ms, easing: ease || HW_EASE }); }catch(e){ return null; }
+}
+function hwThen(anim, ms, fn){
+  let done = false;
+  const once = () => { if (!done){ done = true; fn(); } };
+  if (anim){ anim.onfinish = once; setTimeout(once, ms + 80); } else once();
+}
+function hwRects(){
+  return [...document.querySelectorAll("#hwGrid .hw-card")].map(c => [c, c.getBoundingClientRect()]);
+}
+/* Each card glides from where it was to where it lands (first, last,
+   invert, play), its size animated rather than scaled so the words in it
+   are never squashed on the way. */
+function hwGlide(before){
+  before.forEach(([c, r]) => {
+    const n = c.getBoundingClientRect();
+    if (!n.width || !r.width) return;
+    hwAnim(c, [{ transform: "translate(" + (r.left - n.left) + "px," + (r.top - n.top) + "px)",
+                 width: r.width + "px", height: r.height + "px", overflow: "hidden" },
+               { transform: "none", width: n.width + "px", height: n.height + "px", overflow: "hidden" }], 380);
+  });
+}
+function openHw(i){
+  if (hwOpen()){ if (i !== idx) showStudent(i); return; }
+  const pane = $("workPane");
+  const visible = !pane.hidden;
+  const before = visible ? hwRects() : [];
+  pane.classList.add("hw-open");
+  $("shutWork").hidden = false;
+  showStudent(i);
+  markHwCards();
+  hwGlide(before);
+  hwAnim(pane.querySelector(".worksplit"), [{ opacity: 0, transform: "translateX(32px)" }, { opacity: 1, transform: "none" }], 380);
+}
+function shutHw(){
+  const pane = $("workPane");
+  if (!hwOpen()) return;
+  stashDraft();
+  const a = hwAnim(pane.querySelector(".worksplit"), [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(32px)" }],
+                   180, "cubic-bezier(.4, 0, 1, 1)");
+  hwThen(a, 180, () => {
+    const before = hwRects();
+    pane.classList.remove("hw-open");
+    $("shutWork").hidden = true;
+    markHwCards();
+    hwGlide(before);
+  });
+}
+on("shutWork", "click", shutHw);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !hwOpen() || $("workPane").hidden) return;
+  if (document.querySelector(".modal-back:not([hidden])")) return;
+  if (e.target && e.target.closest && e.target.closest("textarea, input, select")) return;
+  shutHw();
 });
-on("glanceBin", "click", openBin);
+/* A name in the mark book, or one of their marks, opens their work where
+   View work would: the marked work beside the feedback for home learning,
+   the resource itself for revision. A lesson still opens its pop-up. */
+function openFromMarkbook(st){
+  const at = roster.findIndex(x => x.username === st.username);
+  if (at < 0) return;
+  if (revisionOnly()){
+    tab("glance");
+    const t = reviseTasks()[0];
+    const row = rows.find(r => r.username === st.username);
+    const v = row && row.raw && t ? row.raw[t.id] : null;
+    if (v && v.kind) openGlance(st, t, v);
+    return;
+  }
+  if (!hwMode()) return openStudentPreview(st);
+  tab("work");
+  openHw(at);
+}
 
 /* ---------------- the markbook ----------------
    An assessment, standard or practical, has the markbook where a lesson has
@@ -1229,7 +1432,7 @@ function paintProgress(){
     const name = el("td","");
     const open = el("span","mblink", st.display_name || "");
     open.title = "Open " + (st.display_name || "their") + "\u2019s work";
-    open.addEventListener("click", () => { if (!(sheet && sheet.moved())) openStudentPreview(st); });
+    open.addEventListener("click", () => { if (!(sheet && sheet.moved())) openFromMarkbook(st); });
     name.appendChild(open);
     name.dataset.copy = st.display_name || "";
     tr.appendChild(name);
@@ -1276,7 +1479,7 @@ function paintProgress(){
         const cls = sc.max === 0 ? "none" : sc.got === sc.max ? "yes" : sc.got > 0 ? "part" : "no";
         const mark = el("span", cls + " score", sc.got + "/" + sc.max);
         mark.title = "Open " + st.display_name + "\u2019s " + t.label.toLowerCase();
-        mark.addEventListener("click", () => { if (!(sheet && sheet.moved())) openTaskPreview(st, t); });
+        mark.addEventListener("click", () => { if (!(sheet && sheet.moved())) { if (hl) openFromMarkbook(st); else openTaskPreview(st, t); } });
         td.appendChild(mark);
         /* the mark itself: "1/2" pasted into Excel turns into a date */
         td.dataset.copy = String(sc.got);
@@ -1657,7 +1860,7 @@ function frameFor(i, step, frame){
   };
   /* A test is marked question by question in a page of its own, which has
      no pages to step through and no summary to jump to. */
-  if (markingTest()){
+  if (markedView()){
     const page = "lesson.html?id=" + encodeURIComponent(lessonId) + "&group=" + encodeURIComponent(cls) +
       "&view=1&embed=1&marking=1";
     return {
@@ -1835,6 +2038,7 @@ function paintPicker(){
     btn.setAttribute("aria-pressed", only ? "true" : "false");
     btn.classList.toggle("on", only);
   }
+  markHwCards();
 }
 /* Marked is feedback saved for them, the same thing the Save button says.
    A class is marked in more than one sitting, so the ones done already are
@@ -2454,15 +2658,19 @@ function askItems(row, ladder){
    a screenshot pasted because the file would not open. */
 function fileClue(block, i, data){
   const c = (block.checks || [])[i];
-  if (!c || c.manual !== true || c.suggest !== true) return null;
+  if (!c || c.manual !== true) return null;
   const check = block.blend === true ? window.runBlendChecks : block.psd === true ? window.runPsdChecks : null;
   if (!check) return null;
   const stats = data.__psd && data.__psd[block.id];
   const v = data[block.id];
   if (!stats) return (v && (typeof v === "string" || v.src)) ? { none: true } : null;
+  /* A line the file check has nothing to count for, such as "fits the
+     brief", still gets an icon, so every line has one and a teacher can
+     see at a glance which are theirs alone to judge. */
+  if (c.suggest !== true) return { cannot: true };
   let clue = null;
   try{ clue = check([c], stats)[0].clue || null; }catch(e){}
-  if (!clue) return null;
+  if (!clue) return { cannot: true };
   const want = Math.max(0, parseInt(c.count, 10) || 1);
   return Object.assign(clue, { want: want, atLeast: c.compare === undefined || c.compare === "atLeast",
                                blend: block.blend === true });
@@ -2472,6 +2680,7 @@ function fileClue(block, i, data){
 const CLUE_NAMES = 8;
 function clueWords(clue){
   if (clue.none) return "There is no file to check, only a picture.";
+  if (clue.cannot) return "The file check cannot check this automatically.";
   const shown = clue.names.slice(0, CLUE_NAMES).map(n => "\u201c" + (n.length > 40 ? n.slice(0, 39) + "\u2026" : n) + "\u201d");
   const more = clue.names.length - shown.length;
   const list = shown.join(", ") + (more > 0 ? " and " + more + " more" : "");
@@ -2484,11 +2693,10 @@ function clueWords(clue){
 /* The small icon beside a line. Pressing it says what was counted, under the
    line, because a tablet has nothing to hover with. */
 function clueChip(clue, under){
-  const chip = el("button", "clue" + (clue.none ? " none" : clue.found ? " found" : ""));
+  const chip = el("button", "clue" + (clue.cannot ? " cannot" : clue.found ? " found" : ""));
   chip.type = "button";
-  chip.innerHTML = window.hubIcons.icon(clue.found ? "filefound" : "filenone", 15);
-  chip.appendChild(el("span","", clue.none ? "No file" : clue.found || !clue.atLeast
-    ? String(clue.count) : clue.count + " of " + clue.want));
+  chip.innerHTML = window.hubIcons.icon(clue.cannot ? "fileask" : clue.found ? "filefound" : "filenone", 15);
+  /* Colour alone says it: a count here read as a mark out of something. */
   const words = clueWords(clue);
   chip.title = words;
   chip.setAttribute("aria-label", words);
@@ -2531,7 +2739,7 @@ function startAsk(row, saved, force){
   const onlyChecklist = items.length > 0 && items.every(it => it.met !== undefined && !it.manual);
   /* A line with only a clue is nobody's answer yet, so neither button is
      picked for it. Already ticked by the teacher, it is a Yes. */
-  ask = { row, items, ladder, answers: items.map(it => it.met === undefined || (it.clue && !it.met) ? null : it.met),
+  ask = { row, items, ladder, answers: items.map(it => it.met === undefined || (it.clue && !it.clue.cannot && !it.met) ? null : it.met),
           at: 0, phase: "strength", stop: -1, target: "", targetChosen: false,
           strength: "", strengthEdited: false, editingStrength: false, onlyChecklist };
   if (!items.length || saved || (onlyChecklist && !force)){ showAsk(false); return; }
@@ -2623,8 +2831,8 @@ function paintAsk(){
     const card = el("div","fbask-card");
     card.appendChild(el("b","", it.topic));
     if (it.strength) card.appendChild(el("p","", it.strength));
-    if (it.clue)
-      card.appendChild(el("p","fbask-met", clueWords(it.clue) + (it.clue.none ? "" : " It can be wrong, so look before you answer.")));
+    if (it.clue && !it.clue.none && !it.clue.cannot)
+      card.appendChild(el("p","fbask-met", clueWords(it.clue) + " It can be wrong, so look before you answer."));
     else if (it.met !== undefined)
       card.appendChild(el("p","fbask-met", it.met ? "Their checklist says this is done." : "Their checklist says this is not done yet."));
     box.appendChild(card);
@@ -2843,13 +3051,60 @@ function listAuto(row){
   /* The target ends by pointing at the next level, the same as it always
      has. A practical built in levels says where they are from the ticks
      on the work; one graded from a list, from these. */
+  if (gap && target) target = keepGoing(row, target, reached, ladder);
+  return { strength, target, reached, ladder };
+}
+function keepGoing(row, target, reached, ladder){
   const user = row && row.username;
   const lv = user ? levelFor(user) : null;
   const more = lv ? !!lv.next : (reached !== null && reached < ladder.length - 1);
-  if (more && gap && target){
-    target = (/[.!?]$/.test(target) ? target : target + ".") + " Keep going and see how much further you can get.";
-  }
-  return { strength, target, reached, ladder };
+  return more ? (/[.!?]$/.test(target) ? target : target + ".") + " Keep going and see how much further you can get." : target;
+}
+
+/* The ticks pick the first thing not done, which is right most of the time.
+   Now and then something further on is what this student most needs to
+   hear, so the Target step can step through the others: everything still
+   not ticked, in level order, worded the way the ticks would have worded
+   it. A target stepped to is the teacher's own words from then on, so a
+   tick changed afterwards keeps it, as it keeps anything typed. */
+function listTargets(row){
+  const { items } = listItems(row);
+  const auto = listAuto(row) || { reached: null, ladder: [] };
+  const lines = [];
+  items.filter(it => !it.ticked && it.target).forEach(it => {
+    const line = keepGoing(row, it.target, auto.reached, auto.ladder);
+    if (!lines.includes(line)) lines.push(line);
+  });
+  return lines;
+}
+/* The one after the target in the box, and back to the first after the
+   last. Words not on the list, typed by the teacher, go to the first. */
+function nextTarget(lines, now){
+  const at = lines.findIndex(line => line.trim() === String(now || "").trim());
+  return lines[(at + 1) % lines.length];
+}
+/* The console's tooltip (hoverTip in admin.html), here for the marking
+   column: hung from the page, so the column's own scrolling cannot clip it,
+   and shown at once rather than after the browser's own wait. */
+let markTipEl = null;
+function markTip(over, words){
+  const show = () => {
+    if (!markTipEl){ markTipEl = el("span","tip restip"); document.body.appendChild(markTipEl); }
+    markTipEl.textContent = words;
+    markTipEl.hidden = false;
+    const r = over.getBoundingClientRect(), w = markTipEl.offsetWidth;
+    const mid = r.left + r.width / 2;
+    const left = Math.max(16 + w / 2, Math.min(window.innerWidth - 16 - w / 2, mid));
+    markTipEl.style.left = left + "px";
+    markTipEl.style.top = (r.bottom + 10) + "px";
+    markTipEl.style.setProperty("--arrow", (mid - left + w / 2) + "px");
+  };
+  const hide = () => { if (markTipEl) markTipEl.hidden = true; };
+  over.addEventListener("mouseenter", show);
+  over.addEventListener("focus", show);
+  over.addEventListener("mouseleave", hide);
+  over.addEventListener("blur", hide);
+  over.addEventListener("click", hide);
 }
 
 /* The list goes the way the questions did, without stopping anywhere: the
@@ -2929,17 +3184,25 @@ function paintList(row){
     dots.appendChild(dot);
   });
   box.appendChild(dots);
-  /* said once above the lines rather than on every one of them */
-  if (g.items.some(it => it.clue && !it.clue.none)){
-    const key = el("p","clue-key");
-    key.innerHTML = window.hubIcons.icon("filefound", 15);
-    key.appendChild(el("span","", "What the file check found. It can be wrong, so look before you tick."));
-    box.appendChild(key);
-  }
   g.items.forEach(it => {
     box.appendChild(listRow(row, it));
     if (it.clueUnder) box.appendChild(it.clueUnder);
   });
+  /* A key under the lines, once, for the two colours of icon. */
+  if (g.items.some(it => it.clue && !it.clue.none)){
+    const key = el("div","clue-key");
+    [["found", "filefound", "Seems to be done"], ["", "filenone", "Seems not to be done yet"],
+     ["cannot", "fileask", "The file check cannot check this"]]
+      .filter(([cls]) => g.items.some(it => it.clue && !it.clue.none && (cls === "cannot") === !!it.clue.cannot)).forEach(([cls, icon, say]) => {
+      const part = el("span","clue-key-item");
+      const dot = el("span","clue" + (cls ? " " + cls : ""));
+      dot.innerHTML = window.hubIcons.icon(icon, 15);
+      part.appendChild(dot);
+      part.appendChild(el("span","", say));
+      key.appendChild(part);
+    });
+    box.appendChild(key);
+  }
   /* Done ticking leads on to reading what the ticks have written, from any
      level: a student who stopped early has nothing further on to tick. */
   const last = at === groups.length - 1;
@@ -2967,8 +3230,26 @@ function paintListCheck(row){
   const box = $("fbList");
   const strength = listOpen.phase === "strength";
   const field = $(strength ? "fbStrength" : "fbTarget");
-  box.appendChild(el("p","fbask-count", strength ? "This is their Strength:" : "And this is their Target:"));
+  const label = el("div","fblist-label");
+  label.appendChild(el("p","fbask-count", strength ? "This is their Strength:" : "And this is their Target:"));
+  box.appendChild(label);
   const edit = el("textarea","fbask-edit fblist-edit");
+  const others = strength ? [] : listTargets(row);
+  /* Only when pressing it would change something. */
+  if (others.length > 1 || (others.length === 1 && others[0].trim() !== field.value.trim())){
+    const swap = el("button","btn-ghost bmini fblist-swap");
+    swap.type = "button";
+    swap.innerHTML = window.hubUI ? window.hubUI.icon("swap", 15) : "⇄";
+    const say = "Generate a different target which still applies to this student";
+    swap.setAttribute("aria-label", say);
+    markTip(swap, say);
+    swap.addEventListener("click", () => {
+      field.value = edit.value = nextTarget(others, field.value);
+      fit();
+      paintFb("idle");
+    });
+    label.appendChild(swap);
+  }
   edit.rows = 2;
   edit.value = field.value;
   edit.placeholder = strength ? "Write their Strength here." : "Write their Target here.";
@@ -3045,7 +3326,8 @@ function listRow(row, it){
   if (locked) words.appendChild(el("span","fblist-by", it.from === "image" ? " from their file" : " by their code"));
   line.appendChild(words);
   line.title = it.topic;
-  if (it.clue){
+  /* Work with no file to look in gets no icon: there is nothing to say. */
+  if (it.clue && !it.clue.none){
     it.clueUnder = el("p","clue-words");
     line.appendChild(clueChip(it.clue, it.clueUnder));
   }
@@ -3667,6 +3949,12 @@ function overridesFor(user){
    frame). A practical is still its work, marked down the right. */
 function markingTest(){
   return !PRACTICE && !!(lessonJson && lessonJson.assessment && !lessonJson.practical);
+}
+/* Home learning is shown the same way, read only, since 19.5: it is marked
+   by the computer when it is handed in, so the marked answers are what a
+   teacher wants to read, not the pages it was done on. */
+function markedView(){
+  return markingTest() || homeLearning();
 }
 /* code put right in the work while marking, by task, waiting for Save */
 let pendingEdits = {};

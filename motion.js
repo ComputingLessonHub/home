@@ -103,6 +103,17 @@
         btn.classList.remove("mo-dotted");
         tick(btn, text || "Done");
         const wait = hold === undefined ? (off() ? 350 : 520) : hold;
+        /* "keep": the tick and its word stay, with the button pressable
+           again, until untick() puts it back. The builder's Save says Saved
+           this way until the lesson changes. */
+        if (hold === "keep") return new Promise(r => setTimeout(() => {
+          btn.disabled = was.disabled;
+          btn.removeAttribute("aria-busy");
+          btn.classList.remove("mo-busy");
+          delete btn.dataset.moBusy;
+          btn._moWas = was;
+          r();
+        }, off() ? 350 : 520));
         return new Promise(r => setTimeout(() => {
           r();
           /* The caller usually closes the pop-up the moment this resolves.
@@ -361,5 +372,33 @@
       glide(was.isConnected && was.parentElement === holder ? was : ghost, btn, holder);
     }, 0);
   }, true);
-  window.hubMotion = { off, busy, tick, nudge, pop, arrive, reveal, breathe, stagger, glide, settle, slideAcross, leave: fadeOut };
+  /* Back from a done(text, "keep"). Nothing happens to a button not left that way. */
+  function untick(btn){
+    if (!btn || !btn._moWas || btn.dataset.moBusy === "1") return;
+    btn.innerHTML = btn._moWas.html;
+    btn.style.minWidth = btn._moWas.minW;
+    btn.classList.remove("mo-done");
+    delete btn._moWas;
+  }
+  /* THE glow for "here it is": a card, row or button the hub has just taken
+     someone to. One look and one length (GLOW_MS, matched by jumpfound in
+     style.css) everywhere, teacher and student side alike, so any new place
+     that points something out calls this rather than making its own. Pressed
+     twice, it starts again. */
+  const GLOW_MS = 3000;
+  /* since: how far into its 3 seconds it already is, for a card drawn again
+     part way through, so a repaint carries the glow on instead of restarting it */
+  function glow(target, since){
+    if (!target) return;
+    since = Math.max(0, since || 0);
+    if (since >= GLOW_MS) return;
+    target.style.animationDelay = since ? -since + "ms" : "";
+    target.classList.remove("jump-found");
+    void target.offsetWidth;
+    target.classList.add("jump-found");
+    clearTimeout(target._glowT);
+    /* a timer as well as animationend: with less motion there is no animation to end */
+    target._glowT = setTimeout(() => { target.classList.remove("jump-found"); target.style.animationDelay = ""; }, GLOW_MS - since + 100);
+  }
+  window.hubMotion = { glow, GLOW_MS, off, busy, tick, untick, nudge, pop, arrive, reveal, breathe, stagger, glide, settle, slideAcross, leave: fadeOut };
 })();

@@ -527,12 +527,34 @@
      card, so nothing else is here. */
   const basePaintTasks = paintTasks;
   window.openManage = function(){
+    /* The trial in Settings: the same pacing, drawn into a page of its own
+       with the class's whereabouts and a preview beside it (admin.html). */
+    if (window.managePanelHere && window.managePanelHere()){
+      const main = $("mgMain");
+      main.innerHTML = "";
+      main.classList.add("pacebox");
+      $("mgTitle").textContent = titleOf(lessonId);
+      fillPace(main);
+      if ($("manageView").hidden) openManagePanel();
+      mgArrive($("mgBody"));
+      markManagedCard();
+      rememberManaging(lessonId);
+      paintManageSide();
+      return;
+    }
     openModal(box => {
       box.classList.add("wide", "pacebox");
       const x = el("button","btn-ghost iconbtn modal-x","✕"); x.title = "Close";
       x.addEventListener("click", closeModal);
       box.appendChild(x);
       modalTitle(box, titleOf(lessonId));
+      fillPace(box);
+    });
+    /* after openModal, so the pop-up it replaced closing does not undo it */
+    rememberManaging(lessonId);
+  };
+  function fillPace(box){
+    {
       const top = el("div","pace-top"); box.appendChild(top);
       const sub = el("p","pace-sub"); sub.id = "paceSub"; top.appendChild(sub);
       /* Presenting is part of teaching the lesson, the same as pacing it, so
@@ -553,21 +575,26 @@
          the list where it can always be reached, however long the lesson. */
       const foot = el("div","modal-foot pace-foot"); foot.id = "paceFoot"; box.appendChild(foot);
       window.paintTasks();
-    });
-    /* after openModal, so the pop-up it replaced closing does not undo it */
-    rememberManaging(lessonId);
-  };
+    }
+  }
   /* Everything that changes the locks ends by calling paintTasks, so the
      pacing view is drawn from here whenever it is the one on screen. */
   window.paintTasks = function(){
     const list = $("paceList");
     if (!list || !lessonJson) return basePaintTasks.apply(this, arguments);
     const blocks = lessonJson.blocks || [];
+    const onPage = !!list.closest("#manageView");
     const head = $("paceHead"), sub = $("paceSub"), msg = $("relMsg"), foot = $("paceFoot");
     list.innerHTML = ""; head.innerHTML = ""; if (foot) foot.innerHTML = "";
     const mine = assigns.find(a => a.lesson_id === lessonId && a.group_name.toLowerCase() === cls.toLowerCase());
     const live = mine ? !!mine.published : !!catOf(lessonId).published;
-    sub.textContent = "Pacing for " + cls + (live ? "" : "  ·  not published yet, so " + cls + " cannot see it");
+    /* On the Manage panel the class is already in the trail above and the
+       lesson is picked out beside it, so the line says something only when
+       the lesson is not published, which changes what pacing it does. */
+    sub.textContent = onPage
+      ? (live ? "" : "Not published yet, so " + cls + " cannot see it")
+      : "Pacing for " + cls + (live ? "" : "  ·  not published yet, so " + cls + " cannot see it");
+    sub.hidden = !sub.textContent;
 
     /* Lock for marking comes first, because it is what a teacher opens
        Manage for once the class has handed an assessment in. */
@@ -639,8 +666,27 @@
       r.appendChild(n);
       const w = el("div","pace-words");
       w.appendChild(el("b","", title));
+      /* On the Manage panel (the Settings trial) the row picks what the
+         preview shows. The buttons in the row keep their own clicks. */
       if (kind) w.appendChild(el("span","", kind));
       r.appendChild(w);
+      if (onPage && i < blocks.length){
+        r.classList.add("mg-pickable");
+        if (i === mgShown()) r.classList.add("mg-picked");
+        r.tabIndex = 0;
+        /* Only the highlight moves, rather than the list being drawn again:
+           a redrawn list threw away the row between the two clicks of a
+           double click, which opens the preview full screen. */
+        const pick = () => {
+          mgPick = i;
+          list.querySelectorAll(".mg-picked").forEach(x => x.classList.remove("mg-picked"));
+          r.classList.add("mg-picked");
+          paintManageSide();
+        };
+        r.addEventListener("click", e => { if (!e.target.closest("button")) pick(); });
+        r.addEventListener("dblclick", e => { if (!e.target.closest("button")){ pick(); mgFullOpen(); } });
+        r.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === r) pick(); });
+      }
       /* on a locked task below the first locked one, a way to open the run
          of them in one go */
       if (!isOpen && firstShut !== undefined && i > firstShut){
@@ -648,10 +694,13 @@
         upto.addEventListener("click", () => {
           const n2 = new Set(locks); for (let j = 0; j <= i; j++) n2.delete(j); setLocks(n2);
         });
-        r.appendChild(upto);
+        /* On the Manage panel the row is narrower, and the button beside the
+           title squeezed the title into a sliver: there it goes under it. */
+        (onPage ? w : r).appendChild(upto);
       }
-      /* what a student sees on this page, in a tab of its own */
-      if (i < blocks.length){
+      /* what a student sees on this page, in a tab of its own; on the Manage
+         panel the preview beside the list does that job instead */
+      if (i < blocks.length && !onPage){
         const eye = el("button","btn-ghost iconbtn pace-eye","");
         eye.type = "button";
         eye.innerHTML = ic("eye", 17);
@@ -934,6 +983,12 @@
     paintRail(current);
     repaint();
   });
+  /* the catalogue drawn from this tab's copy has been replaced by the real one */
+  window.addEventListener("hubcatalogue", () => {
+    /* not while a pop-up is open over the screen: it may hold a choice */
+    if (document.querySelector(".modal-back:not([hidden]), .modal.open")) return;
+    repaint();
+  });
   /* Draw the screen that is up again, the way Back does. */
   function repaint(){
     try{
@@ -946,6 +1001,7 @@
       else if (v === "studentsView") paintStudents();
       else if (v === "classView") openClass(cls);
       else if (v === "progressView") openProgressView();
+      else if (v === "resultsView" && typeof toResults === "function") toResults();
       else if (v === "homeView" && window.timetable) window.timetable.paintHome();
     }catch(e){}
   }

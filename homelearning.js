@@ -228,6 +228,7 @@ function paintHomeTracker(){
      one is being done. */
   if (H.items.length > 1) H.el.querySelectorAll(".rv-beside").forEach(pg => pg.classList.toggle("rv-away", !(H.now && pg.contains(H.now.item))));
   if (H.said) H.said.textContent = done === H.items.length ? "All done!" : done + " of " + H.items.length + " done";
+  paintRevisionHold();
   if (H.strip && H.now && H.now.chip && H.strip.offsetParent) keepChipInView(H.now.chip);
 }
 /* Along its own row only. scrollIntoView would move the page as well, and
@@ -244,25 +245,88 @@ function keepChipInView(chip){
    question is plenty, and there is none at all when everything is done.
    Where something is not, it says what, in a list they can press, rather
    than sending them to hunt for it. */
+/* A revision resource is the one thing that cannot be handed in empty.
+   It is the whole of the home learning when it is set, and an empty one
+   handed in is nothing to revise from and nothing for the teacher to see,
+   so Hand in is greyed out until there is something real in it: a card
+   with a back as well as a front, a question with its answer, a branch
+   with words in it, a poster changed from the one it starts as, a photo.
+   It stays pressable, because a disabled button cannot say why it is
+   disabled: pressing it says, in a few words above it. Less than the
+   teacher asked for still goes in, after one question (shortRevision).
+   Returns the first revise task with nothing in it, or null. */
+function emptyRevision(){
+  const H = homePage;
+  if (!H || spectate || workFrozen) return null;
+  return H.items.find(it => it.block.type === "revise" && !questionAnswered(it)) || null;
+}
+function reviseValue(it){
+  const f = fields[it.block.id];
+  try{ return (f && f.get()) || {}; }catch(e){ return {}; }
+}
+function paintRevisionHold(){
+  const held = !!emptyRevision();
+  const btn = $("nextBtn");
+  btn.classList.toggle("is-held", held);
+  if (held) btn.setAttribute("aria-disabled", "true"); else btn.removeAttribute("aria-disabled");
+}
+/* Very short: it sits in a bubble over the button. */
+function revisionHoldSaid(it){
+  const v = reviseValue(it);
+  /* a front typed with no back is the likeliest reason, and the one a
+     student cannot see: the card looks made */
+  const begun = (list, a) => (list || []).some(x => x && String(x[a] || "").trim());
+  if (v.kind === "cards") return begun(v.cards, "f") ? "Each card needs a back too." : "Make a card first.";
+  if (v.kind === "quiz") return begun(v.quiz, "q") ? "Each question needs an answer too." : "Write a question first.";
+  if (v.kind === "mindmap") return "Add a branch first.";
+  if (v.kind === "poster") return "Change your poster first.";
+  if (v.kind === "photo") return "Add a photo first.";
+  return "Make something first.";
+}
+/* The first revise task with fewer than the teacher asked for, and how
+   many it has: { it, got, aim, kind }, or null. */
+function shortRevision(){
+  const kit = window.reviseKit;
+  if (!kit) return null;
+  for (const it of homePage.items){
+    if (it.block.type !== "revise") continue;
+    const v = reviseValue(it);
+    if (!v.kind || v.kind === "photo" || v.kind === "poster") continue;
+    const aim = kit.target(it.block, v.kind), got = kit.count(v);
+    if (aim && got < aim) return { it, got, aim, kind: v.kind };
+  }
+  return null;
+}
 function askToHandInHome(){
   const H = homePage;
+  const empty = emptyRevision();
+  if (empty){
+    flashNextTip(revisionHoldSaid(empty));
+    homeGoTo(empty, true);
+    return;
+  }
   const missing = H.items.filter(it => !questionAnswered(it));
-  if (!missing.length){ finishLesson(); return; }
+  if (!missing.length){
+    const short = shortRevision();
+    if (!short){ finishLesson(); return; }
+    const K = window.reviseKit.KINDS[short.kind];
+    handInModal({
+      title: "You have made " + short.got + " " + (short.got === 1 ? K.one : K.many),
+      text: "Your teacher asked for " + short.aim + ". You can add more, or hand it in now.",
+      yes: { label: "Add more", act: () => homeGoTo(short.it, true) },
+      no:  { label: "Hand it in anyway", act: finishLesson },
+      focus: "yes"
+    });
+    return;
+  }
   H.flag = true;
   paintTracker();
+  /* An empty revision resource never gets this far (emptyRevision). */
   if (H.items.length === 1){
     const it = H.items[0];
-    const revise = it.block.type === "revise";
-    const kind = revise && it.built && fields[it.block.id] ? fields[it.block.id].get().kind : "";
     handInModal({
-      title: revise ? "You have not made anything yet" : "You have not done this yet",
-      text: !revise ? "Have a go at it before you hand it in."
-        : kind === "cards" ? "A flashcard counts once it has something on the front and the back."
-        : kind === "quiz" ? "A question counts once it has an answer too."
-        : kind === "mindmap" ? "Add a branch with something written in it."
-        : kind === "poster" ? "Add something to your poster first."
-        : kind === "photo" ? "Take a photo of your work, or make something here instead."
-        : "Choose what you would like to make to get started.",
+      title: "You have not done this yet",
+      text: "Have a go at it before you hand it in.",
       yes: { label: "Go back to it", act: () => homeGoTo(it, true) },
       no:  { label: "Hand it in anyway", act: finishLesson },
       focus: "yes"

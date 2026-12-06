@@ -3,8 +3,11 @@
 
      { type:"revise", title, task, kinds:["cards","mindmap","poster","quiz","photo"],
        target, branches, words:["bit", ...] }
-     Saved as { kind, cards:[{f,b,i}], quiz:[{q,a,i}], map:{nodes}, poster:{img},
+     Saved as { kind, cards:[{f,b,i,c,p}], quiz:[{q,a,i,c,p}], map:{nodes}, poster:{img},
                 pwords, photos:[data url], binned, look:{c,p} }
+     `c` and `p` are a card's own colour and pattern. `look` is what the whole
+     set had before each card had its own (18.9.3): still read, for the cards
+     that say nothing of their own, and no longer offered.
 
    Home learning near the end of a unit: make something to revise from,
    here or on paper. Each kind keeps its own part of the value, so changing
@@ -22,12 +25,14 @@
    of one of the drawings in tasks-extra.js (drawKit.STAMPS), and one nobody
    picked is worked out from the words each time and not saved at all. The
    exception is a photo of paper work, which is why there are at most two
-   and why each is squeezed harder than a screenshot (see squeezePhoto). A
-   teacher can clear photos away once they have looked; `binned` is then the
-   time they did, and the photos are in the recycle bin, not here.
+   and why each is squeezed harder than a screenshot (see squeezePhoto). They
+   stay in the work: a teacher could once clear them away to a recycle bin
+   (`binned` is when), and 19.5 took that out.
 
-   Loaded by work.html as well, for At a glance, which uses the counting and
-   none of the drawing.
+   Loaded by work.html as well, for At a glance, which uses the counting,
+   the fanned cards as a small preview, and page() in a pop-up for a
+   teacher to try one out. The pictures need tasks-extra.js and
+   iconpack.js, which At a glance fetches when it opens.
    ===================================================================== */
 (function(){
   "use strict";
@@ -90,6 +95,9 @@
   /* --- pictures --- */
   const HUES = ["#2F6BAE","#2E7D5B","#DC8A3E","#8C5BC4","#D35D8A","#1F8A8A","#C0392B","#B8930A"];
   const PATTERNS = [["plain","Plain"],["dots","Dots"],["lines","Stripes"],["grid","Squares"]];
+  /* the little paint palette on each card's colour button */
+  const PALETTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 1.6-2.1-.5-1.3.4-2.4 1.7-2.4H18a3 3 0 0 0 3-3c0-5-4-10.5-9-10.5z" fill="currentColor"/>' +
+    '<circle cx="7.5" cy="11" r="1.6" fill="#fff"/><circle cx="10.5" cy="7" r="1.6" fill="#fff"/><circle cx="15.5" cy="7.5" r="1.6" fill="#fff"/></svg>';
   const KIND_HUE = { cards: HUES[0], mindmap: HUES[1], poster: HUES[2], quiz: HUES[3], photo: HUES[5] };
   const stamps = () => (window.drawKit && window.drawKit.STAMPS) || [];
   const stampOf = (name) => stamps().find(s => s.name === name) || null;
@@ -109,14 +117,22 @@
   /* The picture that goes with some words, or "". Looked for in this order,
      so the particular comes before the general: "public key" is a key before
      anything else in the sentence is a person. */
+  /* Computing first: these cards are written in computing lessons, so a word
+     that means one thing there and another everywhere else (a key, a bus, a
+     cell, a mouse) is read the computing way. A key is a key on a keyboard
+     unless the card is about encryption or passwords. */
   const GUESSES = [
+    [/\bprimary key|\bforeign key/, "database"],
+    [/\bkey ?press|\bpress(es|ed|ing)? (a |the |any |one |two |each )?keys?\b|\b(shift|enter|return|space ?bar|space|ctrl|control|alt|tab|delete|backspace|escape|esc|caps lock|function|arrow|letter|number) keys?\b|\bkeys? (on|of) (a |the )?keyboard|\bhot ?keys?\b|\bshortcut|\bspace ?bar\b|\bkeycap|\bkeyboard keys?\b|\bkeystroke|\bkeylogg/, "keycap"],
+    [/\bencrypt|\bdecrypt|\bcipher|\bcaesar|\b(public|private|secret|encryption|decryption) keys?\b/, "keys"],
     [/\bphish|\bscam|\bsmish|\bblagg/, "hook"],
     [/\bvirus|\bmalware|\bworm|\btrojan|\bransom|\bspyware|\bbugs?\b|\bdebug|\bhack/, "bug"],
     [/\bpassword|\bpadlock|\bauthenti|\bbiometric|\bprivate\b/, "padlock"],
-    [/\bencrypt|\bdecrypt|\bcipher|\bcaesar|\bkeys?\b/, "keys"],
+    [/\bkeys?\b/, "keycap"],
     [/\bfirewall|\bsecur|\bprotect|\bantivirus|\banti-malware|\bsafe/, "shield"],
     [/\blaw|\bact\b|\bcopyright|\blegal|\bethic|\bgdpr|\blicen[cs]e/, "law"],
     [/\bbinary|\bbits?\b|\bbytes?\b|\bnibble|\bbase 2\b|\b[01]{4,8}\b/, "binary"],
+    [/\bmemory stick|\bpen ?drive|\bflash drive|\busb (stick|drive)/, "ip:usb-memory-stick"],
     [/\bkilobyte|\bmegabyte|\bgigabyte|\bterabyte|\bstorage|\bdatabase|\bhard (disk|drive)|\bssd\b|\brom\b|\bsecondary/, "database"],
     [/\bcpu\b|\bprocessor|\bram\b|\bmemory|\bregister|\balu\b|\bcache|\bfetch|\bhardware|\bcore\b|\bclock/, "cpu"],
     [/\bpixel|\bresolution|\bbitmap|\bcolou?r depth|\bsprite/, "pixelart"],
@@ -135,11 +151,11 @@
     [/\be-?mail|\bmessage|\bspam/, "mail"],
     [/\bfolder|\bfiles?\b|\bdirectory/, "folder"],
     [/\bkeyboard|\binput\b|\btyp(e|ing)\b/, "keyboard"],
-    [/\bmouse|\bclick/, "mouse"],
+    [/\bmouse|\bclick|\btrackpad|\btouchpad/, "mouse"],
     [/\blaptop|\bcomputer|\bmonitor|\bdesktop|\boutput\b|\bscreen/, "laptop"],
     [/\bphone|\bmobile|\btablet|\bapps?\b/, "phone"],
     [/\brobot|\bai\b|\bartificial|\bmachine learning/, "robot"],
-    [/\bsetting|\boperating system|\butility|\bsystem/, "gear"],
+    [/\bsetting|\boperating system|\butility|\bsystem|\bwindows\b|\blinux|\bmac ?os\b|\bandroid|\bios\b|\bboot(s|ing|ed)?\b/, "gear"],
     [/\bpeople|\busers?\b|\bsocial|\bfriend|\bcyberbull|\bstranger|\bperson/, "people"],
     [/\bimportant|\bremember|\bfast|\bspeed|\bpower|\belectric/, "spark"],
     [/\bidea\b|\bthink/, "bulb"]
@@ -164,10 +180,96 @@
     if (x.i) return "";
     return guess(x[a]) || guess(x[z]) || "";
   }
+  /* The tabs along the bottom of the picker, like the ones under a phone's
+     emoji keyboard. Each is a drawing from the pack, drawn as a plain
+     outline. "mine" is what goes with the words on the card, and is only
+     there when something does; "other" is always last. */
+  const SHELVES = [
+    ["mine",      "Goes with your card",     "ip:magic-wand"],
+    ["computing", "Computing",               "ip:computer"],
+    ["symbols",   "Buttons and symbols",     "ip:circles-and-triangles"],
+    ["people",    "People and faces",        "ip:smiling-face"],
+    ["nature",    "Animals and nature",      "ip:leaf"],
+    ["food",      "Food and drink",          "ip:apple-one"],
+    ["play",      "Sport, games and music",  "ip:soccer"],
+    ["places",    "Places and travel",       "ip:airplane"],
+    ["things",    "Things",                  "ip:gift"],
+    ["other",     "Other",                   "ip:more-three"]
+  ];
+  /* The pack's own headings, folded into those. Communicate is messages and
+     chat, which in a computing lesson is computing. */
+  const SHELF_OF_CAT = {
+    Hardware: "computing", Connect: "computing", Datas: "computing", Safe: "computing", Charts: "computing", Communicate: "computing",
+    Edit: "symbols", Base: "symbols", Operate: "symbols", Arrows: "symbols", Graphics: "symbols", Character: "symbols", Abstract: "symbols",
+    Emoji: "people", Peoples: "people", Hands: "people", Baby: "people",
+    Animals: "nature", Weather: "nature", Energy: "nature",
+    Foods: "food", Sports: "play", Game: "play", Music: "play",
+    Travel: "places", Build: "places", Industry: "places",
+    Office: "things", Clothes: "things", Life: "things", Health: "things", Money: "things", Time: "things", Measurement: "things"
+  };
+  /* Where the pack's heading is wrong for a classroom: its car is filed under
+     Hardware, and its Others heading is a drawer of everything. What is
+     left in Others after this is what goes in Other. */
+  function shelfOf(name){
+    const st = stampOf(name);
+    if (st){
+      if (st.group === "Computing" || name === "robot") return "computing";
+      if (/^(boy|girl|adult|people|speech)$/.test(name)) return "people";
+      if (/^(cat|dog|tree|sun|cloud)$/.test(name)) return "nature";
+      if (/^(house|car)$/.test(name)) return "places";
+      if (name === "ball") return "play";
+      if (name === "star") return "symbols";
+      return "things";
+    }
+    const bare = name.replace(/^ip:/, ""), cat = pack() ? pack().catOf(name) : "";
+    if (/^(car|bus|train|truck|bike|bicycle|motorcycle|ship|boat|plane|taxi|tractor|scooter)(-|$)/.test(bare)) return "places";
+    if (cat === "Others"){
+      if (/wifi|bluetooth|signal|terminal|browser|code|cast|screen|share|voice|radar|broadcast|socket|dashboard/.test(bare)) return "computing";
+      if (/crown|diamond|medal|vip|certificate|gavel|pencil|glasses|lamp|seat|toolkit|express|folder|card|read-book/.test(bare)) return "things";
+      if (/snowman|sleaves/.test(bare)) return "nature";
+      if (/fireworks/.test(bare)) return "play";
+      return "other";
+    }
+    return SHELF_OF_CAT[cat] || "other";
+  }
+  /* Every picture on its shelf, worked out once the pack is here. Stickers
+     first, then the pack's in the order of its own headings so that things
+     alike sit together; Other is in name order, which puts signal beside
+     signal-one. */
+  let shelved = null;
+  function shelves(){
+    if (shelved && shelved.ready === !!(pack() && pack().ready())) return shelved;
+    const out = { ready: !!(pack() && pack().ready()) };
+    SHELVES.forEach(([id]) => { out[id] = []; });
+    stamps().forEach(st => out[shelfOf(st.name)].push(st.name));
+    if (out.ready){
+      const P = pack(), order = new Map();
+      P.all().forEach(n => { const c = P.catOf(n); if (!order.has(c)) order.set(c, order.size); });
+      const byCat = (m, n) => (order.get(P.catOf(m)) - order.get(P.catOf(n))) || (m < n ? -1 : 1);
+      const fromPack = {};
+      P.all().forEach(n => { const s = shelfOf(n); (fromPack[s] = fromPack[s] || []).push(n); });
+      Object.keys(fromPack).forEach(s => out[s].push(...fromPack[s].sort(s === "other" ? undefined : byCat)));
+    }
+    return (shelved = out);
+  }
+  /* The tab drawings as outlines in the text colour, the way a phone's
+     keyboard draws them, rather than in the pictures' own colours. */
+  const outline = (svg) => svg.replace(/stroke="#(000|1D1D1B|fff|FFFFFF)"/gi, 'stroke="currentColor"')
+    /* white was a detail drawn on the coloured part, so with that part
+       hollow it is drawn in the line colour instead: the dots in "more" */
+    .replace(/fill="#[0-9A-Fa-f]{3,6}"/g, m => /#(000|1D1D1B|fff|FFFFFF)"/i.test(m) ? 'fill="currentColor"' : 'fill="none"');
+  /* A picture with a line through it. */
+  const NO_PICTURE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M6.5 16l3.5-3.5 2.5 2.5 2-2 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<path d="M4 3.5l16 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+
   /* All the pictures there are, under whatever was pressed. One at a time.
      `o.words` is what is on the card, for what to offer first; `o.hue` the
-     colour they come in; `o.always` leaves out Choose for me and No picture,
-     for a poster, where nothing chooses and nothing is an option already. */
+     colour they come in; `o.always` leaves out No picture, for a poster,
+     where nothing is an option already.
+     There is no Choose for me: a card with nothing picked chooses for itself,
+     so picking any picture is how a student takes over. No picture, once on,
+     is pressed again to hand the choosing back. */
   let openPicker = null;
   const FIRST = 90;             // as many as are drawn before scrolling asks for more
   function pickIcon(anchor, now, chosen, o){
@@ -180,23 +282,51 @@
     find.type = "search"; find.placeholder = "Search for a picture"; find.autocomplete = "off"; find.spellcheck = false;
     find.setAttribute("aria-label", "Search for a picture");
     find.setAttribute("enterkeyhint", "search");
-    box.appendChild(find);
+    const row = make("div", "rv-picker-row");
     if (!o.always){
-      const top = make("div", "rv-picker-top");
-      [["Choose for me", ""], ["No picture", "none"]].forEach(([said, name]) => {
-        const on = (now || "") === name;
-        const b = button("btn-ghost" + (on ? " on" : ""), said, () => done(name));
-        b.setAttribute("aria-pressed", String(on));
-        top.appendChild(b);
-      });
-      box.appendChild(top);
+      const off = now === "none";
+      const none = button("rv-picker-none" + (off ? " on" : ""), "", () => done(off ? "" : "none"));
+      none.innerHTML = NO_PICTURE;
+      none.title = off ? "Show a picture again" : "No picture";
+      none.setAttribute("aria-label", none.title);
+      none.setAttribute("aria-pressed", String(off));
+      row.appendChild(none);
     }
+    row.appendChild(find);
+    box.appendChild(row);
     const said = make("p", "rv-picker-said");
     said.setAttribute("role", "status");
     box.appendChild(said);
     const grid = make("div", "rv-picker-grid");
     box.appendChild(grid);
+    const bar = make("div", "rv-picker-shelves");
+    bar.setAttribute("role", "tablist");
+    bar.setAttribute("aria-label", "Kinds of picture");
+    box.appendChild(bar);
     document.body.appendChild(box);
+    /* the suggestions for this card, and which tab is showing */
+    let mine = [], shelf = "";
+    function suggest(){
+      const P = pack();
+      mine = P && o.words ? P.search(o.words, 18) : [];
+      if (!shelf || (shelf === "mine" && !mine.length)) shelf = mine.length ? "mine" : "computing";
+    }
+    function paintBar(){
+      bar.innerHTML = "";
+      const q = find.value.trim();
+      SHELVES.forEach(([id, name, icon]) => {
+        if (id === "mine" && !mine.length) return;
+        const on = !q && id === shelf;
+        const b = button("rv-shelf" + (on ? " on" : ""), "", () => {
+          find.value = ""; shelf = id; fill();
+        });
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(on));
+        b.title = name; b.setAttribute("aria-label", name);
+        b.innerHTML = pack() && pack().ready() ? outline(pack().svg(icon, 22)) : "";
+        bar.appendChild(b);
+      });
+    }
     const labelOf = (name) => { const st = stampOf(name); return st ? st.label : pack() ? pack().label(name) : name; };
     let list = [], drawn = 0;
     function more(){
@@ -208,8 +338,8 @@
       });
       drawn = Math.min(list.length, drawn + FIRST);
     }
-    /* Nothing searched for: what goes with the card, then the computing ones,
-       then everything else. */
+    /* Searching looks through everything, whichever tab was open; pressing
+       a tab clears the search. */
     function fill(){
       const q = find.value.trim();
       const P = pack();
@@ -218,13 +348,13 @@
         said.textContent = list.length ? list.length + (list.length === 1 ? " picture" : " pictures") + " for " + q
           : P && !P.ready() ? "Getting the pictures…" : "Nothing found for " + q + ". Try another word.";
       } else {
-        const mine = P && o.words ? P.search(o.words, 12) : [];
-        const own = stamps().slice().sort((m, n) => (n.group === "Computing") - (m.group === "Computing")).map(st => st.name);
-        list = [...new Set(mine.concat(own, P ? P.all() : []))];
-        said.textContent = mine.length ? "The first few go with your words" : "";
+        list = shelf === "mine" ? mine : shelves()[shelf] || [];
+        const named = SHELVES.find(s => s[0] === shelf);
+        said.textContent = named ? named[1] : "";
       }
       grid.innerHTML = ""; drawn = 0; grid.scrollTop = 0;
       more();
+      paintBar();
     }
     let findTimer = 0;
     find.addEventListener("input", () => { clearTimeout(findTimer); findTimer = setTimeout(fill, 140); });
@@ -237,8 +367,9 @@
     /* An iPad's keyboard covers the bottom of the screen, and the list with it. */
     find.addEventListener("focus", () => { if (window.matchMedia("(pointer:coarse)").matches) box.style.top = "8px"; });
     grid.addEventListener("scroll", () => { if (grid.scrollTop + grid.clientHeight > grid.scrollHeight - 120 && drawn < list.length) more(); });
+    suggest();
     fill();
-    if (pack() && !pack().ready()) pack().when(() => { if (box.isConnected) fill(); });
+    if (pack() && !pack().ready()) pack().when(() => { if (box.isConnected){ suggest(); fill(); } });
     /* Again a moment later: opening it takes the keyboard away on an iPad,
        and the page slides back down from where that had pushed it. */
     const opened = Date.now();
@@ -275,6 +406,43 @@
        would bring the keyboard up over the pictures before they were seen. */
     if (!window.matchMedia("(pointer:coarse)").matches) find.focus({ preventScroll: true });
     else { const first = box.querySelector(".on") || box.querySelector("button"); if (first) first.focus({ preventScroll: true }); }
+  }
+
+  /* A small box of choices beside a button, over the page rather than in it,
+     so nothing else moves. One open at a time, the picture picker included:
+     both are `openPicker`. `fill(box, close)` puts what is in it. */
+  function popUp(anchor, label, fill){
+    if (openPicker){ const same = openPicker.anchor === anchor; openPicker.close(); if (same) return; }
+    const box = make("div", "rv-pop no-print");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", label);
+    document.body.appendChild(box);
+    const opened = Date.now();
+    function place(){
+      const r = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+      box.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 10)) + "px";
+      const under = r.bottom + 8, over = r.top - h - 8;
+      box.style.top = Math.max(8, under + h < innerHeight - 8 ? under : over > 8 ? over : innerHeight - h - 8) + "px";
+    }
+    function close(){
+      box.remove();
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", key, true);
+      window.removeEventListener("scroll", scrolled, true);
+      openPicker = null;
+    }
+    function away(e){ if (!box.contains(e.target) && !anchor.contains(e.target)) close(); }
+    function key(e){ if (e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); close(); try{ anchor.focus({ preventScroll: true }); }catch(x){} } }
+    function scrolled(e){ if (!box.contains(e.target) && Date.now() - opened > 400) close(); }
+    fill(box, close);
+    place();
+    anim(box, [{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], 160);
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key, true);
+    window.addEventListener("scroll", scrolled, true);
+    openPicker = { anchor, close };
+    const first = box.querySelector(".on") || box.querySelector("button");
+    if (first) first.focus({ preventScroll: true });
   }
 
   /* The drawing on each choice: the thing itself, small. */
@@ -347,6 +515,8 @@
     .map(x => {
       const out = { [a]: String(x[a] || "").slice(0, WORDS), [b]: String(x[b] || "").slice(0, WORDS) };
       if (typeof x.i === "string" && x.i) out.i = x.i.slice(0, 20);
+      if (Number.isInteger(x.c) && x.c >= 0 && x.c < HUES.length) out.c = x.c;
+      if (PATTERNS.some(p => p[0] === x.p)) out.p = x.p;
       return out;
     });
   /* The ones with something on both sides, which are the only ones a
@@ -358,6 +528,9 @@
              p: PATTERNS.some(x => x[0] === p) ? p : "plain" };
   }
   const hueOf = (look, i) => HUES[look.c >= 0 ? look.c : i % HUES.length];
+  /* A card's own colour, then the set's, then the next in the rainbow. */
+  const cardHue = (x, look, i) => x && x.c >= 0 && x.c < HUES.length ? HUES[x.c] : hueOf(look, i);
+  const cardPat = (x, look) => x && PATTERNS.some(p => p[0] === x.p) ? x.p : look.p;
   function branchesOf(map){
     return (map && Array.isArray(map.nodes) ? map.nodes : []).filter(n => n && n.parent !== null && n.parent !== undefined && String(n.text || "").trim());
   }
@@ -427,11 +600,11 @@
         const a = v.kind === "quiz" ? "q" : "f", z = v.kind === "quiz" ? "a" : "b";
         const all = this.items(v), shown = all.slice(0, 3);
         shown.forEach((x, i) => {
-          const c = make("div", "rv-fan-card rv-pat-" + look.p);
-          c.style.setProperty("--rv", hueOf(look, i));
+          const c = make("div", "rv-fan-card rv-pat-" + cardPat(x, look));
+          c.style.setProperty("--rv", cardHue(x, look, i));
           c.style.transform = "rotate(" + (shown.length === 1 ? 0 : (i - (shown.length - 1) / 2) * 11) + "deg)";
           const pic = make("span", "rv-fan-icon");
-          const drawPic = () => { const icon = cardIcon(x, a, z); if (icon) pic.innerHTML = iconSvg(icon, 34, hueOf(look, i)); };
+          const drawPic = () => { const icon = cardIcon(x, a, z); if (icon) pic.innerHTML = iconSvg(icon, 34, cardHue(x, look, i)); };
           drawPic();
           if (pack() && !pack().ready()) pack().when(drawPic);
           c.appendChild(pic);
@@ -523,7 +696,11 @@
     function paintChoice(){
       s.appendChild(make("p", "rv-ask", "What would you like to make?"));
       const grid = make("div", "rv-kinds");
-      allowed.forEach((k, i) => {
+      /* A photo of paper work is the way out for someone who would rather use
+         a pen, not one more thing to make here, so it is a line under the
+         tiles and not a tile of its own. */
+      const onPaper = allowed.indexOf("photo") >= 0 && allowed.length > 1;
+      allowed.filter(k => !(onPaper && k === "photo")).forEach((k, i) => {
         const btn = button("rv-pick", "", () => { v.kind = k; changed(); paint(); });
         btn.style.setProperty("--rv", KIND_HUE[k]);
         btn.innerHTML = kindArt(k);
@@ -539,16 +716,37 @@
         anim(btn, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], 300, { delay: i * 60, fill: "backwards" });
       });
       s.appendChild(grid);
+      if (onPaper){
+        const paper = button("rv-paper", "", () => { v.kind = "photo"; changed(); paint(); });
+        paper.style.setProperty("--rv", KIND_HUE.photo);
+        paper.innerHTML = '<svg class="rv-paper-art" viewBox="0 0 100 80" aria-hidden="true">' + KIND_ART.photo + '</svg>';
+        const words = make("span", "");
+        words.appendChild(make("b", "", "Made it on paper?"));
+        words.appendChild(document.createTextNode(" Upload a photo of it instead"));
+        paper.appendChild(words);
+        if (v.photos.length) paper.appendChild(make("em", "rv-kept", "You have " + v.photos.length + " " + (v.photos.length === 1 ? "photo" : "photos")));
+        s.appendChild(paper);
+      }
     }
 
     /* --- the strip along the top of whichever it is --- */
     function paintTop(){
       const top = make("div", "rv-top");
-      if (allowed.length > 1) top.appendChild(button("btn-ghost rv-back", "← Make something else", () => {
-        v.kind = "";
-        paint();               // first: what counts the old kind must be gone before anything is counted
-        changed();
-      }));
+      /* Small, and saying what this is as well: a whole button's worth of
+         "Make something else" was the biggest thing above the cards. */
+      if (allowed.length > 1){
+        const back = button("rv-back", "", () => {
+          v.kind = "";
+          paint();             // first: what counts the old kind must be gone before anything is counted
+          changed();
+        });
+        back.innerHTML = '<svg class="rv-back-art" viewBox="0 0 100 80" aria-hidden="true">' + KIND_ART[v.kind] + '</svg>';
+        back.appendChild(make("b", "", KINDS[v.kind].name));
+        back.appendChild(make("span", "rv-back-change", "Change"));
+        back.title = "Make something else";
+        back.setAttribute("aria-label", KINDS[v.kind].name + ". Make something else");
+        top.appendChild(back);
+      }
       const target = window.reviseKit.target(b, v.kind);
       const counts = v.kind === "cards" || v.kind === "quiz" || v.kind === "mindmap";
       let pips = null, said = null;
@@ -570,7 +768,7 @@
       }
       s.appendChild(top);
 
-      let chips = [];
+      let chips = [], refold = null;
       if (words.length){
         const row = make("div", "rv-words");
         row.appendChild(make("span", "rv-words-head", v.kind === "photo" ? "Words to have on your page" : "Key words to use"));
@@ -580,6 +778,7 @@
           row.appendChild(chip);
           chips.push(chip);
         });
+        refold = foldWords(row, chips);
         s.appendChild(row);
       }
       if (!counts && v.kind !== "poster") return;
@@ -613,10 +812,58 @@
             c.classList.toggle("on", on);
             c.setAttribute("aria-label", words[i] + (on ? ", used" : ""));
           });
+          /* a tick makes a chip wider, which can push one onto another line */
+          if (refold && (!usedBefore || usedBefore.length !== used.length)) refold();
           if (usedBefore && used.length === words.length && usedBefore.length < words.length && !first) burst(chips[chips.length - 1], 14);
           usedBefore = used;
         }
       };
+    }
+
+    /* Key words on two lines at most, with the rest behind "+3 more". Fifteen
+       of them wrapped to five lines above the first card on an iPad held
+       upright, and one line was only two words beside the heading.
+       Measured rather than counted, because how many fit is up to the words
+       and the width, and measured again when the width changes. */
+    function foldWords(row, chips){
+      const more = button("rv-words-more", "");
+      more.setAttribute("aria-expanded", "false");
+      row.appendChild(more);
+      let open = false, width = -1;
+      /* The top of the second line: a chip in a third is below it. Chips
+         only, because the heading is shorter and sits lower than they do,
+         and counted as a line of its own it folded everything after one. */
+      const line = () => {
+        const tops = [...new Set(chips.filter(c => !c.hidden).concat(more.hidden ? [] : [more]).map(c => c.offsetTop))].sort((m, n) => m - n);
+        return (tops[1] === undefined ? tops[0] : tops[1]) + 4;
+      };
+      function fit(){
+        chips.forEach(c => { c.hidden = false; });
+        more.hidden = true;
+        if (open){
+          more.hidden = false; more.textContent = "Show fewer";
+          return;
+        }
+        if (!chips.some(c => c.offsetTop > line())) return;
+        more.hidden = false;
+        let shut = 0;
+        for (let i = chips.length - 1; i > 0; i--){
+          chips[i].hidden = true; shut++;
+          more.textContent = "+" + shut + " more";
+          if (more.offsetTop <= line() && !chips.some(c => !c.hidden && c.offsetTop > line())) break;
+        }
+      }
+      more.addEventListener("click", () => {
+        open = !open;
+        more.setAttribute("aria-expanded", String(open));
+        fit();
+      });
+      if (window.ResizeObserver) new ResizeObserver(() => {
+        if (row.clientWidth === width || !row.isConnected) return;
+        width = row.clientWidth; fit();
+      }).observe(row);
+      else requestAnimationFrame(fit);
+      return fit;
     }
 
     /* A key word pressed: somewhere to write about it. */
@@ -630,38 +877,46 @@
       if (!v[key].length) v[key] = [{ [a]: "", [z]: "" }, { [a]: "", [z]: "" }];
       let lastFront = null;
 
-      /* how it looks */
-      const style = make("div", "rv-style");
-      const styleBtn = button("btn-ghost rv-stylebtn", "", () => {
-        panel.hidden = !panel.hidden;
-        styleBtn.setAttribute("aria-expanded", String(!panel.hidden));
-        if (!panel.hidden) anim(panel, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], 180);
-      });
-      styleBtn.innerHTML = '<span class="rv-dots" aria-hidden="true">' + HUES.slice(0, 4).map(h => '<i style="background:' + h + '"></i>').join("") + '</span>Colours and patterns';
-      styleBtn.setAttribute("aria-expanded", "false");
-      const panel = make("div", "rv-stylepanel");
-      panel.hidden = true;
-      function paintStyle(){
-        panel.innerHTML = "";
-        const colours = make("div", "rv-swatches");
-        const sw = (c, fill, label) => {
-          const d = button("rv-swatch" + (v.look.c === c ? " on" : ""), "", () => { v.look.c = c; changed(); paintStyle(); recolour(); });
-          d.style.background = fill; d.title = label; d.setAttribute("aria-label", label); d.setAttribute("aria-pressed", String(v.look.c === c));
-          colours.appendChild(d);
-        };
-        sw(-1, "conic-gradient(" + HUES.join(",") + "," + HUES[0] + ")", "A different colour each");
-        HUES.forEach((h, i) => sw(i, h, "All this colour"));
-        panel.appendChild(colours);
-        const pats = make("div", "rv-swatches");
-        PATTERNS.forEach(([id, name]) => {
-          const d = button("rv-patbtn rv-pat-" + id + (v.look.p === id ? " on" : ""), name, () => { v.look.p = id; changed(); paintStyle(); recolour(); });
-          d.style.setProperty("--rv", hueOf(v.look, 0));
-          d.setAttribute("aria-pressed", String(v.look.p === id));
-          pats.appendChild(d);
+      const hueAt = (item) => cardHue(item, v.look, Math.max(0, v[key].indexOf(item)));
+      /* How one card looks, in a pop-up beside its button. It was a panel
+         across the top for the whole set, which pushed every card down the
+         page to open and gave them all the same look. */
+      function pickStyle(anchor, item){
+        popUp(anchor, "Colour and pattern", (box, close) => {
+          const paintIn = () => {
+            box.innerHTML = "";
+            box.appendChild(make("p", "rv-pop-head", "Colour"));
+            const colours = make("div", "rv-swatches");
+            HUES.forEach((h, c) => {
+              const on = HUES.indexOf(hueAt(item)) === c;
+              const d = button("rv-swatch" + (on ? " on" : ""), "", () => { item.c = c; changed(); recolour(); paintIn(); });
+              d.style.background = h; d.setAttribute("aria-label", "Colour " + (c + 1)); d.setAttribute("aria-pressed", String(on));
+              colours.appendChild(d);
+            });
+            box.appendChild(colours);
+            box.appendChild(make("p", "rv-pop-head", "Pattern"));
+            const pats = make("div", "rv-swatches");
+            PATTERNS.forEach(([id, name]) => {
+              const on = cardPat(item, v.look) === id;
+              const d = button("rv-patbtn rv-pat-" + id + (on ? " on" : ""), name, () => { item.p = id; changed(); recolour(); paintIn(); });
+              d.style.setProperty("--rv", hueAt(item));
+              d.setAttribute("aria-pressed", String(on));
+              pats.appendChild(d);
+            });
+            box.appendChild(pats);
+            if (v[key].length > 1){
+              const all = button("btn-ghost rv-pop-all", "Make every " + KINDS[key].one + " like this", () => {
+                const c = HUES.indexOf(hueAt(item)), p = cardPat(item, v.look);
+                v[key].forEach(x => { x.c = c; x.p = p; });
+                changed(); recolour(); close();
+                rows.forEach((r, i) => anim(r.front, [{ transform: "scale(1)" }, { transform: "scale(1.03)", offset: .4 }, { transform: "none" }], 300, { delay: i * 40 }));
+              });
+              box.appendChild(all);
+            }
+          };
+          paintIn();
         });
-        panel.appendChild(pats);
       }
-      paintStyle();
 
       /* something to write when the box is empty and so is the head */
       const starters = make("div", "rv-starters");
@@ -680,22 +935,24 @@
         box.focus(); box.setSelectionRange(at, at + 1);
       })));
       const tools = make("div", "rv-tools");
-      tools.appendChild(startBtn); tools.appendChild(styleBtn);
+      tools.appendChild(startBtn);
       s.appendChild(tools);
       s.appendChild(starters);
-      s.appendChild(panel);
 
       const list = make("ol", "rv-pairs");
       s.appendChild(list);
       const rows = [];
       function grow(box){
         box.style.height = "auto";
-        if (box.scrollHeight) box.style.height = Math.max(72, box.scrollHeight + 2) + "px";
+        /* never below the height style.css gives it, which is less on a phone */
+        if (box.scrollHeight) box.style.height = Math.max(parseFloat(getComputedStyle(box).minHeight) || 0, box.scrollHeight + 2) + "px";
       }
       function recolour(){
         rows.forEach((r, i) => {
-          r.li.style.setProperty("--rv", hueOf(v.look, i));
-          PATTERNS.forEach(([id]) => r.front.classList.toggle("rv-pat-" + id, v.look.p === id));
+          r.li.style.setProperty("--rv", cardHue(r.item, v.look, i));
+          const pat = cardPat(r.item, v.look);
+          PATTERNS.forEach(([id]) => { r.front.classList.toggle("rv-pat-" + id, pat === id); r.style.classList.toggle("rv-pat-" + id, pat === id); });
+          r.style.setAttribute("aria-label", "Colour and pattern for " + KINDS[key].one + " " + (i + 1));
           r.num.textContent = String(i + 1);
           r.paintIcon();                        // in the card's own colour
           r.boxA.setAttribute("aria-label", aSaid + " " + (i + 1));
@@ -707,26 +964,63 @@
         const li = make("li", "rv-pair");
         const front = make("div", "rv-face rv-front"), back = make("div", "rv-face rv-backside");
         const num = make("span", "rv-num");
-        const myHue = () => hueOf(v.look, Math.max(0, v[key].indexOf(item)));
+        const myHue = () => hueAt(item);
         const iconBtn = button("rv-iconbtn", "", () => pickIcon(iconBtn, item.i || "", (name) => {
           if (name) item.i = name; else delete item.i;
           paintIcon(); changed();
         }, { words: item[a] + " " + item[z], hue: myHue() }));
         iconBtn.title = "Change the picture"; iconBtn.setAttribute("aria-label", "Change the picture");
-        let shown, chooseTimer = 0;
-        /* Typing only starts the wait again. What is there stays until then. */
+        let shown, chooseTimer = 0, cycle = 0, pulse = null;
+        /* Typing only starts the wait again. While it waits, pictures that
+           might go with the words fade one into the next and the box beats
+           gently, so it is plain something is being looked for. With
+           animation turned down it is the dotted box and three dots. */
         function chooseSoon(){
           if (item.i) return;
           clearTimeout(chooseTimer);
-          iconBtn.classList.add("is-waiting");
-          chooseTimer = setTimeout(() => { iconBtn.classList.remove("is-waiting"); paintIcon(); }, CHOOSE_MS);
+          if (!iconBtn.classList.contains("is-waiting")){
+            iconBtn.classList.add("is-waiting");
+            if (!still()) startCycle();
+          }
+          chooseTimer = setTimeout(paintIcon, CHOOSE_MS);
+        }
+        function startCycle(){
+          const P = pack(), words = item[a] + " " + item[z];
+          const pool = shuffle([...new Set((P && P.ready() ? P.search(words, 8) : [])
+            .concat(stamps().filter(st => st.group === "Computing").map(st => st.name)))]).slice(0, 14);
+          if (!pool.length) return;
+          iconBtn.classList.add("is-cycling");
+          let n = 0;
+          const swap = () => {
+            if (!iconBtn.isConnected){ stopCycle(); return; }
+            const old = iconBtn.querySelectorAll(".rv-guess");
+            const now = make("span", "rv-guess");
+            now.innerHTML = iconSvg(pool[n++ % pool.length], 40, myHue());
+            [...iconBtn.children].forEach(x => { if (!x.classList.contains("rv-guess")) x.remove(); });
+            iconBtn.appendChild(now);
+            anim(now, [{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "none" }], 300);
+            old.forEach(x => {
+              const gone = anim(x, [{ opacity: 1 }, { opacity: 0, transform: "scale(1.15)" }], 300, { fill: "forwards" });
+              if (gone) gone.onfinish = () => x.remove(); else x.remove();
+            });
+            shown = "looking";
+          };
+          swap();
+          cycle = setInterval(swap, 420);
+          pulse = anim(iconBtn, [{ transform: "scale(1)" }, { transform: "scale(1.09)" }, { transform: "scale(1)" }], 840, { iterations: Infinity, easing: "ease-in-out" });
+        }
+        function stopCycle(){
+          clearInterval(cycle); cycle = 0;
+          if (pulse) pulse.cancel();
+          pulse = null;
+          iconBtn.classList.remove("is-waiting", "is-cycling");
         }
         function paintIcon(){
           clearTimeout(chooseTimer);
-          iconBtn.classList.remove("is-waiting");
+          stopCycle();
           const name = cardIcon(item, a, z), hue = myHue();
           if (shown === name + hue) return;
-          const first = shown === undefined || shown.indexOf(name) === 0;
+          const first = shown === undefined || shown !== "looking" && shown.indexOf(name) === 0;
           shown = name + hue;
           iconBtn.innerHTML = name ? iconSvg(name, 40, hue)
             : item.i === "none" ? '<span class="rv-noicon" aria-hidden="true"></span>'
@@ -757,10 +1051,15 @@
         });
         const del = button("btn-ghost iconbtn rv-del", "✕", () => removeRow(item));
         del.title = "Remove this one";
-        front.appendChild(num); front.appendChild(iconBtn); front.appendChild(make("span", "rv-label", aSaid)); front.appendChild(boxA);
+        const style = button("rv-cardstyle", "", () => pickStyle(style, item));
+        style.title = "Colour and pattern";
+        style.innerHTML = PALETTE;
+        /* The picture is on the right while it is written, beside the words
+           it was chosen for. On the finished card it is still above them. */
+        front.appendChild(num); front.appendChild(style); front.appendChild(make("span", "rv-label", aSaid)); front.appendChild(boxA); front.appendChild(iconBtn);
         back.appendChild(make("span", "rv-label", zSaid)); back.appendChild(boxZ); back.appendChild(nudge);
         li.appendChild(front); li.appendChild(back); li.appendChild(del);
-        const r = { item, li, front, num, boxA, boxZ, del, paintIcon };
+        const r = { item, li, front, num, style, boxA, boxZ, del, paintIcon };
         paintIcon(); look();
         if (pack() && !pack().ready()) pack().when(() => { if (li.isConnected) paintIcon(); });
         requestAnimationFrame(() => { grow(boxA); grow(boxZ); });
@@ -983,7 +1282,7 @@
     };
     const items = window.reviseKit.items(v);
     const a = v.kind === "quiz" ? "q" : "f", z = v.kind === "quiz" ? "a" : "b";
-    const deck = items.map((x, i) => ({ front: x[a], back: x[z], get icon(){ return cardIcon(x, a, z); }, hue: hueOf(look, i), pat: look.p }));
+    const deck = items.map((x, i) => ({ front: x[a], back: x[z], get icon(){ return cardIcon(x, a, z); }, hue: cardHue(x, look, i), pat: cardPat(x, look) }));
     const modes = v.kind === "cards" ? [["Flip the cards", () => flipGame(stage, deck, started)]]
       : v.kind === "quiz" ? [["Type the answers", () => typeGame(stage, deck, started)]]
       : v.kind === "mindmap" ? [["Cover it up", () => mapTest(stage, b, v)]]
@@ -1009,28 +1308,20 @@
   }
   const SMALL = (n) => n + (n === 1 ? " to go" : " still to learn");
 
-  /* How far through: a pip for each card, filled once it is known, and how
-     many in a row have been. Shared by the two that go through a deck. */
+  /* How many are still to learn, and how many in a row have been known.
+     Shared by the two that go through a deck. There was a row of pips as
+     well, which looked like buttons and did nothing when pressed. */
   function scoreBar(total){
     const box = make("div", "rv-score");
-    const pips = make("div", "rv-pips");
-    const some = Math.min(total, 30);
-    for (let i = 0; i < some; i++) pips.appendChild(make("i", "rv-pip"));
     const left = make("span", "rv-left"), run = make("span", "rv-run");
     run.hidden = true;
     left.setAttribute("role", "status");
     const row = make("div", "rv-score-row");
     row.appendChild(left); row.appendChild(run);
-    box.appendChild(pips); box.appendChild(row);
+    box.appendChild(row);
     let streak = 0;
     return { el: box,
       show(known, right){
-        const lit = Math.floor(known / total * some);
-        [...pips.children].forEach((p, i) => {
-          const on = i < lit;
-          if (on && !p.classList.contains("on")) anim(p, [{ transform: "scale(.4)" }, { transform: "scale(1.6)", offset: .5 }, { transform: "none" }], 360);
-          p.classList.toggle("on", on);
-        });
         left.textContent = SMALL(total - known);
         if (right === true) streak++; else if (right === false) streak = 0;
         run.hidden = streak < 2;
@@ -1074,8 +1365,9 @@
     return f;
   }
 
-  /* --- flip: front first. "Not yet" puts it back at the bottom, so a round
-     finishes once every card has been known. */
+  /* --- flip: front first. "I didn't know it" puts it back at the bottom, so
+     a round finishes once every card has been known. Once it has been turned
+     over it can be swiped instead: right for knowing it, left for not. */
   function flipGame(stage, deck, started){
     let queue, missed, known, busy, current, flipped, stopped = false;
     const score = { el: null, show(){} };
@@ -1087,15 +1379,73 @@
     const card = button("rv-flip", "");
     const moves = make("div", "rv-moves");
     const turn = button("btn-primary rv-big", "Turn it over", () => flip());
-    const no = button("rv-answer rv-no", "Not yet", () => answer(false));
+    const no = button("rv-answer rv-no", "I didn't know it", () => answer(false));
     const yes = button("rv-answer rv-yes", "I knew it", () => answer(true));
     [no, turn, yes].forEach(x => moves.appendChild(x));
-    card.addEventListener("click", () => flip());
+    const hint = make("p", "rv-swipe-hint", "Or swipe the card: right if you knew it, left if you didn't");
+    hint.hidden = true;
+    let dragged = false;
+    card.addEventListener("click", () => { if (dragged){ dragged = false; return; } flip(); });
+    /* Swiping. Pointer events with touch-action pan-y on the card, so a
+       finger going up and down still scrolls the page and one going sideways
+       is ours. The card follows the finger and leans, and the answer it is
+       heading for shows on it, stronger the further it goes. Let go past
+       FAR and that is the answer; short of it, it springs back. */
+    const FAR = 90;
+    const tags = { yes: make("span", "rv-swipe-tag is-yes", "I knew it"), no: make("span", "rv-swipe-tag is-no", "I didn't know it") };
+    let drag = null;
+    card.addEventListener("pointerdown", (e) => {
+      if (busy || !e.isPrimary || e.button > 0) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false };
+    });
+    card.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.on){
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+        /* not until it has been turned over: the answer has to be seen first */
+        if (!turn.hidden){ drag = null; nudgeTurn(); return; }
+        drag.on = true;
+        try{ card.setPointerCapture(e.pointerId); }catch(x){}
+        card.appendChild(tags.yes); card.appendChild(tags.no);
+      }
+      drag.dx = dx;
+      card.style.transform = "translateX(" + dx + "px) rotate(" + (dx / 14) + "deg)";
+      const pull = Math.min(1, Math.abs(dx) / FAR);
+      tags.yes.style.opacity = dx > 0 ? pull : 0;
+      tags.no.style.opacity = dx < 0 ? pull : 0;
+      card.classList.toggle("is-yes", dx >= FAR);
+      card.classList.toggle("is-no", dx <= -FAR);
+    });
+    const letGo = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const was = drag;
+      drag = null;
+      if (!was.on) return;
+      dragged = true;
+      setTimeout(() => { dragged = false; }, 400);
+      card.classList.remove("is-yes", "is-no");
+      if (Math.abs(was.dx) >= FAR && e.type === "pointerup"){ answer(was.dx > 0, was.dx); return; }
+      const from = card.style.transform;
+      card.style.transform = "";
+      anim(card, [{ transform: from }, { transform: "none" }], 260);
+      [tags.yes, tags.no].forEach(t => t.remove());
+    };
+    card.addEventListener("pointerup", letGo);
+    card.addEventListener("pointercancel", letGo);
+    function nudgeTurn(){ anim(card, [{ transform: "none" }, { transform: "translateX(-8px)" }, { transform: "translateX(6px)" }, { transform: "none" }], 280); }
+    /* the arrow keys do the same, for a keyboard */
+    stage.addEventListener("keydown", (e) => {
+      if (yes.hidden || !card.isConnected || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+      if (e.target.closest("input, textarea")) return;
+      e.preventDefault();
+      answer(e.key === "ArrowRight");
+    });
     function start(){
       queue = shuffle(deck.map((_, i) => i)); missed = new Set(); known = 0; busy = false;
       stage.innerHTML = "";
       Object.assign(score, scoreBar(deck.length));
-      stage.appendChild(score.el); stage.appendChild(pile); stage.appendChild(moves);
+      stage.appendChild(score.el); stage.appendChild(pile); stage.appendChild(moves); stage.appendChild(hint);
       score.show(0);
       next();
     }
@@ -1109,6 +1459,8 @@
       current = queue.shift();
       flipped = false;
       const c = deck[current];
+      card.style.transform = "";
+      card.classList.remove("is-yes", "is-no");
       card.style.setProperty("--rv", c.hue);
       show("front");
       pile.innerHTML = "";
@@ -1138,6 +1490,7 @@
       /* once it has been turned over, the two answers stay, whichever way up
          it is turned after that */
       turn.hidden = true; yes.hidden = no.hidden = false;
+      hint.hidden = false;
       if (flipped) yes.focus({ preventScroll: true });
     }
     function show(side){
@@ -1147,17 +1500,21 @@
                                         : face({ icon: "" }, "is-back", c.back, "Back"));
       card.setAttribute("aria-label", side === "front" ? "Front: " + c.front + ". Press to turn it over" : "Back: " + c.back);
     }
-    async function answer(right){
+    /* `from` is how far it had been swiped, so it carries on from there */
+    async function answer(right, from){
       if (busy) return;
       busy = true;
       if (right) known++; else { missed.add(current); queue.push(current); }
       score.show(known, right);
       if (right) burst(yes, 8);
-      anim(card, [{ transform: "translateX(0)", opacity: 1 },
-                  { transform: "translateX(" + (right ? 130 : -130) + "px) rotate(" + (right ? 9 : -9) + "deg)", opacity: 0 }], 240, { easing: "ease-in", fill: "forwards" });
+      const at = from || 0, far = (right ? 1 : -1) * Math.max(160, Math.abs(at) + 120);
+      card.style.transform = "";
+      anim(card, [{ transform: "translateX(" + at + "px) rotate(" + (at / 14) + "deg)", opacity: 1 },
+                  { transform: "translateX(" + far + "px) rotate(" + (far / 14) + "deg)", opacity: 0 }], 240, { easing: "ease-in", fill: "forwards" });
       await wait(230);
       if (stopped) return;
       card.getAnimations && card.getAnimations().forEach(x => x.cancel());
+      [tags.yes, tags.no].forEach(t => t.remove());
       busy = false;
       next();
     }
@@ -1236,7 +1593,7 @@
           on.focus({ preventScroll: true });
           return;
         }
-        const no = button("rv-answer rv-no", gaveUp ? "Try it again later" : "Not yet", () => { settle(false); next(); });
+        const no = button("rv-answer rv-no", gaveUp ? "Try it again later" : "I didn't know it", () => { settle(false); next(); });
         end.appendChild(no);
         if (!gaveUp){
           box.appendChild(make("p", "rv-judge", "Does yours mean the same?"));

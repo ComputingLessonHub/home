@@ -143,7 +143,7 @@ html:not([data-motion=less]) :is(.pg-item, .pg-pair, .extension).justopened{anim
 html:not([data-motion=less]) .home-page .pg-item.justopened,
 html:not([data-motion=less]) .assess-questions > .pg-item.justopened{animation:qcardflash 1.6s ease-out !important}
 html:not([data-motion=less]) .ide-hl .hl-line.flash{animation:ideFlash 1.6s ease-out !important}
-html:not([data-motion=less]) .jump-found{animation:jumpfound 2.2s ease-out !important; outline:none !important}
+html:not([data-motion=less]) .jump-found{animation:jumpfound 3s ease-in-out !important; outline:none !important}
 
 /* ---------- slides changing ----------
    With Windows effects off, slides.js marks the change sl-fade and they

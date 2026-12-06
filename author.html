@@ -103,18 +103,19 @@
   <button class="btn-ghost iconbtn" id="setBtn" title="Settings">&#9881;&#65038;</button>
 </div>
 
-<!-- On a narrow screen this is the only row of controls: the assessment tabs
-     where there are any, and the preview switch pinned to the right of it. It
-     scrolls sideways rather than wrapping. Pages are added from the strip
-     below, beside the pages themselves, rather than from here as well. -->
+<!-- On a narrow screen, the assessment or practical tabs where there are
+     any. It scrolls sideways rather than wrapping, and is not drawn at all
+     for an ordinary lesson, which has nothing to put in it. -->
 <div class="buildbar" id="buildBar" hidden>
   <div class="buildbar-scroll" id="buildBarScroll"></div>
-  <button class="btn-ghost bmini2 prevtoggle" id="prevToggle">Preview</button>
 </div>
+<!-- Preview on a narrow screen: a floating button that can be dragged out of
+     the way, so it needs no row of its own (dragPreviewButton below). -->
+<button class="btn-primary prevfloat" id="prevToggle" type="button">Preview</button>
 
 <div class="build-top">
   <div class="build-titles">
-    <button class="btn-ghost" id="optionsBtn">Lesson options</button>
+    <button class="btn-ghost" id="optionsBtn">Options</button>
     <button class="btn-ghost" id="slidesBtn" type="button" title="Slides students can open beside the lesson">Slides</button>
     <button class="btn-ghost" id="docsBtn" type="button" title="Word documents shown beside the lesson">Documents</button>
   </div>
@@ -136,6 +137,10 @@
     <span class="menuwrap">
       <button class="btn-ghost iconbtn" id="moreBtn" title="More">&#8942;</button>
       <span class="menu" id="moreMenu" hidden>
+        <!-- Only on a narrow screen, where these three leave the bar -->
+        <button class="narrow-only" id="menuOptions">Options</button>
+        <button class="narrow-only" id="menuSlides">Slides</button>
+        <button class="narrow-only" id="menuDocs">Documents</button>
         <button id="copyBtn">Save a copy</button>
         <button id="jsonBtn">JSON</button>
         <button id="importLesson">Import a lesson</button>
@@ -226,7 +231,8 @@
           <button class="pal" data-add="blanks"><b>Fill the gaps</b><span>Dropdown answers</span></button>
           <button class="pal" data-add="order"><b>Put in order</b><span>Drag to sort</span></button>
           <button class="pal" data-add="table"><b>Table</b><span>They fill in the blank cells</span></button>
-          <button class="pal" data-add="label"><b>Label a picture</b><span>Drag words onto an image</span></button>
+          <button class="pal" data-add="label"><b>Label a picture</b><span>Drag words onto a picture, or beside words</span></button>
+          <button class="pal" data-add="pick"><b>Pick one</b><span>They choose a card: a picture, words or both</span></button>
           <button class="pal" data-add="hotspot"><b>Click the right spot</b><span>They click a place on a picture</span></button>
           <button class="pal" data-add="boss"><b>Boss battle</b><span>A quiz where right answers beat a boss</span></button>
         </div>
@@ -319,7 +325,8 @@
           <button class="pal" data-add="order"><b>Put in order</b><span>Drag to sort</span></button>
           <button class="pal" data-add="table"><b>Table</b><span>They fill in the blank cells</span></button>
           <button class="pal" data-add="short"><b>Short answer</b><span>Matched to the answers you set</span></button>
-          <button class="pal" data-add="label"><b>Label a picture</b><span>Drag words onto an image</span></button>
+          <button class="pal" data-add="label"><b>Label a picture</b><span>Drag words onto a picture, or beside words</span></button>
+          <button class="pal" data-add="pick"><b>Pick one</b><span>They choose a card: a picture, words or both</span></button>
           <button class="pal" data-add="hotspot"><b>Click the right spot</b><span>They click a place on a picture</span></button>
           <button class="pal" data-add="text"><b>Paragraph</b><span>Instructions or context</span></button>
         </div>
@@ -654,6 +661,7 @@ const BLANK = {
   frame:    () => ({ type:"frame", url:"", heading:"", task:"", width:"100%", height:520, confirm:false }),
   link:     () => ({ type:"link", url:"", title:"Open this", heading:"", task:"", confirm:false }),
   mc:       () => ({ type:"mc", prompt:"", options:["",""], answer:0, topic:"" }),
+  pick:     () => ({ type:"pick", prompt:"", options:[{ text:"" }, { text:"" }], answer:0, topic:"" }),
   blanks:   () => ({ type:"blanks", prompt:"", text:"The [[cat]] sat on the mat.", distractors:"", topic:"" }),
   order:    () => ({ type:"order", prompt:"", items:["","",""], topic:"" }),
   notes:    () => ({ type:"notes", title:"", task:"", starter:"" }),
@@ -769,7 +777,7 @@ const LABEL = { text:"Paragraph", picture:"Image", pastelink:"Paste a link", ide
                 embed:"Video", video:"Video file", link:"Link to a site", mc:"Multiple choice", blanks:"Fill the gaps", order:"Put in order",
                 short:"Short answer", page:"Page", extension:"Extension tasks", group:"Group", choice:"Choice", frame:"Embedded page", pdfview:"PDF", binary:"Binary conversion", binadd:"Binary addition", notes:"Notes", helper:"Photoshop help", mindmap:"Mind map", revise:"Revision", board:"Whiteboard", storyboard:"Storyboard", poster:"Poster", pixels:"Pixel studio", boardgame:"Board game", swipe:"Swipe", quest:"Quest", boss:"Boss battle", label:"Label a picture", keywords:"Keyword definitions", code:"Coding task", web:"Web page", scratch:"Block coding",
                 password:"Password checker", caesar:"Caesar cipher", exam:"Exam question",
-                table:"Table", hotspot:"Click the right spot" };
+                table:"Table", hotspot:"Click the right spot", pick:"Pick one" };
 
 /* The lesson page hashes what a student types and compares it with this, so
    the answer is never sitting in the lesson file for anyone to read. Same
@@ -1554,7 +1562,9 @@ function compileOne(b, id, target){
         maxSecs: Number(b.maxSecs) || undefined }));
     else if (b.type === "label")
       push(keepArrays({ type:"label", id, title: b.title || "", task: b.task || "",
-        image: b.image || "",
+        /* a list has no picture, and its words are kept on each spot */
+        layout: b.layout === "list" ? "list" : "",
+        image: b.layout === "list" ? "" : (b.image || ""),
         /* the words to drag are simply the answers, shuffled so their order
            is not a clue */
         words: (b.spots || []).map(sp => sp.answer).filter(Boolean)
@@ -1685,6 +1695,24 @@ function compileOne(b, id, target){
     else if (b.type === "mc")
       push(keepArrays({ type:"mc", id, prompt: b.prompt || "", options: (b.options || []).map(optionHtml).filter(Boolean),
         answer: Number(b.answer) || 0, topic: lesson.assessment ? b.topic : "" }));
+    /* A card with nothing on it is left out, and the right answer is
+       counted again afterwards: dropping an empty card above it would
+       otherwise move the mark onto the card below. */
+    else if (b.type === "pick"){
+      const cards = [];
+      let answer = 0;
+      (b.options || []).forEach((o, j) => {
+        o = o || {};
+        const text = String(o.text || "").trim();
+        const card = keepArrays({ text, imgId: o.imgId || "", url: o.imgId ? "" : String(o.url || "").trim(),
+                                  alt: String(o.alt || "").trim() });
+        if (!card.text && !card.imgId && !card.url) return;
+        if (j === (Number(b.answer) || 0)) answer = cards.length;
+        cards.push(card);
+      });
+      push(keepArrays({ type:"pick", id, prompt: b.prompt || "", note: b.note || "", options: cards,
+        answer, topic: lesson.assessment ? b.topic : "" }));
+    }
     else if (b.type === "blanks")
       push(keepArrays({ type:"blanks", id, prompt: b.prompt || "", text: b.text || "", rich: b.rich ? true : undefined,
         distractors: (b.distractors || "").split(/\s*,\s*/).filter(Boolean),
@@ -2465,7 +2493,7 @@ function shortAnswerNotes(body, b){
    as the Progress tab; this only offers the levels that mean something for
    the kind of task it is. The tasks that can be marked are the ones the
    Progress tab counts. */
-const GATE_TYPES = ["quiz","mc","order","blanks","short","ide","web","scratch"];
+const GATE_TYPES = ["quiz","mc","pick","order","blanks","short","ide","web","scratch"];
 const EYE_SHUT = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>' +
@@ -3100,6 +3128,10 @@ const KINDS = [
   { id:"cover",     name:"Cover lesson",         icon:"eye",      short:"Runs without you.",
     about:"Runs without you. Students earn each page by having a go, and finish on a card they show the cover teacher." }
 ];
+/* The one extra card on What are you making?: see modePicker. */
+const REVISION_START = { id:"revise", name:"Revision home learning", icon:"star",
+  short:"They make something to revise from.",
+  about:"Home learning with a Revision task on it: flashcards, a mind map, a poster, a quiz or a photo of paper work." };
 function kindNow(){
   return lesson.practical ? "practical" : lesson.assessment ? "assess" : lesson.homework ? "home"
        : lesson.cover ? "cover" : "lesson";
@@ -3334,6 +3366,11 @@ const BLEND_CHECKS = [
   ["blendCameras",   "Cameras",                        "count"],
   ["blendText",      "3D text objects",                "count"],
   ["blendAnimated",  "Animated objects",               "count"],
+  ["blendTurned",    "Objects that turn or grow when animated", "count"],
+  ["blendParentAnimated", "Animated parents",          "count"],
+  ["blendParented",  "Objects joined to a parent",     "count"],
+  ["blendEdited",    "Models changed in Edit mode",    "count"],
+  ["blendMultiColour", "Models with more than one colour", "count"],
   ["blendKeys",      "Keyframes",                      "count"],
   ["blendFrames",    "Frames in the animation",        "count"],
   ["blendFaces",     "Faces across all the models",    "count"],
@@ -4523,7 +4560,7 @@ function showTitle(){
      from, so the version's name goes up here too. */
   const v = lesson.versionOf ? " \u2022 " + (lesson.versionName || "Version") : "";
   $("titleShow").textContent = t ? " \u2022 " + t + v : v;
-  $("optionsBtn").textContent = t ? "Lesson options" : "Set a title";
+  $("optionsBtn").textContent = t ? "Options" : "Set a title";
 }
 /* Everything that belongs to the lesson rather than to a page: what it is
    called, where it sits in the hub, and how its work is saved. One pop-up in
@@ -4582,7 +4619,7 @@ function openLessonOptions(){
   const titles = document.querySelector(".build-titles");
   openModal(box => {
     box.classList.add("lessonopts");
-    box.appendChild(el("h2","","Lesson options"));
+    box.appendChild(el("h2","","Options"));
 
     /* ---- what it is ---- */
     const secKind = optSection("What this is");
@@ -6004,7 +6041,11 @@ function showBank(on){
      half of one view showing behind the other. */
   const hide = (sel, yes) => document.querySelectorAll(sel).forEach(e => { e.hidden = yes; });
   hide(".build", bankOpen);
-  hide(".build-top", bankOpen);
+  /* the row under the bar is empty now its buttons are in the bar */
+  hide(".build-top", true);
+  /* Options, Slides, Save and the menu live in the top bar now, and they
+     are the lesson's, not a bank task's. */
+  hide(".homebar .build-titles, .homebar .build-actions", bankOpen);
   $("bankView").hidden = !bankOpen;
   if (bankOpen) $("assessTabs").hidden = true;
   else setMode(!!lesson.assessment, !!lesson.practical);
@@ -7004,6 +7045,7 @@ async function bankPicker(){
     return;
   }
   openModal(box => {
+    box.classList.add("roomy");
     box.appendChild(el("h2","","Add a task from the bank"));
     if (!tasks.length){
       box.appendChild(el("p","modal-text",
@@ -7218,7 +7260,13 @@ on("moreBtn", "click", (e) => {
      so. "Delete lesson" over a version read as the whole lesson going. */
   const delWord = lesson.versionOf ? "Delete version" : "Delete lesson";
   $("delLesson").textContent = delWord;
-  const items = [["Save a copy", () => $("copyBtn").click()],
+  $("menuDocs").hidden = !$("docsBtn") || $("docsBtn").hidden;
+  /* On a narrow screen these three are not in the bar, so they are here. */
+  const narrowOnes = isCompact() && !bankOpen ? [["Options", () => $("optionsBtn").click()],
+                       ["Slides", () => $("slidesBtn").click()],
+                       ...($("docsBtn") && !$("docsBtn").hidden ? [["Documents", () => $("docsBtn").click()]] : [])] : [];
+  const items = [...narrowOnes,
+                 ["Save a copy", () => $("copyBtn").click()],
                  ["JSON", () => $("jsonBtn").click()],
                  ["Import a lesson", () => $("importLesson").click()],
                  ["Import a page", () => $("importPage").click()],
@@ -7270,6 +7318,12 @@ on("copyBtn", "click", () => {
 });
 
 /* ---------------- getting the file out ---------------- */
+/* The file as the JSON button gives it out. A saved lesson carries its own
+   id, so Update from files in the console knows which lesson a file is
+   whatever it has been renamed to on the way back. */
+function fileJson(){
+  return Object.assign(lesson.savedAs ? { id: lesson.savedAs } : {}, compile());
+}
 function fileName(){
   return (lesson.title || "lesson").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40) + ".json";
 }
@@ -7311,6 +7365,12 @@ function openModal(build){
   const box = $("mBox");
   homePickers();               // whatever this pop-up is, it is not that one
   box.innerHTML = "";
+  /* Every pop-up starts at the ordinary width, with nothing kept from the
+     last one. The box used to be "modal wide" in the markup, so the sign-in
+     and every yes-or-no question opened 1500px across, and a class a pop-up
+     added (narrow, kindpop, wide) stayed on for whichever came next. A
+     pop-up that needs room says so itself. */
+  box.className = "modal";
   build(box);
   /* a phone pop-up fills the screen, so there must always be a way out */
   if (!box.querySelector(".modal-x")){
@@ -7348,13 +7408,14 @@ on("jsonBtn", "click", () => {
   openModal(box => {
     const x = el("button","btn-ghost iconbtn modal-x","\u2715");
     x.addEventListener("click", closeModal); box.appendChild(x);
+    box.classList.add("roomy");
     box.appendChild(el("h2","","Lesson file"));
     box.appendChild(el("p","hint","Save this as lessons/" + fileName() +
       ", add it to lessons/index.json, then publish it in the teacher console."));
-    box.appendChild(el("pre","jsonbox", JSON.stringify(compile(), null, 2)));
+    box.appendChild(el("pre","jsonbox", JSON.stringify(fileJson(), null, 2)));
     const save = el("button","btn-ghost modal-cta","Save as a file");
     save.addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(compile(), null, 2)], { type:"application/json" });
+      const blob = new Blob([JSON.stringify(fileJson(), null, 2)], { type:"application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = fileName(); a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -7362,7 +7423,7 @@ on("jsonBtn", "click", () => {
     box.appendChild(save);
     const copy = el("button","btn-primary modal-cta","Copy to clipboard");
     copy.addEventListener("click", async () => {
-      try{ await navigator.clipboard.writeText(JSON.stringify(compile(), null, 2)); copy.textContent = "Copied \u2713"; hubMotion.pop(copy); }
+      try{ await navigator.clipboard.writeText(JSON.stringify(fileJson(), null, 2)); copy.textContent = "Copied \u2713"; hubMotion.pop(copy); }
       catch(e){ copy.textContent = "Select it and press Ctrl+C"; }
     });
     box.appendChild(copy);
@@ -7633,6 +7694,8 @@ async function uploadCarriedPictures(data, msg){
     if (Array.isArray(v)){ v.forEach(walk); return; }
     if (!v || typeof v !== "object") return;
     if (v.type === "picture" && DATA_PIC.test(String(v.url || ""))) found.push({ block: v, src: v.url });
+    if (v.type === "pick" && Array.isArray(v.options))
+      v.options.forEach(o => { if (o && DATA_PIC.test(String(o.url || ""))) found.push({ block: o, src: o.url }); });
     /* A table's rows are lists of cells, and a cell with a picture keeps it
        the way a picture task does, so it takes an id the same way. */
     if (v.type === "table" && Array.isArray(v.rows))
@@ -7859,6 +7922,8 @@ async function saveImportedTask(t, level){
                            data: JSON.stringify(block) }) });
   if (!r.ok) throw new Error((await r.json()).error || "Could not save that task.");
 }
+[["menuOptions","optionsBtn"],["menuSlides","slidesBtn"],["menuDocs","docsBtn"]].forEach(([item, real]) =>
+  on(item, "click", () => { $("moreMenu").hidden = true; $(real).click(); }));
 on("importLesson", "click", () => { $("moreMenu").hidden = true; importLessonFile(); });
 on("importPage", "click", () => { $("moreMenu").hidden = true; importPageFile(); });
 /* Every uploaded picture, where each is used, and a way to delete the
@@ -8073,16 +8138,9 @@ async function saveToSite(){
     lesson.savedAs = d.id;
     dirty = false;                       // saved, and nothing changed since
     builderSaved();
-    await busy.done("Saved");
-    if (lesson.versionOf){
-      say("Saved as a version", "It is under \u201C" + parentTitle() + "\u201D in the lesson hub, behind the "
-          + "Versions button. Give it to a class from your teacher console.");
-    } else {
-      say(d.published ? "Saved, it's live" : "Saved to the site",
-          d.published
-            ? "Students in classes that already have this lesson will see the new version straight away."
-            : "It's in your teacher console under " + lesson.unit + ". Press Publish there when a class should see it.");
-    }
+    /* No pop-up after saving: the button's tick says it, and it keeps saying
+       Saved until the lesson changes (paintSaveState puts it back). */
+    await busy.done("Saved", "keep");
   }catch(e){ busy.fail(); say("Could not save", e.message); }
 }
 on("saveSite", "click", () => {
@@ -8512,26 +8570,16 @@ function applyBuildLayout(){
   if (!actions || !titles || !homeSlot || !topSlot){ paintBuildBar(); return; }
   /* The top row is display:none below 1100px, so the one button on it that a
      teacher still needs moves into the bar rather than being duplicated. */
-  const options = $("optionsBtn");
-  if (compact){
-    /* Save and the menu sit beside the cog; Lesson options joins the bar. */
-    homeSlot.appendChild(actions);
-    if (options) $("buildBarScroll").appendChild(options);
-    /* Slides goes wherever Lesson options goes, so it is there in both */
-    if ($("slidesBtn")) $("buildBarScroll").appendChild($("slidesBtn"));
-    if ($("docsBtn")) $("buildBarScroll").appendChild($("docsBtn"));
-    $("buildBar").hidden = false;
-    $("saveSite").textContent = "Save";
-  } else {
-    if (options) titles.insertBefore(options, titles.firstChild);
-    if ($("slidesBtn") && options) titles.insertBefore($("slidesBtn"), options.nextSibling);
-    if ($("docsBtn") && $("slidesBtn")) titles.insertBefore($("docsBtn"), $("slidesBtn").nextSibling);
-    topSlot.appendChild(titles);
-    topSlot.appendChild(actions);
-    $("buildBar").hidden = true;
-    $("saveSite").textContent = "Save to the site";
-    stopPreviewing();
-  }
+  /* Options, Slides, Documents, Save and the menu all sit in the top bar,
+     beside the cog, in both layouts: the row they had under it is gone. On
+     a narrow screen Options, Slides and Documents are hidden (CSS) and
+     offered in the menu instead, so Save is the one always on show. */
+  const cog = $("setBtn");
+  homeSlot.insertBefore(titles, cog);
+  homeSlot.insertBefore(actions, cog);
+  topSlot.hidden = true;
+  $("saveSite").textContent = "Save";
+  if (!compact){ $("buildBar").hidden = true; stopPreviewing(); }
   paintBuildBar();
   fitPreview();
 }
@@ -8548,19 +8596,26 @@ function paintBuildBar(){
   /* The tab strip is moved in beside New page rather than copied, so the
      three buttons keep working exactly as they do on a desktop. */
   const tabs = $("assessTabs");
-  if ((assess || practical) && !bankOpen){
+  const withTabs = (assess || practical) && !bankOpen;
+  if (withTabs){
     tabs.hidden = false;
     if (tabs.parentNode !== scroll) scroll.appendChild(tabs);
   } else {
     tabs.hidden = true;
   }
+  /* The bar is only there for the tabs now Preview floats, so a lesson has
+     no bar, and what sticks under it (the page strip) moves up to the top. */
+  $("buildBar").hidden = !withTabs;
+  document.documentElement.style.setProperty("--buildbar-h",
+    withTabs ? Math.round($("buildBar").getBoundingClientRect().height || 54) + "px" : "0px");
 }
 /* The chip says what kind of work this is, in both layouts, and on the bank
    there is no kind: a bank task is not part of a lesson at all. */
 function paintKindChip(){
   const chip = $("modeChip"), name = $("modeChipName");
   if (!chip || !name) return;
-  chip.hidden = !!bankOpen;
+  /* The kind is shown in Options; a chip saying it again was taken out. */
+  chip.hidden = true;
   const k = KINDS.find(x => x.id === kindNow());
   name.textContent = k ? k.name : "Lesson";
   chip.dataset.kind = kindNow();
@@ -8603,6 +8658,25 @@ function modePicker(){
       closeModal();
       $("optionsBtn").click();
     }, true)));
+    /* Not a kind of its own: home learning with a Revision task already on
+       its one page. Offered here because it is the home learning most often
+       set near the end of a unit, and it is what At a glance in Mark work is
+       for. Afterwards it is plain home learning in Options. */
+    list.appendChild(kindCard(REVISION_START, false, () => {
+      setKind("home");
+      if (!lesson.blocks.length){
+        const made = BLANK.page();
+        made.title = "Make a revision resource";
+        made.startLocked = false;
+        made.blocks.push(BLANK.revise());
+        lesson.blocks.push(made);
+        openPageRef = made;
+      }
+      modeChosen = true;
+      closeModal();
+      render();
+      $("optionsBtn").click();
+    }, true));
     box.appendChild(list);
     const imp = el("button","kindimport");
     imp.type = "button";
@@ -8642,15 +8716,61 @@ function stopPreviewing(){
   const t = $("prevToggle");
   if (t) t.textContent = "Preview";
 }
+/* The floating Preview can be dragged anywhere and stays where it was put,
+   in this browser. A press that moves less than a few pixels is a click; one
+   that moves further is a drag and does not also open the preview. */
+let prevDragged = false;
+function placePreviewButton(x, y){
+  const b = $("prevToggle");
+  const w = b.offsetWidth || 110, h = b.offsetHeight || 44;
+  b.style.left = Math.min(Math.max(8, x), innerWidth - w - 8) + "px";
+  b.style.top = Math.min(Math.max(8, y), innerHeight - h - 8) + "px";
+  b.style.right = b.style.bottom = "auto";
+}
+(function dragPreviewButton(){
+  const b = $("prevToggle");
+  if (!b) return;
+  try{
+    const at = JSON.parse(localStorage.getItem("hub_prev_btn") || "null");
+    if (at) requestAnimationFrame(() => placePreviewButton(at.x * innerWidth, at.y * innerHeight));
+  }catch(e){}
+  let start = null;
+  b.addEventListener("pointerdown", (e) => {
+    const r = b.getBoundingClientRect();
+    start = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    prevDragged = false;
+    b.setPointerCapture(e.pointerId);
+  });
+  b.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    if (!prevDragged && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+    prevDragged = true;
+    placePreviewButton(e.clientX - start.dx, e.clientY - start.dy);
+  });
+  const end = () => {
+    if (start && prevDragged){
+      const r = b.getBoundingClientRect();
+      /* kept as a share of the screen, so turning a tablet round keeps it on screen */
+      try{ localStorage.setItem("hub_prev_btn", JSON.stringify({ x: r.left / innerWidth, y: r.top / innerHeight })); }catch(e){}
+    }
+    start = null;
+  };
+  b.addEventListener("pointerup", end);
+  b.addEventListener("pointercancel", end);
+  window.addEventListener("resize", () => {
+    if (b.style.left) placePreviewButton(parseFloat(b.style.left), parseFloat(b.style.top));
+  });
+})();
 on("prevToggle", "click", () => {
+  if (prevDragged){ prevDragged = false; return; }
   previewFull = !previewFull;
   document.documentElement.dataset.preview = previewFull ? "full" : "";
   $("prevToggle").textContent = previewFull ? "Back to editing" : "Preview";
-  /* The bar's real height, so the preview starts underneath it however many
-     buttons the bar happens to be carrying. */
+  /* The bar's real height, so the preview starts underneath it, or nothing
+     when there is no bar. */
   const bar = $("buildBar");
   if (bar) document.documentElement.style.setProperty("--buildbar-h",
-             Math.round(bar.getBoundingClientRect().height) + "px");
+             (bar.hidden ? 0 : Math.round(bar.getBoundingClientRect().height)) + "px");
   if (previewFull) refreshPreview();
   fitPreview();
 });

@@ -604,6 +604,41 @@
                       offInViewport: !!(restrict & 1), act: anim && anim.curves && anim.curves.length ? anim : null,
                       parentAt: at(ob.get("parent")) });
     }
+    /* What the rubric lines a teacher ticks can be given a clue from: a
+       model changed in Edit mode, one with faces in different colours, a
+       turn or a change of size keyed, and a parent keyed. Kept on each
+       object, so a checklist changed later is answered from the same file. */
+    const geoTools = { deref, byOld, bytesOf, h };
+    const geoByMesh = new Map();
+    for (const d of drawable){
+      const o = objects[d.i];
+      if (d.kind === "mesh" && d.info && d.info.view){
+        const key = at(d.ob.get("data"));
+        if (!geoByMesh.has(key)){
+          let g = null;
+          try{ g = await meshGeometry(d.info.view, geoTools); }catch(e){}
+          geoByMesh.set(key, g);
+        }
+        const g = geoByMesh.get(key);
+        if (g){
+          if (!looksLikePrimitive(g)) o.ed = 1;
+          /* The colours its faces are actually drawn in. Two slots holding
+             the same colour, or a second slot no face uses, is one colour. */
+          const used = new Set();
+          for (let f = 0; f < g.mat.length; f++) used.add(d.colours[g.mat[f]] || DEFAULT_GREY);
+          if (used.size > 1) o.mc = used.size;
+        }
+      }
+      /* A turn or a change of size only counts if the keys differ: pressing I
+         keys location, rotation and scale together, so a curve that exists
+         but never changes is not a turn. */
+      if (d.act && d.act.curves.some(c => /^(rotation_|scale$)/.test(c.p) &&
+                                          c.k.some(k => Math.abs(k[1] - c.k[0][1]) > 1e-4))) o.rs = 1;
+    }
+    /* A parent keyed, so everything joined to it moves with it. */
+    const parentNames = new Set(objects.filter(o => o.p).map(o => o.p));
+    objects.forEach(o => { if (o.anim && parentNames.has(o.n)) o.pa = 1; });
+
     st.objectCount = objects.length;
     st.objects = objects.slice(0, MAX_LIST);
 
@@ -825,6 +860,46 @@
       M = mul(await worldMatrix(parent, tools, depth + 1), mul(inv.some(x => x) ? inv : [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1], M));
     }
     return M;
+  }
+
+  /* Whether a mesh is still one of Blender's Add > Mesh shapes, at any of
+     the settings its Adjust panel offers. Told by the shape of its faces
+     (how many have 3, 4 or more corners) and its corner count, which an
+     extrude, a loop cut, an inset or a deleted face all change. A cube or
+     plane also has its corners checked for still being a box, so pulling
+     one corner about counts as an edit. Moving corners of anything else
+     without adding any is not seen. */
+  function looksLikePrimitive(g){
+    const v = g.pos.length / 3, f = g.sizes.length;
+    let tri = 0, quad = 0, big = 0, bigSize = 0;
+    for (const s of g.sizes){ if (s === 3) tri++; else if (s === 4) quad++; else { big++; bigSize = s; } }
+    const box = () => [0, 1, 2].every(k => {
+      const seen = new Set();
+      for (let i = 0; i < v; i++) seen.add(Math.round(g.pos[i * 3 + k] * 1e4));
+      return seen.size <= 2;
+    });
+    if (v === 8 && f === 6 && quad === 6) return box();                          // cube
+    if (v === 4 && f === 1 && quad === 1) return box();                          // plane
+    if (v === 507 && f === 500) return true;                                     // monkey
+    if (f === 0) return true;                                                    // circle with no fill
+    if (big === 1 && f === 1 && bigSize === v) return true;                      // circle, n-gon fill
+    if (big === 0 && quad === 0 && tri === v - 1) return true;                   // circle with a triangle fan
+    for (let n = 3; 2 * n <= v + 2; n++){
+      if (v === 2 * n && quad === n && big === 2 && bigSize === n) return true;  // cylinder
+      if (v === 2 * n && quad === n && f === n) return true;                     // cylinder, no caps
+      if (v === 2 * n + 2 && quad === n && tri === 2 * n && big === 0) return true;
+    }
+    if (quad === 0 && big === 1 && bigSize === v - 1 && tri === v - 1) return true;  // cone
+    if (quad === 0 && big === 0 && tri === 2 * v - 4 && Math.log2(tri / 20) % 2 === 0) return true;  // ico sphere
+    if (tri === 0 && big === 0 && quad === v) return true;                       // torus
+    for (let s = 3; s <= v; s++){                                                // UV sphere
+      if ((v - 2) % s) continue;
+      const r = (v - 2) / s + 1;
+      if (r >= 3 && tri === 2 * s && quad === s * (r - 2) && big === 0) return true;
+    }
+    if (tri === 0 && big === 0)                                                  // grid
+      for (let x = 2; x * 2 <= v; x++) if (v % x === 0 && (x - 1) * (v / x - 1) === quad) return true;
+    return false;
   }
 
   /* A mesh's corners and faces, from either way Blender has written them.
@@ -1184,6 +1259,60 @@
   const named = (test) => (O) => O.filter(test).map(nameOf);
   const each = (lists) => Array.from(new Set([].concat.apply([], lists)));
   const kindIs = (k) => named(o => o.k === k);
+
+  /* The four clues (changed in Edit mode, more than one colour, turns or
+     grows, a parent animated) were only worked out as a file was read from
+     19.2.4. Work handed in before that has none of them, and the file never
+     left the student's computer, so every one of those lines said "not
+     done" however much had been done. The 3D view's own copy of the scene
+     holds all they need, so each is worked out again from that and joined
+     to whatever the file read set: the same rules, from the same file. */
+  function unpackFaces(m){
+    const raw = (s) => { const b = atob(s || ""), out = new Uint8Array(b.length);
+                         for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i); return out; };
+    const b = raw(m.p), q = new Uint16Array(b.buffer, 0, b.length >> 1);
+    const pos = new Float64Array(m.nv * 3);
+    for (let i = 0; i < m.nv; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = m.lo[k] + q[i * 3 + k] / 65535 * m.sz[k];
+    const s = raw(m.s);
+    const sizes = m.sw === 2 ? new Uint16Array(s.buffer, 0, s.length >> 1) : s;
+    return { pos, sizes, mat: m.m ? raw(m.m) : new Uint8Array(sizes.length) };
+  }
+  const cluesFound = new WeakMap();
+  function cluesFrom(st){
+    if (cluesFound.has(st)) return cluesFound.get(st);
+    const all = Array.isArray(st.objects) ? st.objects : [];
+    const out = { ed: new Set(), mc: new Set(), rs: new Set(), pa: new Set() };
+    const geo = st.geo || {};
+    const meshes = Array.isArray(geo.meshes) ? geo.meshes : [];
+    const unpacked = new Map();
+    for (const d of Array.isArray(geo.objects) ? geo.objects : []){
+      const o = all[d.o], m = meshes[d.mesh];
+      /* A model simplified to fit has lost the very corners being counted. */
+      if (!o || !m || m.cut) continue;
+      try{
+        if (!unpacked.has(d.mesh)) unpacked.set(d.mesh, unpackFaces(m));
+        const g = unpacked.get(d.mesh);
+        if (!looksLikePrimitive(g)) out.ed.add(o);
+        const colours = Array.isArray(d.c) && d.c.length ? d.c : [DEFAULT_GREY];
+        const used = new Set();
+        for (let f = 0; f < g.mat.length; f++) used.add(colours[g.mat[f]] || DEFAULT_GREY);
+        if (used.size > 1) out.mc.add(o);
+      }catch(e){}
+    }
+    const xf = (geo.anim && geo.anim.xf) || {};
+    Object.keys(xf).forEach(i => {
+      const o = all[i], ch = xf[i] && xf[i].ch;
+      if (o && Array.isArray(ch) && ch.some(c => /^(rotation_|scale$)/.test(c.p) && Array.isArray(c.k) && c.k.length &&
+                                                 c.k.some(k => Math.abs(k[1] - c.k[0][1]) > 1e-4))) out.rs.add(o);
+    });
+    /* Animated and joined to a parent were both kept from the start. */
+    const parents = new Set(all.filter(o => o.p).map(o => o.p));
+    all.forEach(o => { if (o.anim && parents.has(o.n)) out.pa.add(o); });
+    cluesFound.set(st, out);
+    return out;
+  }
+  const clue = (flag) => (O, st) => { const c = cluesFrom(st);
+                                      return O.filter(o => o[flag] || c[flag].has(o)).map(nameOf); };
   const FOUND = {
     blendObjects:  named(() => true),
     blendMeshes:   kindIs("mesh"),
@@ -1196,6 +1325,11 @@
     blendModified: named(o => o.mods && o.mods.length),
     blendModKinds: (O) => each(O.map(o => (o.mods || []).map(m => m.replace(/ \d+$/, "")))),
     blendAnimated: named(o => o.anim),
+    blendEdited:   clue("ed"),
+    blendParented: named(o => o.p),
+    blendTurned:   clue("rs"),
+    blendMultiColour: clue("mc"),
+    blendParentAnimated: clue("pa"),
     blendKeys:     (O, st) => (st.anim && st.anim.keys) || 0,
     blendFaces:    (O) => O.reduce((n, o) => n + (o.f || 0), 0),
     blendFrames:   (O, st) => st.scene && st.scene.end >= st.scene.start ? st.scene.end - st.scene.start + 1 : 0

@@ -51,6 +51,7 @@
       <div class="signin-field">
         <label for="u">Username</label>
         <input type="text" id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false">
+        <button class="crumb signin-small" id="forgotUserBtn" type="button">Forgot username?</button>
       </div>
       <div class="signin-pass" id="passWrap">
         <div class="signin-pass-inner">
@@ -62,7 +63,6 @@
       </div>
       <div class="signin-acts">
         <button class="btn-primary" id="loginBtn" type="submit">Continue</button>
-        <button class="crumb" id="forgotUserBtn" type="button">Forgot username?</button>
         <button class="crumb" id="forgotBtn" type="button" hidden>Forgot password?</button>
       </div>
       <p class="err" id="loginErr" role="alert"></p>
@@ -153,22 +153,25 @@
 
 <div class="modal-back no-print" id="resetModal" hidden>
   <div class="modal" role="dialog" aria-modal="true">
-    <div id="rsStep1">
+    <!-- A real form with the username in it, so Safari offers to save the
+         new password (hubOfferSave in settings.js). -->
+    <form id="rsStep1" autocomplete="on" novalidate>
       <h2 style="margin-top:0">Reset your password</h2>
       <p class="modal-text" id="rsWho"></p>
-      <div class="field"><label for="rp1">New password (12–25 characters)</label><input type="password" id="rp1" autocomplete="new-password"></div>
+      <div class="field sr-only" aria-hidden="true"><label for="rsUserBox">Username</label><input type="text" id="rsUserBox" tabindex="-1" name="username" autocomplete="username" readonly></div>
+      <div class="field"><label for="rp1">New password (12–25 characters)</label><input type="password" id="rp1" name="new-password" autocomplete="new-password"></div>
       <div class="field"><label for="rp2">Type it again</label><input type="password" id="rp2" autocomplete="new-password"></div>
-      <p class="subnote">It must be at least 12 characters long.</p>
-      <button class="btn-primary modal-cta" id="rsGo">Update password</button>
-      <button class="btn-ghost modal-stay" id="rsCancel">Cancel</button>
+      <p class="subnote">It must be at least 12 characters long. You may be offered to update your saved password: press Update or Save Password.</p>
+      <button class="btn-primary modal-cta" id="rsGo" type="submit">Update password</button>
+      <button class="btn-ghost modal-stay" id="rsCancel" type="button">Cancel</button>
       <p class="hint" id="rsMsg" style="margin-top:10px"></p>
-    </div>
+    </form>
     <div id="rsStep2" hidden>
       <h2 style="margin-top:0">Waiting for your teacher</h2>
       <div class="load-dots" style="margin:18px 0"><span></span><span></span><span></span></div>
       <p class="modal-text">Put your hand up, your teacher needs to approve this. Keep this window open.</p>
       <p class="handin" id="rsCount"></p>
-      <button class="btn-ghost modal-stay" id="rsGiveUp">Cancel</button>
+      <button class="btn-ghost modal-stay" id="rsGiveUp" type="button">Cancel</button>
     </div>
   </div>
 </div>
@@ -191,15 +194,16 @@
 </div>
 
 <div class="modal-back no-print" id="pwModal" hidden>
-  <div class="modal" role="dialog" aria-modal="true">
+  <form class="modal" role="dialog" aria-modal="true" id="npForm" autocomplete="on" novalidate>
     <h2 style="margin-top:0">Choose your password</h2>
     <p class="modal-text" id="pwWho"></p>
-    <div class="field"><label for="np1">New password (12–25 characters)</label><input type="password" id="np1" autocomplete="new-password"></div>
+    <div class="field"><label for="npUser">Username</label><input type="text" id="npUser" name="username" autocomplete="username" readonly></div>
+    <div class="field"><label for="np1">New password (12–25 characters)</label><input type="password" id="np1" name="new-password" autocomplete="new-password"></div>
     <div class="field"><label for="np2">Type it again</label><input type="password" id="np2" autocomplete="new-password"></div>
-    <p class="subnote">It must be at least 12 characters long. Keep it to yourself.</p>
-    <button class="btn-primary modal-cta" id="npGo">Save my password</button>
+    <p class="subnote">It must be at least 12 characters long. Keep it to yourself. You may be offered to update your saved password: press Update or Save Password.</p>
+    <button class="btn-primary modal-cta" id="npGo" type="submit">Save my password</button>
     <p class="hint" id="npMsg" style="margin-top:10px"></p>
-  </div>
+  </form>
 </div>
 
 <script>
@@ -493,8 +497,21 @@ on("u", "input", () => { if (passOpen && !$("p").value){ closePassword(); $("log
 
 on("loginForm", "submit", (e) => { e.preventDefault(); signIn(); });
 let signingIn = false;
+let failedTries = 0, failedFor = "";
+/* A school email is the username with @ and the domain after it, and
+   autofill often offers the email. Everything from the @ on is dropped, in
+   the box itself so the student can see what is being used. */
+function cleanUsername(){
+  const box = $("u");
+  const at = box.value.indexOf("@");
+  if (at >= 0) box.value = box.value.slice(0, at);
+  return box.value.trim();
+}
+on("u", "change", cleanUsername);
+on("u", "blur", cleanUsername);
 async function signIn(){
   if (signingIn) return;
+  cleanUsername();
   $("loginErr").textContent = "";
   if (!ready){ $("loginErr").textContent = "Site not connected to its server yet (config.js)."; return; }
   const username = $("u").value.trim();
@@ -517,14 +534,25 @@ async function signIn(){
   try{
     const r = await fetch(API + "/api/login", {
       method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify(password ? { username: username, password: password }
-                                    : { action: "reset-signin", username: username })
+      body: JSON.stringify(password ? { username: username, password: password, deviceKey: hubDeviceKey() }
+                                    : { action: "reset-signin", username: username, deviceKey: hubDeviceKey() })
     });
     const d = await r.json();
     if (!r.ok){
       if (!password && r.status === 400){ $("p").focus(); throw new Error("Type your password."); }
+      /* More than two wrong tries in a row on this name: point them at
+         Forgot password rather than let them keep guessing into the lockout. */
+      if (r.status === 401 && d.error === WRONG_SIGN_IN){
+        failedTries = failedFor === username.toLowerCase() ? failedTries + 1 : 1;
+        failedFor = username.toLowerCase();
+        if (failedTries > 2){
+          $("forgotBtn").classList.add("nudge");
+          throw new Error("Username or password incorrect. You may want to try resetting your password by clicking Forgot password?");
+        }
+      }
       throw new Error(d.error || "Sign-in failed.");
     }
+    failedTries = 0; $("forgotBtn").classList.remove("nudge");
     /* Shared computers: if this is a DIFFERENT student from the last one to
        sign in here, drop the cached work so nobody sees someone else's answers.
        (Signing out deliberately leaves the cache alone, the same student
@@ -542,6 +570,10 @@ async function signIn(){
        opens their account. */
     if (d.mustSet) localStorage.setItem("hub_must_set", uname);
     else localStorage.removeItem("hub_must_set");
+    /* Their own password worked, so the iPad is offered it to keep. Never the
+       starting password: that is the whole class's, and the password they
+       choose next is offered instead. */
+    if (password && !d.mustSet) hubOfferSave($("loginForm"));
     if (d.mustSet) forcePassword(d.name);
     else if (!openWantedLesson()) loadLessons();
   }catch(e){
@@ -659,6 +691,7 @@ async function fetchLessons(){
     lastById = byId;
     loadedOk = true;
     paintLessons(byId);
+    markAssessmentsTab();
     /* Practice opened before the list had arrived could not name anything. */
     if (openTab === "practice") paintMyRevision();
     /* A GCSE or A Level student gets the sectioned home page, drawn from
@@ -701,6 +734,56 @@ function rememberCloses(cat, trustThis){
 function todayHere(){
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+/* An assessment a student can sit now: published to them, not locked, not
+   being marked, not handed in, and not past its closing date. Closed ones
+   still read "Ready to start" for anyone who was away, but they must not
+   flash, or a child who missed the test would see it flashing for good. */
+function closeDateOf(c){
+  const cat = (catalogue && catalogue.lessons) || [];
+  const anyDates = cat.some(x => x.close_on);
+  return c.close_on || (anyDates ? "" : (closeDates[c.lesson_id] || ""));
+}
+/* r is the result row. A rubric practical (c.practice) can have one that
+   only carries feedback, so for those it is the feedback that says it has
+   come back, not the row. */
+function readyToSit(c, r, f){
+  if (!c || !c.assessment) return false;
+  if (c.practice ? (f || (r && (r.strength || r.target))) : r) return false;
+  const id = c.lesson_id;
+  if (lockedLessons.has(id) || markingLessons.has(id) || doneLessons.has(id)) return false;
+  const shut = closeDateOf(c);
+  return !(shut && shut < todayHere());
+}
+/* Feedback a student has not opened yet. The Strength and Target are read
+   on the work itself, where the response tasks are, and not here first:
+   read on this card, the next step of clicking into the work was lost on
+   them. The lesson page marks it read (seen) on the server. */
+function feedbackUnread(f){
+  return !!(f && (f.strength || f.target || f.comment) && !f.seen);
+}
+/* ...and flashes until it is opened, or until something newer has come out
+   for their class: a student who was away when it was handed back would
+   otherwise have an old practical flashing at them for the rest of the year. */
+function feedbackStillNew(c, f){
+  if (!feedbackUnread(f)) return false;
+  const at = f.at || (f.updated_at ? String(f.updated_at).replace(" ", "T") + "Z" : "");
+  if (!at) return true;
+  const cat = (catalogue && catalogue.lessons) || [];
+  return !cat.some(x => x.lesson_id !== c.lesson_id && x.released_at && x.released_at > at);
+}
+/* The Assessments tab glows while there is one to sit, or new feedback on
+   one to open. */
+function markAssessmentsTab(){
+  const tab = $("tabResults"); if (!tab) return;
+  const cat = (catalogue && catalogue.lessons) || [];
+  const resOf = new Map(((myResults && myResults.results) || []).map(r => [r.lesson_id, r]));
+  const fbRows = new Map(((myResults && myResults.feedback) || [])
+    .map(row => [row.lesson_id, Object.assign({ updated_at: row.updated_at }, parseFeedback(row.feedback))])
+    .filter(([, f]) => f.strength || f.target || f.comment));
+  tab.classList.toggle("ready-glow", cat.some(c => readyToSit(c, resOf.get(c.lesson_id), fbRows.has(c.lesson_id))
+    || (c.assessment && feedbackStillNew(c, fbRows.get(c.lesson_id)))));
 }
 
 function paintLessons(byId){
@@ -912,6 +995,8 @@ function forgetEverything(){
   const list = $("lessonList"), res = $("resultList");
   if (list) list.innerHTML = "";
   if (res) res.innerHTML = "";
+  const resTab = $("tabResults");
+  if (resTab) resTab.classList.remove("ready-glow");
 }
 
 function switchTab(which){
@@ -1016,10 +1101,12 @@ function clearStudentCache(){
 /* ---- first sign-in (or after a teacher approves a reset): choose a password ---- */
 function forcePassword(name){
   $("pwWho").textContent = "Hello " + String(name || "").split(" ")[0] + ", before you start, pick a password only you know.";
+  $("npUser").value = localStorage.getItem("hub_user") || "";
   $("pwModal").hidden = false;
   $("np1").focus();
 }
-on("npGo", "click", async () => {
+on("npForm", "submit", async (e) => {
+  e.preventDefault();
   const a = $("np1").value, b = $("np2").value;
   if (a.length < 12 || a.length > 25){ $("npMsg").textContent = "It must be 12 to 25 characters long."; return; }
   if (a !== b){ $("npMsg").textContent = "The two boxes don't match."; return; }
@@ -1027,9 +1114,10 @@ on("npGo", "click", async () => {
   try{
     const r = await fetch(API + "/api/login", { method:"POST",
       headers:{ "Content-Type":"application/json", Authorization: "Bearer " + localStorage.getItem("hub_token") },
-      body: JSON.stringify({ action:"set-password", newPassword: a }) });
+      body: JSON.stringify({ action:"set-password", newPassword: a, deviceKey: hubDeviceKey() }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not save it.");
+    hubOfferSave($("npForm"));
     /* Choosing a password signs out every other browser, and this one is
        handed the sign-in that still works. */
     if (d.token) localStorage.setItem("hub_token", d.token);
@@ -1073,14 +1161,14 @@ let coverOn = null;
 let rsReset = null;      // { state, words } when their teacher has pressed Reset password
 
 on("forgotBtn", "click", async () => {
-  const u = $("u").value.trim();
+  const u = cleanUsername();
   if (!u){ $("loginErr").textContent = "Type your username first, then press Forgot password?"; return; }
   if (!ready){ $("loginErr").textContent = "Site not connected to its server yet (config.js)."; return; }
   $("loginErr").textContent = "";
   $("forgotBtn").textContent = "Checking…";
   try{
     const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ action:"forgot", username: u }) });
+      body: JSON.stringify({ action:"forgot", username: u, deviceKey: hubDeviceKey() }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not check that.");
     if (!d.exists){
@@ -1093,18 +1181,14 @@ on("forgotBtn", "click", async () => {
     /* Their teacher has already reset it, so there is nothing to ask for.
        Not when a cover lesson is on: the teacher in the room may not know
        the starting password, so that is still offered first. */
-    if (rsReset && (rsReset.state === "waiting" ? !coverOffer(d) : wantedLesson)){ sayReset(); return; }
-    /* Here from a home learning link, so most likely at home. A reset waits
-       for a teacher to approve it within five minutes, and there is no
-       teacher to do that, so it would only run out. Nor is a cover lesson
-       today anything to do with it. The username is still checked first, so
-       a typo is caught before they are sent to their teacher about it. */
-    if (wantedLesson){
-      say("Ask your teacher to reset your password",
-          "Your teacher cannot approve a new password from here. See or email your teacher before your next lesson, " +
-          "and ask them to reset your password for the Lesson Hub.");
-      return;
-    }
+    if (rsReset && rsReset.state === "waiting" && !coverOffer(d)){ sayReset(); return; }
+    /* Their own iPad: they have signed in on it before, so it is them, and
+       they choose a new password with nobody to wait for. Ahead of the cover
+       offer, because this gets them into their own account. */
+    if (d.device){ openReset(true); return; }
+    /* From a home learning link the request is sent the same way, but waits
+       days for a teacher to see it in the console rather than five minutes
+       for one in the room (see rsGo). */
     if (coverOffer(d)) openCover(d.cover);
     else openReset();
   }catch(e){ $("loginErr").textContent = e.message; }
@@ -1121,8 +1205,14 @@ function sayReset(){
   say(rsReset.state === "waiting" ? "Your password has been reset" : "Your reset has run out", rsReset.words,
       () => { $("p").value = ""; $("p").focus(); });
 }
-function openReset(){
-  $("rsWho").textContent = "Signing in as " + rsUser + ". Choose a new password, then your teacher will approve it.";
+let rsDevice = false;     // this is their own iPad, so no teacher is needed
+function openReset(own){
+  rsDevice = !!own;
+  $("rsWho").textContent = rsDevice
+    ? "Choose a new password."
+    : "Your teacher needs to approve your new password. You must email or see your teacher so they know it was you.";
+  $("rsGo").textContent = rsDevice ? "Save my new password" : "Update password";
+  $("rsUserBox").value = rsUser;
   $("rsStep1").hidden = false; $("rsStep2").hidden = true;
   $("rsMsg").textContent = ""; $("rp1").value = ""; $("rp2").value = "";
   $("resetModal").hidden = false;
@@ -1184,19 +1274,38 @@ function stopReset(){
   clearInterval(rsPoll); rsPoll = null;
   $("resetModal").hidden = true;
 }
-on("rsGo", "click", async () => {
+on("rsStep1", "submit", async (e) => {
+  e.preventDefault();
   const a = $("rp1").value, b = $("rp2").value;
   if (a.length < 12 || a.length > 25){ $("rsMsg").textContent = "It must be 12 to 25 characters long."; return; }
   if (a !== b){ $("rsMsg").textContent = "The two boxes don't match."; return; }
+  if (rsDevice) return deviceReset(a);
   const busy = hubMotion.busy($("rsGo"), "Sending to your teacher");
   $("rsMsg").textContent = "";
   try{
     const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ action:"reset-request", username: rsUser, newPassword: a }) });
+      body: JSON.stringify({ action:"reset-request", username: rsUser, newPassword: a, home: !!wantedLesson }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not send it.");
     rsTicket = d.ticket;
     busy.reset();
+    /* From home nobody is going to approve it while they watch, so nothing
+       counts down. The ticket is kept on this device, and coming back to the
+       page asks once what happened (checkHomeReset). */
+    if (d.days){
+      localStorage.setItem("hub_reset_wait", JSON.stringify({ user: rsUser, ticket: rsTicket }));
+      $("resetModal").hidden = true;
+      say("Sent to your teacher",
+          "Your teacher needs to approve your password reset before you can continue. You must email or see your teacher so they know it was you, or it may not be approved.");
+      /* say() only takes plain text, so the line saying what to do next is
+         added after it: on a line of its own and bold, so it is what is read. */
+      const later = document.createElement("strong");
+      later.style.display = "block";
+      later.style.marginTop = "0.6em";
+      later.textContent = "Try again later on today or tomorrow when your teacher will likely have approved your password reset.";
+      $("sayText").appendChild(later);
+      return;
+    }
     $("rsStep1").hidden = true; $("rsStep2").hidden = false;
     hubMotion.arrive($("rsStep2"));
     rsDeadline = Date.now() + 5*60*1000;
@@ -1204,6 +1313,27 @@ on("rsGo", "click", async () => {
     rsPoll = setInterval(pollReset, 5000);
   }catch(e){ busy.fail(); $("rsMsg").textContent = e.message; }
 });
+/* The server checks the key again: the answer to Forgot password is only a
+   hint about which form to show. If it now says no (the key was cleared from
+   their account, say), they are moved on to asking their teacher. */
+async function deviceReset(pw){
+  const busy = hubMotion.busy($("rsGo"), "Saving");
+  $("rsMsg").textContent = "";
+  try{
+    const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ action:"device-reset", username: rsUser, newPassword: pw, deviceKey: hubDeviceKey() }) });
+    const d = await r.json();
+    /* Turned down: they are only asked to try again, and the next press
+       quietly goes to their teacher instead, with what they typed kept. */
+    if (r.status === 403){ busy.reset(); rsDevice = false; $("rsMsg").textContent = "That did not work. Please try again."; return; }
+    if (!r.ok) throw new Error(d.error || "Could not save it.");
+    hubOfferSave($("rsStep1"));
+    await busy.done("Saved");
+    $("resetModal").hidden = true;
+    $("rp1").value = $("rp2").value = "";
+    signedInByReset(d);
+  }catch(e){ busy.fail(); $("rsMsg").textContent = e.message === "Failed to fetch" ? "Could not reach the server. Try again in a moment." : e.message; }
+}
 function tickCountdown(){
   const left = Math.max(0, Math.ceil((rsDeadline - Date.now())/1000));
   const m = Math.floor(left/60), sec = String(left%60).padStart(2,"0");
@@ -1218,19 +1348,11 @@ async function pollReset(){
   }
   try{
     const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ action:"reset-status", username: rsUser, ticket: rsTicket }) });
+      body: JSON.stringify({ action:"reset-status", username: rsUser, ticket: rsTicket, deviceKey: hubDeviceKey() }) });
     const d = await r.json();
     if (d.status === "approved"){
       stopReset();
-      localStorage.removeItem("hub_must_set");
-      if (localStorage.getItem("hub_user") !== rsUser.toLowerCase()) clearStudentCache();
-      localStorage.setItem("hub_user", rsUser.toLowerCase());
-      forgetEverything();          // never inherit the last student's data
-    localStorage.setItem("hub_token", d.token);
-      localStorage.setItem("hub_name", d.name);
-      localStorage.setItem("hub_group", d.group || "");
-      renderAuth();
-      loadLessons();
+      signedInByReset(d);
     } else if (d.status === "denied"){
       stopReset();
       say("Not approved", "Your teacher did not approve this password change. Ask them why, then try again.");
@@ -1240,6 +1362,50 @@ async function pollReset(){
     }
   }catch(e){ /* a blip: keep polling until the deadline */ }
 }
+
+function signedInByReset(d){
+  localStorage.removeItem("hub_must_set");
+  localStorage.removeItem("hub_reset_wait");
+  if (localStorage.getItem("hub_user") !== rsUser.toLowerCase()) clearStudentCache();
+  localStorage.setItem("hub_user", rsUser.toLowerCase());
+  forgetEverything();          // never inherit the last student's data
+  localStorage.setItem("hub_token", d.token);
+  localStorage.setItem("hub_name", d.name);
+  localStorage.setItem("hub_group", d.group || "");
+  renderAuth();
+  if (!openWantedLesson()) loadLessons();
+}
+/* A request sent from home, asked about once each time the sign-in page is
+   shown on the device it was sent from. This is how the student hears back:
+   there is no email or message service to tell them any other way. */
+async function checkHomeReset(){
+  let wait = null;
+  try{ wait = JSON.parse(localStorage.getItem("hub_reset_wait") || "null"); }catch(e){}
+  if (!wait || !wait.ticket || !ready || OFFLINE) return;
+  if (sessionLasting() && !mustSetPassword()) return;
+  try{
+    const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ action:"reset-status", username: wait.user, ticket: wait.ticket, deviceKey: hubDeviceKey() }) });
+    const d = await r.json();
+    if (!r.ok) return;
+    if (d.status === "waiting"){
+      if (!$("u").value) $("u").value = wait.user;
+      $("loginErr").textContent = "You asked for a new password. Your teacher has not approved it yet.";
+      return;
+    }
+    localStorage.removeItem("hub_reset_wait");
+    if (d.status === "approved"){
+      rsUser = wait.user;
+      signedInByReset(d);
+      say("Your new password is ready", "Your teacher approved it, so you are signed in. Use your new password next time.");
+    } else if (d.status === "denied"){
+      say("Not approved", "Your teacher did not approve your password change. Ask them about it in your next lesson.");
+    } else {
+      say("Your request ran out", "Your teacher did not get to it in time. Press Forgot password to ask again.");
+    }
+  }catch(e){ /* asked again next time the page is opened */ }
+}
+checkHomeReset();
 
 async function loadResults(force){
   if (resultsLoaded && !force) return;
@@ -1312,6 +1478,9 @@ function paintResults(box, d, fb){
     const waiting = entries.find(e => e.c.assessment && !e.r);
     latest = waiting ? (waiting.c.unit || "") : names[0];
   }
+  /* One open to sit now beats anything that has come back. */
+  const toSit = entries.find(e => readyToSit(e.c, e.r, e.f));
+  if (toSit) latest = toSit.c.unit || "";
 
   names.forEach(unit => {
     const holder = el("div","pastunit");
@@ -1358,6 +1527,7 @@ function resultCard(e){
     sub.textContent = feedbackIn ? date(f.updated_at || (r && r.updated_at))
       : doneLessons.has(id) ? "Handed in. Your teacher will give you feedback." : "Ready to start";
     if (!feedbackIn) card.classList.add("waiting");
+    if (!feedbackIn && readyToSit(e.c, null)) card.classList.add("ready-glow");
   } else if (r){
     if (r.grade){
       sc.textContent = r.grade; sc.classList.add("sc-grade");
@@ -1373,6 +1543,7 @@ function resultCard(e){
     card.classList.add("waiting");
     sc.classList.add("sc-star"); sc.textContent = doneLessons.has(id) ? "✓" : "▶";
     sub.textContent = doneLessons.has(id) ? "Handed in. Your teacher will mark it." : "Ready to start";
+    if (readyToSit(e.c, r)) card.classList.add("ready-glow");
   }
   if (e.c.assessment){
     const kind = el("span","badge"); kind.textContent = e.c.practical ? "Practical" : "Assessment";
@@ -1392,9 +1563,16 @@ function resultCard(e){
     p.appendChild(document.createTextNode(text));
     st.appendChild(p);
   };
-  line("Strength", "s", strength);
-  line("Target", "t", target);
-  line("Comment", "c", f.comment || "");
+  if (feedbackUnread(e.f)){
+    /* Not read yet: the card says where to read it instead of saying it. */
+    card.classList.add("fb-unread");
+    st.appendChild(el("span","st-line st-open","Your teacher has given you feedback. Click here to read it."));
+    if (e.c.assessment && feedbackStillNew(e.c, e.f)) card.classList.add("ready-glow");
+  } else {
+    line("Strength", "s", strength);
+    line("Target", "t", target);
+    line("Comment", "c", f.comment || "");
+  }
   card.appendChild(sc); card.appendChild(body); card.appendChild(st);
   return card;
 }
@@ -1426,6 +1604,7 @@ async function fetchResults(){
     const fb = await fbComing;
     resultsLoaded = true;
     myResults = { results: d.results || [], feedback: (fb && fb.feedback) || [] };
+    markAssessmentsTab();
     paintResults(box, d, (fb && fb.feedback) || []);
 
   }catch(e){ box.innerHTML = '<p class="hint">' + e.message + '</p>'; }

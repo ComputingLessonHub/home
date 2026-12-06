@@ -82,6 +82,10 @@
   };
 
   /* rows: an array of arrays. Numbers become numbers, everything else text. */
+  /* The same writer for a plain zip of text files: the console's download
+     of a unit's lesson files uses it. Only the type differs. */
+  window.makeZip = (files) => new Blob([zip(files)], { type:"application/zip" });
+
   window.makeXlsx = function(rows, sheetName){
     const body = rows.map((row, r) => {
       const cells = row.map((v, c) => {
@@ -269,5 +273,20 @@
       rows.push(cells);
     });
     return rows;
+  };
+
+  /* Every file in a zip as text, { "name.json": "..." }, for Update from
+     files in the console, which takes back the zip a unit's download
+     button makes. The same reader as the spreadsheet, so there is one. */
+  window.readZipText = async function(file){
+    let files;
+    try{ files = readZip(await file.arrayBuffer()); }
+    catch(e){ throw new Error(file.name + " is not a zip file that can be opened."); }
+    const out = {};
+    for (const name of Object.keys(files)){
+      if (/\/$/.test(name)) continue;               // a folder, not a file
+      out[name] = await unpack(files[name]);
+    }
+    return out;
   };
 })();
