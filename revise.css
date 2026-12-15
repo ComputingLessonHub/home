@@ -1,0 +1,152 @@
+/* Revision notes: revise.html, and the unit cards on the Revision tab of
+   index.html. A file of its own so nothing here lands at the end of
+   style.css and beats the phone rules in the middle of it. Every selector
+   starts rvn- so none of it can reach anything else. */
+
+/* ---------- the unit cards on the Revision tab ---------- */
+.rvn-year + .rvn-year{margin-top:22px}
+.rvn-year > h4{margin:0 0 10px; font-size:var(--text-sm); color:var(--muted); font-weight:700; letter-spacing:.04em; text-transform:uppercase}
+.rvn-units{display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:14px}
+.rvn-unit{
+  display:flex; flex-direction:column; text-decoration:none; color:var(--text);
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-lg); overflow:hidden;
+  transition:transform .15s, box-shadow .15s, border-color .15s;
+}
+.rvn-unit:hover, .rvn-unit:focus-visible{transform:translateY(-2px); border-color:var(--tint); box-shadow:0 6px 18px rgba(0,0,0,.12); outline:none}
+.rvn-unit-art{background:linear-gradient(135deg, var(--tint), color-mix(in srgb, var(--tint) 55%, #000)); padding:14px 18px 8px; display:flex; justify-content:center}
+.rvn-unit-art svg{width:100%; max-width:170px; height:auto; display:block}
+.rvn-unit-words{padding:12px 14px 14px; display:flex; flex-direction:column; gap:3px}
+.rvn-unit-words b{font-family:var(--display); font-size:var(--text-md)}
+.rvn-unit-code{color:var(--tint); font-weight:800; margin-right:4px}
+.rvn-unit-words span{color:var(--muted); font-size:var(--text-sm)}
+
+/* ---------- revise.html ---------- */
+.rvn-page{max-width:960px; margin:0 auto; padding:18px 18px 48px; padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.rvn-crumbs{display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:var(--text-sm); color:var(--muted); margin:0 0 12px}
+.rvn-crumbs a{color:var(--muted)}
+.rvn-crumbs a:hover{color:var(--text)}
+.rvn-now{color:var(--text); font-weight:600}
+
+.rvn-hero{
+  --tint:#3a86ff;
+  display:flex; align-items:center; justify-content:space-between; gap:20px;
+  padding:26px 28px; border-radius:var(--rad-lg); color:#fff;
+  background:linear-gradient(135deg, var(--tint), color-mix(in srgb, var(--tint) 50%, #000));
+}
+.rvn-kicker{margin:0 0 6px; font-size:var(--text-xs); font-weight:800; letter-spacing:.08em; text-transform:uppercase; opacity:.85}
+.rvn-title{margin:0; font-family:var(--display); font-size:var(--text-4xl); line-height:1.1}
+.rvn-hero-side{display:flex; align-items:center; gap:14px; flex:0 0 auto}
+.rvn-art svg{width:150px; height:auto; display:block}
+.rvn-stat{display:flex; flex-direction:column; gap:2px; background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.25); border-radius:var(--rad-md); padding:10px 14px; min-width:120px}
+.rvn-stat-label{font-size:var(--text-2xs); font-weight:800; letter-spacing:.08em; text-transform:uppercase; opacity:.85}
+.rvn-stat b{font-family:var(--display); font-size:var(--text-2xl)}
+.rvn-stat-sub{font-size:var(--text-xs); opacity:.85}
+
+.rvn-bar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:18px 0}
+.rvn-bar .hint{margin:0}
+.rvn-ko{display:inline-flex; align-items:center; gap:8px; text-decoration:none}
+.rvn-page > .rvn-ko{margin-top:16px}
+
+.rvn-sections{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:14px}
+.rvn-section{
+  display:flex; flex-direction:column; gap:6px; height:100%; box-sizing:border-box;
+  padding:16px 18px; text-decoration:none; color:var(--text);
+  background:var(--panel); border:1px solid var(--line); border-top:4px solid var(--tint); border-radius:var(--rad-md);
+  transition:transform .15s, box-shadow .15s;
+}
+.rvn-section:hover, .rvn-section:focus-visible{transform:translateY(-2px); box-shadow:0 6px 18px rgba(0,0,0,.12); outline:none}
+.rvn-section-num{font-size:var(--text-xs); font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--tint)}
+.rvn-section-title{font-family:var(--display); font-size:var(--text-lg)}
+.rvn-peek{margin:2px 0 0; padding-left:18px; color:var(--muted); font-size:var(--text-sm); flex:1 1 auto}
+.rvn-peek li{margin:2px 0}
+.rvn-more{list-style:none; margin-left:-18px}
+.rvn-section-foot{display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:var(--text-sm); color:var(--muted)}
+.rvn-go{color:var(--tint); font-weight:700}
+
+.rvn-contents{margin:18px 0; padding:14px 18px; background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-md)}
+.rvn-contents h2{margin:0 0 8px; font-size:var(--text-md)}
+.rvn-contents ol{margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:8px; counter-reset:rv}
+.rvn-contents li{counter-increment:rv}
+.rvn-contents .rvn-jump{display:inline-block; padding:5px 12px; border:1px solid var(--line-2); border-radius:var(--rad-pill); color:var(--text); text-decoration:none; font-size:var(--text-sm)}
+.rvn-contents .rvn-jump::before{content:counter(rv) ". "; font-weight:800; color:var(--muted)}
+.rvn-contents .rvn-jump:hover{border-color:var(--amber)}
+
+.rvn-note{margin:18px 0; padding:20px 24px; background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-md); scroll-margin-top:16px}
+.rvn-note > h2{margin:0 0 12px; font-family:var(--display); font-size:var(--text-xl)}
+.rvn-body{line-height:1.6}
+.rvn-body p{margin:0 0 10px}
+.rvn-body ul, .rvn-body ol{margin:0 0 10px; padding-left:22px}
+.rvn-body li{margin:3px 0}
+.rvn-body code{font-family:var(--mono); font-size:.92em; background:var(--panel-2); border:1px solid var(--line); border-radius:5px; padding:1px 5px; white-space:pre-wrap}
+.rvn-body .rn-code{
+  font-family:var(--mono); font-size:var(--text-sm); line-height:1.5; margin:10px 0;
+  background:var(--code-bg); color:var(--code-fg); padding:12px 14px; border-radius:var(--rad-sm); overflow-x:auto; white-space:pre;
+}
+.rvn-body .rn-out{position:relative; margin:-4px 0 12px; padding:22px 14px 10px; border:1px dashed var(--line-2); border-radius:var(--rad-sm); background:#fff; color:#111}
+.rvn-body .rn-out.rn-term{background:var(--code-bg); color:var(--code-fg); font-family:var(--mono); font-size:var(--text-sm); margin-top:0; border-style:solid}
+.rvn-body .rn-out > *:last-child{margin-bottom:0}
+.rvn-body .rn-out-label{position:absolute; top:4px; left:10px; font-family:var(--body, inherit); font-size:var(--text-2xs); font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#888}
+.rvn-body .rn-two{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+.rvn-body .rn-eg{margin:10px 0; padding:10px 14px; border-left:4px solid var(--mint); background:var(--mint-dim); border-radius:0 var(--rad-sm) var(--rad-sm) 0}
+.rvn-body .rn-tip{margin:10px 0; padding:10px 14px; border-left:4px solid var(--amber); background:var(--panel-2); border-radius:0 var(--rad-sm) var(--rad-sm) 0}
+.rvn-body .rn-tip::before{content:"Tip: "; font-weight:800}
+.rvn-body .rn-table{border-collapse:collapse; width:100%; margin:10px 0; font-size:var(--text-sm)}
+.rvn-body .rn-table th{text-align:left; background:var(--panel-2); padding:7px 10px; border-bottom:2px solid var(--line-2)}
+.rvn-body .rn-table td{padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top}
+.rvn-body .rn-sheet{border-collapse:collapse; margin:10px 0; font-size:var(--text-sm); background:#fff; color:#111}
+.rvn-body .rn-sheet th{background:#eef1f4; color:#555; font-weight:600; padding:4px 10px; border:1px solid #ccd3da}
+.rvn-body .rn-sheet td{padding:4px 12px; border:1px solid #d7dde3; min-width:60px}
+.rvn-body .rn-sheet td.hl{outline:3px solid #2a9d8f; outline-offset:-2px}
+.rvn-body .rn-fig{margin:12px 0; text-align:center}
+.rvn-body .rn-fig img{max-width:100%; max-height:320px; height:auto; border-radius:var(--rad-sm); background:#fff}
+.rvn-body .rn-fig figcaption{font-size:var(--text-sm); color:var(--muted); margin-top:4px}
+
+.rvn-next{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:24px}
+.rvn-step{display:flex; flex-direction:column; gap:3px; padding:14px 18px; background:var(--panel); border:1px solid var(--line); border-radius:var(--rad-md); text-decoration:none; color:var(--text)}
+.rvn-step span{font-size:var(--text-sm); color:var(--muted)}
+.rvn-step b{font-family:var(--display)}
+.rvn-step.next{text-align:right}
+.rvn-step:hover{border-color:var(--amber)}
+
+/* A phone: the band stacks, its drawing goes, and two-up blocks go one-up. */
+@media (max-width:700px){
+  .rvn-page{padding:12px 12px 40px}
+  .rvn-hero{flex-direction:column; align-items:flex-start; padding:20px}
+  .rvn-title{font-size:var(--text-3xl)}
+  .rvn-art{display:none}
+  .rvn-note{padding:16px}
+  .rvn-body .rn-two, .rvn-next{grid-template-columns:1fr}
+  .rvn-body .rn-table{display:block; overflow-x:auto}
+}
+
+/* ---- The Revision tab: three ways in ---- */
+.rev-choose{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:6px}
+.rev-big{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center;
+  min-height:210px; padding:24px 18px; border-radius:var(--rad-lg, 16px); border:1px solid var(--line);
+  background:var(--panel); color:inherit; text-decoration:none; font:inherit; cursor:pointer;
+  transition:transform .15s, box-shadow .15s, border-color .15s}
+.rev-big:hover{transform:translateY(-2px); border-color:var(--amber); box-shadow:0 8px 22px rgba(0,0,0,.08)}
+.rev-big:focus-visible{outline:3px solid var(--amber); outline-offset:3px}
+.rev-big b{font-family:var(--display); font-size:1.3rem}
+.rev-big > span:last-child{color:var(--muted); font-size:.92rem; max-width:30ch}
+.rev-big-icon{display:grid; place-items:center; width:78px; height:78px; border-radius:50%;
+  background:color-mix(in srgb, var(--amber) 16%, transparent); color:var(--amber); margin-bottom:4px}
+#revMineBtn .rev-big-icon{background:color-mix(in srgb, var(--mint) 18%, transparent); color:var(--mint)}
+/* Practice: quieter, one row across the bottom, a dashed edge */
+.rev-big.rev-small{grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; gap:4px 12px; min-height:0; padding:14px 18px;
+  border:2px dashed var(--line); background:transparent}
+.rev-big.rev-small:hover{transform:none; box-shadow:none; border-color:var(--muted)}
+.rev-big.rev-small b{font-size:1.05rem}
+.rev-big.rev-small .rev-big-icon{width:44px; height:44px; margin:0; background:color-mix(in srgb, var(--muted) 14%, transparent); color:var(--muted)}
+.rev-back{display:inline-flex; align-items:center; gap:6px; margin-bottom:10px}
+@media (max-width:600px){
+  .rev-choose{grid-template-columns:1fr; gap:12px}
+  .rev-big{min-height:0; padding:18px 14px}
+  .rev-big-icon{width:60px; height:60px}
+}
+.rvn-yeartabs{width:fit-content}
+/* Contents scroll to their note rather than linking with #, which would
+   change the home page's address, so they are buttons dressed as chips */
+.rvn-contents .rvn-jump{font:inherit; font-size:var(--text-sm); background:none; cursor:pointer; min-height:0}
+.rvn-jump:focus-visible{outline:2px solid var(--amber); outline-offset:2px}
+.rvn-note{scroll-margin-top:72px}

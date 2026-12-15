@@ -6,8 +6,6 @@
                                 optional button such as Undo
      hubUI.icon(name, size)     a fine-line icon as an <svg> string
      hubUI.iconEl(name, size)   the same, as an element
-     hubUI.pref(name)           how the console is laid out; only the side
-                                menu can be changed, by Switch to old view
      hubUI.skeleton(shape, n)   grey shapes to show while something loads
 
    Classic script with no dependencies, so it can be loaded anywhere.
@@ -15,44 +13,13 @@
 (function(){
   "use strict";
 
-  /* ---------- layout choices ----------
+  /* ---------- how the console is laid out ----------
      These began as switches in Settings, each a way of trying a new layout
-     out. The trial is over: the placeholder shapes, the detailed lesson
-     cards and the Home dashboard are simply how the console looks now. The
-     class dashboard was tried and taken out. The side menu
-     is the one choice left, as "Switch to old view", for anybody who wants
-     the console the way it was.
-
-     Kept under a new name, oldView, rather than the trial's sidebar switch,
-     so everybody starts on the new view whatever they had set while trying
-     it out. */
-  const FIXED = {
-    skeletons: true,        // grey shapes while a screen loads
-    richCards: true,        // lesson cards in the hub with more on them
-    homeDash: true          // Home as a dashboard: today's lessons and what needs doing
-  };
-  const NAMES = ["sidebar"].concat(Object.keys(FIXED));
-  function prefs(){ try{ return JSON.parse(localStorage.getItem("hub_prefs") || "{}"); }catch(e){ return {}; } }
-  function oldView(){ return !!(prefs().ui || {}).oldView; }
-  function pref(name){
-    if (name === "sidebar") return !oldView();
-    return !!FIXED[name];
-  }
-  function setOldView(on){
-    const p = prefs();
-    p.ui = p.ui || {};
-    p.ui.oldView = !!on;
-    try{ localStorage.setItem("hub_prefs", JSON.stringify(p)); }catch(e){}
-    paintHtml();
-    try{ window.dispatchEvent(new CustomEvent("hubui", { detail:{ name:"sidebar", on: !on } })); }catch(e){}
-  }
-  /* The ones that are only a matter of styling are put on <html>, so the
-     stylesheet can follow them without anybody redrawing anything. */
-  function paintHtml(){
-    const d = document.documentElement;
-    NAMES.forEach(k => { d.dataset["ui" + k[0].toUpperCase() + k.slice(1)] = pref(k) ? "on" : "off"; });
-  }
-  paintHtml();
+     out, and the last of them, Switch to old view (the console with no side
+     menu), went in 20.4. The placeholder shapes are still asked for by the
+     stylesheet, so <html> says they are on. An oldView left in hub_prefs by
+     a browser that had switched is never read. */
+  document.documentElement.dataset.uiSkeletons = "on";
 
   /* ---------- icons ----------
      Drawn by icons.js, which every page loads before this, so the console,
@@ -151,6 +118,5 @@
      it at once rather than as the page notices it. */
   function swapEmoji(root){ if (window.hubIcons) window.hubIcons.swap(root); }
 
-  window.hubUI = { toast, icon, iconEl, pref, oldView, setOldView,
-                   skeleton, ICONS, swapEmoji };
+  window.hubUI = { toast, icon, iconEl, skeleton, ICONS, swapEmoji };
 })();

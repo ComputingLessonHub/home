@@ -122,7 +122,11 @@ window.addEventListener("message", (e) => {
        that will have the task if it has only just been added. */
     if (shown) sendIn(e.data);
     if (coming) focusLater = e.data;
-  } else if (e.data.hubPick && fromShown && window.parent !== window){
+  } else if (e.data.hubUnpickDown && fromAbove){
+    if (shown) sendIn(e.data);
+  } else if ((e.data.hubPick || e.data.hubUnpick || e.data.hubEdit || e.data.hubEditDone || e.data.hubAdd ||
+              e.data.hubPageEdit || e.data.hubPagePick || e.data.hubPageAdd || e.data.hubPageShown !== undefined)
+             && fromShown && window.parent !== window){
     /* A task clicked in the preview, passed up to be opened in the builder. */
     try{ window.parent.postMessage(e.data, location.origin); }catch(err){}
   }

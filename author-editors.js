@@ -97,6 +97,7 @@ function editorKit(b, body, ctx){
     if (!row || !row.classList.contains("optrow")) row = add(el("div","optrow"));
     const btn = el("button","optlink","+ " + name);
     btn.type = "button";
+    btn.dataset.key = key;   // the new layout hides it with its field
     btn.addEventListener("click", () => {
       reveal(b, key);
       focusField(redraw(), key);
@@ -216,6 +217,7 @@ function editorKit(b, body, ctx){
   function listField(label, key, help, onChange, rich){
     const changed = () => { if (onChange) onChange(); };
     const w = el("div","bfield");
+    w.dataset.key = key;
     w.appendChild(el("label","", label));
     b[key].forEach((val, k) => {
       const row = el("div","brow");
@@ -389,6 +391,12 @@ const TASK_ICONS = {
   label:     '<path d="M3 12V4h8l10 10-7 7z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   hotspot:   '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="14" cy="11" r="3.5"/><path d="M14 11h.01M7 16l2.5-2.5"/>',
   pick:      '<rect x="3" y="4" width="8" height="12" rx="1.5"/><rect x="13" y="4" width="8" height="12" rx="1.5"/><circle cx="17" cy="19.5" r="1.5"/><circle cx="7" cy="19.5" r="1.5"/>',
+  wordsearch: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 8h10M7 12.5l7 4.5"/>',
+  crossword: '<path d="M3.5 9.5h17v5h-17zM9.5 3.5h5v17h-5z"/>',
+  trace:     '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M10 4v16M15.5 4v16"/>',
+  logic:     '<path d="M4 6h5a6 6 0 0 1 0 12H4z"/><path d="M15 12h5M1.5 9H4M1.5 15H4"/>',
+  hangman:   '<path d="M4 20h8M7 20V4h8v3"/><circle cx="15" cy="10" r="2.5"/><path d="M15 12.5V17"/>',
+  noughts:   '<path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
   boardgame: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>',
   swipe:     '<rect x="6" y="4" width="11" height="15" rx="2" transform="rotate(10 12 12)"/><path d="M3 20h5M16 20h5"/>',
   quest:     '<path d="M3 20c4-6 14-6 18 0"/><path d="M12 15V4l6 3-6 3"/>',
@@ -437,36 +445,39 @@ function taskIcon(kind){
   return span;
 }
 
-/* Every way of adding a task, in one pop-up. For a KS4 or KS5 lesson the
-   tasks already written in the task builder come first, those for the
-   lesson's own point at the top, with one button across to the ordinary
-   kinds of task for anything the bank has nothing for. Anywhere else it is
-   the kinds of task straight away. Either way it is a grid of three across
+/* How each kind of task is told apart in the Add a task pop-up: a hue for
+   its icons and dot, and a line on what the kinds in it are for. Looked up
+   by the palette's own heading, so a group added later still shows, in
+   the plain grey every group had before. */
+const TP_GROUP_LOOK = {
+  "Copied":                 { hue: 28,  say: "A task copied from another lesson." },
+  "Reading and writing":    { hue: 215, say: "Something to read, or something for them to write." },
+  "Checking understanding": { hue: 152, say: "Marked for them on the page as they go." },
+  "Questions":              { hue: 152, say: "The kinds of question an assessment can ask." },
+  "Exam":                   { hue: 235, say: "Exam questions marked against a scheme, and groups of them." },
+  "Games":                  { hue: 330, say: "Questions played as a game." },
+  "Media":                  { hue: 265, say: "Pictures, video and other pages shown in the lesson." },
+  "Notes and making":       { hue: 40,  say: "Drawing, notes, mind maps and posters." },
+  "Coding":                 { hue: 190, say: "Python, web pages and Scratch." },
+  "Cybersecurity":          { hue: 0,   say: "Passwords and ciphers." },
+  "Binary":                 { hue: 95,  say: "Converting and adding in binary." },
+  "Binary and logic":       { hue: 95,  say: "Binary, and circuits built from logic gates." },
+  "Extra":                  { hue: 300, say: "Choices, extension tasks and groups of tasks." },
+  "Handing work in":        { hue: 20,  say: "Files, links and documents they hand in." }
+};
+
+/* Every way of adding a task, in one pop-up: a grid of three across
    with a search box over it. Picking one puts it at `at` in arr, or at the
    end; with no arr at all (a lesson with no pages yet) it goes where
    addBlock would put it, which makes the first page. */
 function openTaskPicker(arr, inside, at){
   const groups = pickableGroups(inside, arr);
-  const bankOK = !!specLevel() && !OFFLINE && !bankOpen && !respEditing;
-  let mode = bankOK ? "bank" : "types";
-  let everything = false;          // the rest of the bank has been asked for
   const where = at === undefined ? -1 : at;
 
-  const placeBank = (t) => {
-    closeModal();
-    if (!arr){
-      if (t.kind === "group") bankGroupAdd(t, null, -1);
-      else addBlock(bankCopy(t));
-      return;
-    }
-    newBank = t; newTask = null; dragFrom = null;
-    dropInto(arr, where);
-    newBank = null;
-  };
   const placeKind = (kind) => {
     closeModal();
     if (!arr){ addBlock(newBlock(kind)); return; }
-    newTask = kind; newBank = null; dragFrom = null;
+    newTask = kind; dragFrom = null;
     dropInto(arr, where);
     newTask = null;
   };
@@ -476,24 +487,21 @@ function openTaskPicker(arr, inside, at){
     const head = el("div","tp-top");
     const h = el("h2","", "");
     head.appendChild(h);
-    const swap = el("button","btn-ghost bmini2 tp-swap","");
-    swap.type = "button";
-    swap.hidden = !bankOK;
-    swap.addEventListener("click", () => {
-      mode = mode === "bank" ? "types" : "bank";
-      find.value = "";
-      paint();
-      find.focus();
-    });
-    head.appendChild(swap);
     box.appendChild(head);
 
     const find = el("input","tp-find");
     find.type = "search";
     find.setAttribute("aria-label", "Search");
     box.appendChild(find);
+    /* The categories down the side, each a jump to its own part of the list,
+       so ten of them read as ten rather than as one long scroll of boxes
+       that all look alike. */
+    const main = el("div","tp-main");
+    const rail = el("nav","tp-rail");
+    rail.setAttribute("aria-label", "Kinds of task");
     const bodyEl = el("div","tp-body");
-    box.appendChild(bodyEl);
+    main.appendChild(rail); main.appendChild(bodyEl);
+    box.appendChild(main);
 
     let tiles = [];                 // [{ btn, words, pick }]
     const tile = (kind, title, note, pick) => {
@@ -510,100 +518,90 @@ function openTaskPicker(arr, inside, at){
     };
     const grid = () => el("div","tp-grid");
 
-    function bankTile(t){
-      const inside = t.kind === "group" ? bankGroupSize(t, bankKnown()) : 0;
-      const note = [t.kind === "group" ? "Group of " + inside + " task" + (inside === 1 ? "" : "s")
-                                       : (LABEL[t.kind] || t.kind),
-                    specLabel(t.point),
-                    t.marks ? t.marks + (t.marks === 1 ? " mark" : " marks") : ""]
-                   .filter(Boolean).join("  ·  ");
-      return tile(t.kind === "group" ? "group" : t.kind,
-                  t.title || (t.kind === "group" ? "Untitled group" : "Untitled task"),
-                  note, () => placeBank(t));
+    /* A section: its heading, a line on what it is for, its tiles, and its
+       place in the rail. The colour is carried by the icons, so the kind of
+       task can be told from across the list before its name is read. */
+    function section(name, fill){
+      const look = TP_GROUP_LOOK[name] || {};
+      const part = el("section","tp-part");
+      if (look.hue != null) part.style.setProperty("--tp-hue", look.hue);
+      part.appendChild(el("h3","tp-head", name));
+      if (look.say) part.appendChild(el("p","tp-say", look.say));
+      const g = grid();
+      fill(g);
+      part.appendChild(g);
+      bodyEl.appendChild(part);
+      const jump = el("button","tp-jump");
+      jump.type = "button";
+      if (look.hue != null) jump.style.setProperty("--tp-hue", look.hue);
+      jump.appendChild(el("span","tp-dot"));
+      jump.appendChild(el("span","tp-jname", name));
+      jump.appendChild(el("span","tp-count", String(g.children.length)));
+      jump.addEventListener("click", () => {
+        /* instant: every school machine asks for reduced motion */
+        if (bodyEl.scrollHeight > bodyEl.clientHeight) bodyEl.scrollTop = part.offsetTop;   // .tp-body is the offset parent
+        /* on a phone the list does not scroll by itself; the pop-up does */
+        else part.scrollIntoView({ block: "start" });
+        lightRail(part);
+      });
+      part.__jump = jump;
+      rail.appendChild(jump);
     }
-
-    function paintBank(){
-      const point = lesson.point || "";
-      if (point){
-        const pt = specPointOf(point);
-        bodyEl.appendChild(el("h3","tp-head", pt ? "For " + pt.code + " " + pt.title : "For this lesson"));
-        if (pointTasksFor !== point){
-          bodyEl.appendChild(el("p","hint","Loading…"));
-          loadPointTasks(point).then(() => { if (!$("mBack").hidden) paint(); });
-          return;
-        }
-        const mine = bankTopLevel(pointTasks);
-        if (!mine.length) bodyEl.appendChild(el("p","hint","No tasks written for this point yet."));
-        else { const g = grid(); mine.forEach(t => g.appendChild(bankTile(t))); bodyEl.appendChild(g); }
-      }
-      /* Without a point there is nothing to narrow it to, so it is the bank. */
-      if (!everything && point){
-        const more = el("button","btn-ghost bmini2 tp-more","Show every task in the bank");
-        more.type = "button";
-        more.addEventListener("click", () => { everything = true; paint(); });
-        bodyEl.appendChild(more);
-        return;
-      }
-      bodyEl.appendChild(el("h3","tp-head", point ? "Everything else in the bank" : "The task bank"));
-      palFind = { component:0, strand:"", point:"" };
-      const key = "0||";
-      if (palAllFor !== key){
-        bodyEl.appendChild(el("p","hint","Loading…"));
-        loadAllTasks(key).then(() => { if (!$("mBack").hidden) paint(); });
-        return;
-      }
-      const rest = bankTopLevel(palAllTasks).filter(t => !pointTasks.some(p => p.id === t.id));
-      if (!rest.length){ bodyEl.appendChild(el("p","hint","Nothing else in the bank yet.")); return; }
-      const g = grid(); rest.forEach(t => g.appendChild(bankTile(t))); bodyEl.appendChild(g);
-      if (palAllCapped) bodyEl.appendChild(el("p","hint","The first 150 tasks. Search to find others, or use the Task builder."));
-    }
-
-    /* One grid per category, each under its own name, so the kinds of task
-       are still grouped the way the palette grouped them. */
     function paintTypes(){
       groups.forEach(gr => {
         const kinds = gr.kinds.filter(item => item.kind);
         if (!kinds.length) return;
-        bodyEl.appendChild(el("h3","tp-head", gr.name));
-        const g = grid();
-        kinds.forEach(item => g.appendChild(tile(item.kind, item.label, item.note, () => placeKind(item.kind))));
-        bodyEl.appendChild(g);
+        section(gr.name, g => kinds.forEach(item =>
+          g.appendChild(tile(item.kind, item.label, item.note, () => placeKind(item.kind)))));
       });
     }
+    /* the category being looked at, lit in the rail */
+    function lightRail(only){
+      const parts = Array.from(bodyEl.querySelectorAll(".tp-part:not([hidden])"));
+      let on = only;
+      if (!on){
+        const top = bodyEl.scrollTop + 8;
+        on = parts.filter(p => p.offsetTop <= top).pop() || parts[0];
+        /* at the very bottom, the last ones can never reach the top */
+        if (bodyEl.scrollHeight > bodyEl.clientHeight + 2 &&
+            bodyEl.scrollTop + bodyEl.clientHeight >= bodyEl.scrollHeight - 2) on = parts[parts.length - 1];
+      }
+      rail.querySelectorAll(".tp-jump").forEach(j => j.classList.toggle("on", !!on && j === on.__jump));
+    }
+    bodyEl.addEventListener("scroll", () => lightRail());
 
     const none = el("p","hint tp-none","Nothing matches that.");
     function filter(){
       const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
       tiles.forEach(x => { x.btn.hidden = !words.every(w => x.words.includes(w)); });
-      bodyEl.querySelectorAll(".tp-grid").forEach(g => {
-        const any = Array.from(g.children).some(c => !c.hidden);
-        g.hidden = !any;
-        const title = g.previousElementSibling;
-        if (title && title.classList.contains("tp-head")) title.hidden = !any && words.length > 0;
+      bodyEl.querySelectorAll(".tp-part").forEach(part => {
+        const shown = Array.from(part.querySelectorAll(".tp-item")).filter(t => !t.hidden).length;
+        part.hidden = !shown;
+        if (part.__jump){
+          part.__jump.hidden = !shown;
+          part.__jump.querySelector(".tp-count").textContent = String(shown);
+        }
       });
+      lightRail();
       none.hidden = !words.length || tiles.some(x => !x.btn.hidden);
     }
     /* Something copied from another lesson goes first, whichever list is up. */
     function paintClip(){
       const c = clipGet();
       if (!c || c.what !== "task" || !c.block) return;
-      bodyEl.appendChild(el("h3","tp-head","Copied"));
-      const g = grid();
       const name = (LABEL[c.block.type] || c.block.type);
       const said = taskSummary(c.block);
-      g.appendChild(tile("paste", "Paste: " + name, (said ? said + "  \u00B7  " : "") + (c.from ? "from " + c.from : ""),
-        () => { closeModal(); clipPasteTask(arr, at === undefined ? -1 : at); }));
-      bodyEl.appendChild(g);
+      section("Copied", g => g.appendChild(tile("paste", "Paste: " + name, (said ? said + "  \u00B7  " : "") + (c.from ? "from " + c.from : ""),
+        () => { closeModal(); clipPasteTask(arr, at === undefined ? -1 : at); })));
     }
     function paint(){
       tiles = [];
       bodyEl.innerHTML = "";
+      rail.innerHTML = "";
       paintClip();
-      h.textContent = mode === "bank" ? "Add a pre-made task" : "Add a custom task";
-      swap.textContent = mode === "bank" ? "Custom task types →" : "← Pre-made tasks";
-      find.placeholder = mode === "bank" ? "Search the pre-made tasks…"
-                                         : "Search: quiz, Python, picture…";
-      if (mode === "bank") paintBank(); else paintTypes();
+      h.textContent = "Add a task";
+      find.placeholder = "Search: quiz, Python, picture…";
+      paintTypes();
       bodyEl.appendChild(none);
       filter();
     }
@@ -619,7 +617,7 @@ function openTaskPicker(arr, inside, at){
   });
 }
 
-/* The page's two switches, as a toggle row for a page in the task bank. */
+/* The page's two switches, as a toggle row. */
 function pageToggles(toggleRow){
   toggleRow([["taskbar","Task bar", true],
              ["extension","Extension page", false]], "This page", PAGE_SWITCH_HELP);
@@ -1095,6 +1093,54 @@ EDITORS.web = function(b, k){
   modelField(b, k);
 };
 
+/* Step by step instructions beside a coding task (steps.js on the lesson
+   page). One box per step for what to do, an optional one for the code that
+   step adds, and an optional tip. Kept short on purpose: a step that needs
+   three sentences is two steps. */
+function stepsField(b, k, what){
+  const { add, redraw } = k;
+  if (!Array.isArray(b.steps)) b.steps = [];
+  const w = el("div","bfield steps-edit");
+  w.dataset.key = "steps";
+  w.appendChild(el("label","", "Step by step (optional)"));
+  w.appendChild(el("p","bhelp", b.steps.length
+    ? "Shown beside the " + what + ", one step at a time with Back and Next. Students can always move on. "
+      + "Put <b> and </b> round words to make them bold, and <code> and </code> round code."
+    : "Instructions shown beside the " + what + ", one step at a time with big Back and Next buttons. "
+      + "Best for following a tutorial: what to do, then the code to add."));
+  const changed = () => { saveDraft(); schedulePreview(); };
+  b.steps.forEach((st, i) => {
+    const card = el("div","steps-edit-card");
+    const top = el("div","brow");
+    top.appendChild(el("b","", "Step " + (i + 1)));
+    const up = el("button","btn-ghost bmini","\u2191"); up.title = "Move up"; up.disabled = i === 0;
+    const down = el("button","btn-ghost bmini","\u2193"); down.title = "Move down"; down.disabled = i === b.steps.length - 1;
+    const del = el("button","btn-ghost bmini","\u2715"); del.title = "Remove this step";
+    up.addEventListener("click", () => { b.steps.splice(i - 1, 0, b.steps.splice(i, 1)[0]); redraw(); changed(); });
+    down.addEventListener("click", () => { b.steps.splice(i + 1, 0, b.steps.splice(i, 1)[0]); redraw(); changed(); });
+    del.addEventListener("click", () => { b.steps.splice(i, 1); redraw(); changed(); });
+    [up, down, del].forEach(x => top.appendChild(x));
+    card.appendChild(top);
+    const box = (key, words, opts) => {
+      const input = el(opts.area ? "textarea" : "input");
+      if (opts.area) input.rows = opts.rows || 2;
+      if (opts.mono) input.className = "mono";
+      input.placeholder = words;
+      input.value = st[key] || "";
+      input.addEventListener("input", () => { st[key] = input.value; changed(); });
+      card.appendChild(input);
+    };
+    box("text", "What to do, in a sentence or two", { area:true, rows:2 });
+    box("code", what === "code" ? "The code for this step (optional)" : "Blocks to use, written out (optional)", { area:true, rows:3, mono:true });
+    box("tip", "A tip, such as what to do if it goes wrong (optional)", {});
+    w.appendChild(card);
+  });
+  const more = el("button","btn-ghost bmini2", "+ Add a step");
+  more.addEventListener("click", () => { b.steps.push({ text:"", code:"", tip:"" }); redraw(); changed(); });
+  w.appendChild(more);
+  add(w);
+}
+
 /* Block coding: the Scratch editor, starting from a project the teacher
    builds in the same editor, or from the new-project cat. */
 EDITORS.scratch = function(b, k){
@@ -1104,6 +1150,7 @@ EDITORS.scratch = function(b, k){
   R("Instructions (optional)", "instructions", { rows:8,
     placeholder: "What to make, step by step. Start with the fun part: a sprite and something to draw.",
     help: "Shown in an Instructions tab beside the editor. Students see it first, and the Scratch tab pulses until they open it." });
+  stepsField(b, k, "Scratch editor");
   const w = el("div","bfield");
   w.appendChild(el("label","","Starter project"));
   const has = !!(b.project && typeof b.project === "object");
@@ -1246,6 +1293,7 @@ EDITORS.ide = function(b, k){
        sitting under it only invites a teacher to fill in something a student
        will never see. */
     if (!b.startFrom) PY("Starter code", "starter");
+    stepsField(b, k, "code");
   }
   /* A follow-up task's checklist can be whatever the student has not yet
      ticked on the tasks before it: a response task after a practical, or
@@ -1408,7 +1456,7 @@ EDITORS.quiz = function(b, k){
       qh.appendChild(rm);
     }
     box.appendChild(qh);
-    const qw = el("div","bfield");
+    const qw = el("div","bfield"); qw.dataset.key = "quizq";   // the new layout writes these on the page
     qw.appendChild(el("label","","Question"));
     /* A quiz question can want a line of code or a bold word in it, so it
        gets the same formatting bar as everything else a teacher writes. */
@@ -1416,7 +1464,7 @@ EDITORS.quiz = function(b, k){
       (html) => { q.q = html; saveDraft(); schedulePreview(); }, { rows: 2 }));
     box.appendChild(qw);
     if (!q.answers) q.answers = [q.answer === undefined ? 0 : q.answer];
-    const ow = el("div","bfield");
+    const ow = el("div","bfield"); ow.dataset.key = "quizopts";
     const many = q.answers.length > 1;
     ow.appendChild(el("label","", many ? "Options (tick every right answer)" : "Options (tick the right one)"));
     (q.options || []).forEach((val, k) => {
@@ -1481,7 +1529,8 @@ EDITORS.page = function(b, k){
   /* All pages is for reading the shape of a lesson and shifting things
      about, so it leaves out everything that is writing rather than
      arranging. One page at a time is drawn by pageView() instead of a card,
-     so the boxes below are only ever seen for a page in the task bank. */
+     so the boxes below are only reached by a page card() draws outside
+     the All pages view. */
   if (!viewAll){
     F("Title", "title", { then: paintHead });
     R("Subtitle (optional)", "task", { rows:2 });
@@ -1652,8 +1701,10 @@ EDITORS.mc = function(b, k){
 };
 
 EDITORS.blanks = function(b, k){
-  const { F, add, settings } = k;
-  F("Instruction (optional)", "prompt");
+  const { F, R, add, settings } = k;
+  /* A rich box, not a line: an instruction is often a sentence or two, and
+     a one-line input hid most of what was being typed. */
+  R("Instruction (optional)", "prompt", { rows:2 });
   /* The sentence of a fill in the gaps, in a formatting box so it can have
      new lines, bold and code in it. What is saved keeps every answer inside
      [[ ]] as plain words, never as HTML: the marking on the lesson page, in
@@ -1665,6 +1716,7 @@ EDITORS.blanks = function(b, k){
      breaks in the box; it is only saved as HTML once it has been edited. */
   {
     const w = el("div","bfield");
+    w.dataset.key = "text";
     w.appendChild(el("label","", "Sentence with gaps"));
     const raw = String(b.text || "");
     const shown = b.rich
@@ -1689,8 +1741,8 @@ EDITORS.blanks = function(b, k){
 };
 
 EDITORS.order = function(b, k){
-  const { F, listField, settings } = k;
-  F("Instruction (optional)", "prompt");
+  const { F, R, listField, settings } = k;
+  R("Instruction (optional)", "prompt", { rows:2 });
   listField("Items in the CORRECT order", "items",
     "Students see them shuffled. Each item can hold a picture as well as words: paste one in.", null, true);
   settings(() => {
@@ -1818,7 +1870,7 @@ EDITORS.notes = function(b, k){
   F("Something to start them off (optional)", "starter", { area:true, rows:3 });
 };
 
-/* The Photoshop help task. Two words for the student, and then what it
+/* The help task (Photoshop or Blender). Two words for the student, and then what it
    could not answer for them: every question a student asked this task that
    it did not understand, or whose answer they said did not help, sent with
    their class and no name. Each one is wording to add to an answer in
@@ -1828,14 +1880,18 @@ EDITORS.notes = function(b, k){
    task above it changes that id, so narrowing to this one task only
    happens where the lesson has more than one help task to tell apart. */
 EDITORS.helper = function(b, k){
-  const { F, toggleRow } = k;
+  const { F, toggleRow, pickRow } = k;
   F("Heading (optional)", "title");
   F("Instruction (optional)", "task", { area:true, rows:2 });
-  /* On the page it is a task like any other; floating, it is a Help button
-     in the corner of every page of the lesson that opens the same chat, so
-     it is to hand on whichever task somebody is stuck on. */
-  toggleRow([["floating","Floating button", false]], "Where it goes",
-    "On: a Help button in the corner of every page, which opens the chat. Off: the chat sits on this page like any other task.");
+  pickRow("For", "topic", [["photoshop","Photoshop"], ["blender","Blender"]],
+    "Decides which shortcut sheet it shows, and its QR code for an iPad. Every shortcut taught in 7.2, 8.2 and 9.2 is on it.");
+  /* Only Photoshop has a file of answers for the chat, so Blender has no
+     switch for it rather than one that does nothing. */
+  if (b.topic !== "blender")
+    toggleRow([["bot","Helper bot", true]], "Help chat",
+      "On: a chat they can ask how to do things in Photoshop, as well as the shortcuts. Off: only the shortcuts and the QR code.");
+  /* Always a Help button in the corner of its page, which opens a pop-up;
+     there is no setting for where it goes any more. */
 };
 
 EDITORS.mindmap = function(b, k){
@@ -2162,6 +2218,169 @@ EDITORS.swipe = function(b, k){
   add(w);
 };
 
+/* Hangman: key words, each with a clue. Letters only are guessed; a space
+   or a hyphen in a word is shown from the start. */
+EDITORS.hangman = function(b, k){
+  const { F, add, redraw } = k;
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  if (!Array.isArray(b.words)) b.words = [];
+  const w = el("div","bfield");
+  const head = el("div","brow");
+  head.appendChild(el("label","","Key words (" + b.words.length + ")"));
+  head.appendChild(helpDot("One word or short phrase each, played in this order. They have six wrong letters per word, and a lost word can be tried again."));
+  w.appendChild(head);
+  b.words.forEach((x, i) => {
+    const row = el("div","swipe-edit");
+    const word = el("input"); word.type = "text"; word.value = x.word || ""; word.placeholder = "Key word " + (i + 1);
+    word.maxLength = 40;
+    word.addEventListener("input", () => { x.word = word.value; saveDraft(); schedulePreview(); });
+    const clue = el("input"); clue.type = "text"; clue.value = x.clue || ""; clue.placeholder = "Clue, for example: The brain of the computer";
+    clue.addEventListener("input", () => { x.clue = clue.value; saveDraft(); schedulePreview(); });
+    const rm = el("button","btn-ghost bmini2","Remove");
+    rm.type = "button";
+    rm.addEventListener("click", () => { b.words.splice(i, 1); saveDraft(); redraw(); schedulePreview(); });
+    row.appendChild(word); row.appendChild(clue); row.appendChild(rm);
+    w.appendChild(row);
+  });
+  const more = el("button","btn-ghost bmini2","+ Add a word");
+  more.type = "button";
+  more.addEventListener("click", () => { b.words.push({ word:"", clue:"" }); saveDraft(); redraw(); });
+  w.appendChild(more);
+  add(w);
+};
+
+/* Word search: the words, one a line. Spaces and hyphens are taken out in
+   the grid, so "hard drive" is hidden as HARDDRIVE and listed as typed. */
+EDITORS.wordsearch = function(b, k){
+  const { F, toggleRow } = k;
+  if (b.wordsText === undefined) b.wordsText = (b.words || []).join("\n");
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  F("Key words, one a line", "wordsText", { area:true, rows:6, help:"Up to 20. The grid grows to fit the longest word. Spaces and hyphens are left out of the grid." });
+  toggleRow([["backwards", "Words can run backwards", false]], "How hard");
+};
+
+/* Crossword: words with clues. The page lays it out, so the order here
+   does not matter, and a word that crosses nothing sits on its own row. */
+EDITORS.crossword = function(b, k){
+  const { F, add, redraw } = k;
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  if (!Array.isArray(b.entries)) b.entries = [];
+  const w = el("div","bfield");
+  const head = el("div","brow");
+  head.appendChild(el("label","","Words and clues (" + b.entries.length + ")"));
+  head.appendChild(helpDot("The page lays the words out so they cross where they share a letter. Words with letters in common make a tighter crossword."));
+  w.appendChild(head);
+  b.entries.forEach((x, i) => {
+    const row = el("div","swipe-edit");
+    const word = el("input"); word.type = "text"; word.value = x.word || ""; word.placeholder = "Word " + (i + 1); word.maxLength = 30;
+    word.addEventListener("input", () => { x.word = word.value; saveDraft(); schedulePreview(); });
+    const clue = el("input"); clue.type = "text"; clue.value = x.clue || ""; clue.placeholder = "Clue";
+    clue.addEventListener("input", () => { x.clue = clue.value; saveDraft(); schedulePreview(); });
+    const rm = el("button","btn-ghost bmini2","Remove");
+    rm.type = "button";
+    rm.addEventListener("click", () => { b.entries.splice(i, 1); saveDraft(); redraw(); schedulePreview(); });
+    row.appendChild(word); row.appendChild(clue); row.appendChild(rm);
+    w.appendChild(row);
+  });
+  const more = el("button","btn-ghost bmini2","+ Add a word");
+  more.type = "button";
+  more.addEventListener("click", () => { b.entries.push({ word:"", clue:"" }); saveDraft(); redraw(); });
+  w.appendChild(more);
+  add(w);
+};
+
+/* Trace table: the program, the columns, and the answers as text. */
+EDITORS.trace = function(b, k){
+  const { F } = k;
+  traceToText(b);
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  F("The program", "code", { area:true, rows:7, mono:true });
+  F("Columns", "columnsText", { placeholder:"Line, i, total, Output", help:"Split by commas. A Line column helps them say which line they are on." });
+  F("The answers, one row a line", "rowsText", { area:true, rows:8, mono:true,
+    help:"Cells split by |, in the same order as the columns. Leave a cell empty when nothing changes on that line. Put a cell in [brackets] to show it already filled in, for example [1] | 0 | |" });
+};
+
+/* Logic gates: how many inputs, what the circuit should do, and which gates
+   they may use. The truth table it makes is shown, so a typo is seen here
+   rather than by a class. */
+EDITORS.logic = function(b, k){
+  const { F, add, redraw } = k;
+  F("Heading (optional)", "title");
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  const iw = el("div","bfield");
+  iw.appendChild(el("label","","Inputs"));
+  const ir = el("div","brow");
+  [[2,"A and B"],[3,"A, B and C"]].forEach(pair => {
+    const btn = el("button","btn-ghost bmini2" + ((b.inputs === 3 ? 3 : 2) === pair[0] ? " right" : ""), pair[1]);
+    btn.type = "button";
+    btn.addEventListener("click", () => { b.inputs = pair[0]; saveDraft(); redraw(); schedulePreview(); });
+    ir.appendChild(btn);
+  });
+  iw.appendChild(ir);
+  add(iw);
+  const table = el("div","bhelp lg-preview");
+  const showTable = () => {
+    table.innerHTML = "";
+    const n = b.inputs === 3 ? 3 : 2;
+    if (!String(b.target || "").trim()){ table.textContent = "No target: they build whatever they like and see its truth table."; return; }
+    let f = null;
+    try{ f = window.parseLogic ? window.parseLogic(b.target) : null; }catch(e){ table.textContent = "Not understood yet: " + e.message; return; }
+    if (!f){ table.textContent = ""; return; }
+    const rows = Array.from({ length: 1 << n }, (_, r) => Array.from({ length: n }, (_, j) => (r >> (n - 1 - j)) & 1));
+    if (/\bC\b/i.test(b.target) && n === 2){ table.textContent = "It uses C, so choose three inputs."; return; }
+    table.textContent = "Truth table: " + rows.map(v => v.join("") + " gives " + f(v)).join(", ");
+  };
+  F("What the circuit should do (optional)", "target", { placeholder:"A AND NOT B", then: showTable,
+    help:"Written with AND, OR, NOT, XOR, NAND, NOR and brackets, for example (A OR B) AND NOT C. Leave it empty for a circuit to explore freely." });
+  add(table);
+  showTable();
+  const gw = el("div","bfield");
+  gw.appendChild(el("label","","Gates they can use"));
+  const gr = el("div","brow");
+  if (!Array.isArray(b.gates) || !b.gates.length) b.gates = ["AND","OR","NOT"];
+  ["AND","OR","NOT","XOR","NAND","NOR"].forEach(g => {
+    const on = b.gates.indexOf(g) >= 0;
+    const btn = el("button","btn-ghost bmini2" + (on ? " right" : ""), g);
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.addEventListener("click", () => {
+      b.gates = on ? b.gates.filter(x => x !== g) : b.gates.concat([g]);
+      if (!b.gates.length) b.gates = [g];
+      saveDraft(); redraw(); schedulePreview();
+    });
+    gr.appendChild(btn);
+  });
+  gw.appendChild(gr);
+  add(gw);
+  F("Most gates allowed", "maxGates", { num:true, help:"1 to 12." });
+};
+
+/* Noughts and crosses: who they play, then the questions, which are a
+   quiz's, so the quiz's own editor writes them. */
+EDITORS.noughts = function(b, k){
+  const { F, add, redraw } = k;
+  F("Instruction (optional)", "task", { area:true, rows:2 });
+  const mw = el("div","bfield");
+  const mh = el("div","brow");
+  mh.appendChild(el("label","","Who they play"));
+  mh.appendChild(helpDot("Against the computer, they are X and must answer to take a square; the computer just plays. Against a partner, two share a screen and both answer. Their choice lets them pick each time."));
+  mw.appendChild(mh);
+  const mr = el("div","brow");
+  [["choose","Their choice"],["computer","The computer"],["partner","A partner"]].forEach(pair => {
+    const btn = el("button","btn-ghost bmini2" + ((b.mode || "choose") === pair[0] ? " right" : ""), pair[1]);
+    btn.type = "button";
+    btn.addEventListener("click", () => { b.mode = pair[0]; saveDraft(); redraw(); schedulePreview(); });
+    mr.appendChild(btn);
+  });
+  mw.appendChild(mr);
+  add(mw);
+  EDITORS.quiz(b, k);           // its own Heading box comes first in here
+};
+
 EDITORS.storyboard = function(b, k){
   const { F, toggleRow, settings } = k;
   if (b.namesText === undefined) b.namesText = (b.names || []).join("\n");
@@ -2197,6 +2416,7 @@ EDITORS.hotspot = function(b, k){
   const w = el("div","bfield");
   const head = el("div","brow");
   head.appendChild(el("label","","The right spot"));
+  w.dataset.key = "hotspotpic";   // placed on the page in the new layout
   head.appendChild(helpDot("Drag across the picture to draw the right spot, or click to move it there. Drag the shape to move it. Drag a corner dot to make it bigger or smaller, a side bar to stretch it, and the dot above it to turn it. Anywhere inside counts as right."));
   w.appendChild(head);
 
@@ -2426,6 +2646,7 @@ EDITORS.label = function(b, k){
   const w = el("div","bfield");
   const labHead = el("div","brow");
   labHead.appendChild(el("label","","The picture, and where the labels go"));
+  w.dataset.key = "labelpic";   // placed on the page in the new layout
   labHead.appendChild(helpDot("Drag on the picture to draw a box, then type the word for it below. Click a box to move it, or drag its corner dots and side bars to change its size."));
   w.appendChild(labHead);
 
@@ -2942,6 +3163,7 @@ EDITORS.table = function(b, k){
   };
 
   const w = el("div","bfield tt-ed");
+  w.dataset.key = "grid";   // the new layout edits the table on the page
   w.appendChild(el("label","","The table"));
 
   /* ---- its size, and whether the first column names the rows ---- */

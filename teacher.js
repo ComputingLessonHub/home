@@ -234,7 +234,20 @@ window.teacherAuth = { headers, json, have, forget, signIn, form, rejected, keep
    behind it to step back to, or whether it was opened some other way (a
    bookmark, a link in an email) and has to load the console fresh. */
 const FROM = "hub_from_console";
+/* The one page trial (onepage-teacher.js): the builder, marking and the
+   previews open in a frame inside the console. On the console itself that is window.teacherPage;
+   from a page inside it, the parent's. Only for the frame the console made
+   for it, not a preview somewhere deeper. */
+function onePage(){
+  try{
+    if (window.parent === window) return null;
+    const p = window.parent.teacherPage, f = window.frameElement;
+    return p && p.on() && f && f.classList.contains("tp-frame") ? p : null;
+  }catch(e){ return null; }
+}
 function goFromConsole(url){
+  const page = window.teacherPage || onePage();
+  if (page && page.takes(url)){ page.open(url); return; }
   try{ sessionStorage.setItem(FROM, "1"); }catch(e){}
   location.href = url;
 }
@@ -250,6 +263,8 @@ function cameFromConsole(){
    so the tab's history does not fill with work pages that are out of date
    by the time anyone steps back onto them. */
 function backToConsole(){
+  const page = onePage();
+  if (page){ page.home(); return; }
   location.replace("admin.html");
 }
 /* A Console button for the left end of a page's top bar. */
@@ -267,12 +282,57 @@ window.consoleNav = { go: goFromConsole, back: backToConsole, came: cameFromCons
    page building its own. Not on a page shown inside another one, such as
    the builder's preview, where there is nowhere to go back from. */
 function addConsoleButtons(){
-  if (window.self !== window.top) return;
+  const page = onePage();
+  if (window.self !== window.top && !page) return;
   document.querySelectorAll("[data-console-back]").forEach(bar => {
-    if (bar.querySelector(".consoleback")) return;
-    bar.insertBefore(consoleButton(), bar.firstChild);
+    if (bar.querySelector(".consoleback, .tp-brand")) return;
+    if (!page){ bar.insertBefore(consoleButton(), bar.firstChild); return; }
+    /* Inside the console the site's logo leads back to it, with the
+       menu's three lines before them for going anywhere else. Neither is
+       wanted where the side menu is on screen beside the page, which has
+       both. */
+    const menu = document.createElement("button");
+    menu.type = "button";
+    menu.className = "btn-ghost iconbtn tp-menu no-print";
+    menu.title = "Menu";
+    menu.setAttribute("aria-label", "Menu");
+    menu.innerHTML = window.hubIcons ? window.hubIcons.icon("menu", 20) : "\u2630";
+    menu.addEventListener("click", () => page.menu());
+    const brand = document.createElement("button");
+    brand.type = "button";
+    brand.className = "tp-brand no-print";
+    brand.title = "Back to the teacher console";
+    brand.setAttribute("aria-label", "Back to the teacher console");
+    brand.innerHTML = '<img class="brandlogo" src="images/logo.svg" alt="" width="28" height="28">';
+    brand.addEventListener("click", backToConsole);
+    bar.insertBefore(brand, bar.firstChild);
+    bar.insertBefore(menu, brand);
+    const fit = () => { menu.hidden = brand.hidden = page.beside(); };
+    fit();
+    window.addEventListener("resize", fit);
   });
 }
+/* A link to the console, such as the one on a page that could not load. */
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest('a[href^="admin.html"]');
+  if (!a || !onePage()) return;
+  e.preventDefault();
+  backToConsole();
+});
+/* The console used to load afresh on the way back, so whatever was saved was
+   there to see. Inside it, it has to be told. Counted from any depth, since
+   some marking is saved by the lesson in the marking page's own frame. */
+try{
+  if (window.top !== window && window.top.teacherPage && typeof window.fetch === "function"){
+    const plain = window.fetch;
+    window.fetch = function(what, how){
+      const answer = plain.apply(window, arguments);
+      if (how && how.method && String(how.method).toUpperCase() !== "GET")
+        answer.then(r => { if (r.ok) window.top.teacherPage.saved(); }, () => {});
+      return answer;
+    };
+  }
+}catch(e){}
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addConsoleButtons);
 else addConsoleButtons();
 

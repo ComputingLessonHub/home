@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortcuts</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look.css">
+<script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
+</head>
+<!-- The shortcut sheets, for the QR code on the Help button: a student scans
+     it with an iPad and keeps the sheet open beside the computer. Like
+     ps-help.html it needs no sign-in and calls no server, so it works in
+     offline mode and on an iPad nobody has signed in on. Pinching works
+     because nothing here asks for full screen. -->
+<body class="sc-page">
+<header class="sc-bar">
+  <h1 id="scTitle">Shortcuts</h1>
+  <div class="hp-tabs" role="tablist" id="scTabs" style="margin:0">
+    <button type="button" class="hp-tab" data-for="photoshop" role="tab">Photoshop</button>
+    <button type="button" class="hp-tab" data-for="blender" role="tab">Blender</button>
+  </div>
+</header>
+<main class="sc-main"><img id="scSheet" alt=""></main>
+<script>
+(function(){
+  var SHEETS = { photoshop: "Photoshop shortcuts", blender: "Blender shortcuts" };
+  var tabs = document.querySelectorAll("#scTabs .hp-tab");
+  function show(which){
+    if (!SHEETS[which]) which = "photoshop";
+    document.getElementById("scTitle").textContent = SHEETS[which];
+    document.title = SHEETS[which];
+    var img = document.getElementById("scSheet");
+    img.src = "images/shortcuts-" + which + ".png";
+    img.alt = "Every " + SHEETS[which].replace(" shortcuts", "") + " shortcut from your lessons";
+    Array.prototype.forEach.call(tabs, function(t){
+      var on = t.getAttribute("data-for") === which;
+      t.classList.toggle("on", on);
+      t.setAttribute("aria-selected", String(on));
+    });
+    /* in the address, so a bookmark or the home screen opens this one */
+    try{ history.replaceState(null, "", "?for=" + which); }catch(e){}
+  }
+  Array.prototype.forEach.call(tabs, function(t){
+    t.addEventListener("click", function(){ show(t.getAttribute("data-for")); });
+  });
+  show(new URLSearchParams(location.search).get("for"));
+})();
+</script>
+</body>
+</html>

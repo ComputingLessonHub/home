@@ -305,6 +305,22 @@ function askToHandInHome(){
     homeGoTo(empty, true);
     return;
   }
+  /* A mind map or poster that is only the key words. Said once; pressed
+     again with nothing added, it goes in (with the usual questions after),
+     because nothing stands between a student and handing in for long. */
+  const copied = H.items.find(it => {
+    const f = it.block.type === "revise" && fields[it.block.id];
+    try{ return !!(f && f.onlyKeyWords && f.onlyKeyWords()); }catch(e){ return false; }
+  });
+  if (copied){
+    const sig = JSON.stringify(reviseValue(copied));
+    if (H.nudged !== sig){
+      H.nudged = sig;
+      homeGoTo(copied, true);
+      setTimeout(() => fields[copied.block.id].nudgeWords(), 400);
+      return;
+    }
+  }
   const missing = H.items.filter(it => !questionAnswered(it));
   if (!missing.length){
     const short = shortRevision();

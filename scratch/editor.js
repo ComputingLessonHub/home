@@ -351,6 +351,20 @@
         canUseCloud: false, enableCommunity: false, backpackVisible: false,
         showComingSoon: false, menuBarHidden: true, hideTutorialProjects: true
       });
+      /* Under about 1100px the full sized stage pushes the stage buttons and
+         the sprite list off the right edge: a Scratch task with steps beside
+         it is in a frame that narrow on a laptop. The small stage fits, so it
+         is chosen whenever the frame becomes narrow, and the big one again
+         when it widens; in between, the student's own choice stands. */
+      let narrow = null;
+      const fitStage = () => {
+        const now = window.innerWidth < 1100;
+        if (now === narrow) return;
+        narrow = now;
+        store.dispatch({ type: "scratch-gui/StageSize/SET_STAGE_SIZE", stageSize: now ? "small" : "large" });
+      };
+      fitStage();
+      window.addEventListener("resize", fitStage);
       vm.on("PROJECT_CHANGED", changed);
       vm.runtime.on("PROJECT_START", () => {
         if (onRun) try{ onRun(); }catch(e){}

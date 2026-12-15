@@ -3,9 +3,7 @@
 
    Loaded after the console's own script and built on top of it: the
    functions here wrap the console's own (show, wait, say, lessonCards and
-   so on) rather than replacing the file they live in. Most of it can be
-   switched off under Settings > Console layout, and switched off it hands
-   straight back to what was there before.
+   so on) rather than replacing the file they live in.
 
      Every screen   one header: the title on the left, its buttons on the
                     right, and Refresh always last in that row
@@ -27,7 +25,6 @@
   "use strict";
   const UI = window.hubUI;
   if (!UI) return;
-  const on = (n) => UI.pref(n);
   const ic = (name, size) => UI.icon(name, size);
 
   /* ================= every screen: one header ================= */
@@ -128,7 +125,10 @@
       bar.insertBefore(toggle, bar.firstChild);
       const scrim = el("div","rail-scrim no-print");
       document.body.appendChild(scrim);
-      const small = () => matchMedia("(max-width:900px)").matches;
+      /* A drawer on a narrow screen, and at any width over marking and the
+         builder in the one page trial (onepage-teacher.js). */
+      const small = () => matchMedia("(max-width:900px)").matches ||
+                          document.body.classList.contains("tp-full");
       const setOpen = (open) => {
         document.body.classList.toggle("rail-open", open);
         toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -145,8 +145,13 @@
         if (small() && e.target.closest(".rail-item, .rail-brand")) setOpen(false);
       });
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && document.body.classList.contains("rail-open")){ setOpen(false); toggle.focus(); }
+        if (e.key === "Escape" && document.body.classList.contains("rail-open")){
+          setOpen(false);
+          /* back to the page inside the console, when the menu was opened over one */
+          if (!(window.teacherPage && window.teacherPage.focusFrame())) toggle.focus();
+        }
       });
+      window.consoleMenu = { open: () => setOpen(true), close: () => setOpen(false) };
       matchMedia("(max-width:900px)").addEventListener("change", () => setOpen(false));
     }
     /* the count of waiting password requests follows the one in the top bar */
@@ -167,7 +172,7 @@
     const bar = $("topbar");
     /* Behind the sign-in and the teacher picker as well, since those are
        pop-ups over Home now: the console looks the same all the way in. */
-    const want = on("sidebar") && bar && !bar.hidden;
+    const want = bar && !bar.hidden;
     rail.hidden = !want;
     if (view === "keyView" || view === "whoView") rail.setAttribute("inert", ""); else rail.removeAttribute("inert");
     document.body.classList.toggle("has-rail", !!want);
@@ -198,17 +203,13 @@
   };
 
   /* ================= loading shapes ================= */
-  const baseWaiting = waiting;
   window.waiting = function(what, middle){
-    if (!on("skeletons")) return baseWaiting.apply(this, arguments);
     const d = el("div","skelwrap");
     d.appendChild(UI.skeleton("lines", 4));
     d.appendChild(el("span","sr-only", what || "Loading"));
     return d;
   };
-  const baseWait = wait;
   window.wait = function(box, what, middle){
-    if (!on("skeletons")) return baseWait.apply(this, arguments);
     const b = typeof box === "string" ? $(box) : box;
     if (!b) return null;
     b.innerHTML = "";
@@ -365,9 +366,7 @@
      They could once be dragged into a teacher's own order, kept in that
      browser alone, which put them out of number order for that teacher and
      nobody else. */
-  const baseLessonCards = lessonCards;
   window.lessonCards = function(list, box, opts){
-    if (!on("richCards")) return baseLessonCards.apply(this, arguments);
     opts = opts || {};
     box.innerHTML = "";
     if (!list.length){ box.appendChild(el("p","hint","No lessons here yet, press “+ Build new”.")); return; }
@@ -527,7 +526,7 @@
      card, so nothing else is here. */
   const basePaintTasks = paintTasks;
   window.openManage = function(){
-    /* The trial in Settings: the same pacing, drawn into a page of its own
+    /* On a class's lessons screen: the same pacing, drawn into a page of its own
        with the class's whereabouts and a preview beside it (admin.html). */
     if (window.managePanelHere && window.managePanelHere()){
       const main = $("mgMain");
@@ -577,6 +576,31 @@
       window.paintTasks();
     }
   }
+  /* One line of words where the pacing figures would be. */
+  function stat0(head, words){
+    const stat = el("div","pace-stat");
+    stat.appendChild(el("span","", words));
+    head.appendChild(stat);
+  }
+  /* A saved assessment keeps its questions loose after the pages in front
+     of them (see compile in author.html), so they are listed as the one
+     questions page they are in the builder, not one line per question. */
+  function assessmentRows(blocks){
+    const out = [];
+    let qs = null;
+    const said = lessonJson.questionsPage || {};
+    blocks.forEach((b, i) => {
+      if (b && b.type === "page" && !qs){
+        out.push({ at: i, title: stepTitle(b, i),
+                   kind: (b.blocks || []).length + " task" + ((b.blocks || []).length === 1 ? "" : "s") + " on this page" });
+        return;
+      }
+      if (!qs){ qs = { at: i, title: said.title || "Questions", n: 0 }; out.push(qs); }
+      qs.n++;
+    });
+    if (qs) qs.kind = qs.n + " question" + (qs.n === 1 ? "" : "s");
+    return out;
+  }
   /* Everything that changes the locks ends by calling paintTasks, so the
      pacing view is drawn from here whenever it is the one on screen. */
   window.paintTasks = function(){
@@ -596,21 +620,48 @@
       : "Pacing for " + cls + (live ? "" : "  ·  not published yet, so " + cls + " cannot see it");
     sub.hidden = !sub.textContent;
 
-    /* Lock for marking comes first, because it is what a teacher opens
-       Manage for once the class has handed an assessment in. */
-    if (lessonJson.assessment){
-      const mlb = el("div"); mlb.id = "markingLockBox";
-      paintMarkingBox(mlb);
-      head.appendChild(mlb);
-    }
-    /* Home learning and a marked assessment have no pages to pace: progressMath
-       decides, so the console and a lesson's own mark agree. A practical's
-       pages lock like a lesson's. */
+    /* Home learning has no pages to pace. A marked assessment has pages
+       that never lock, but they are still listed, the same as every other
+       kind of lesson, so a teacher can look at each one as a student will.
+       progressMath decides which kinds lock, so the console and a lesson's
+       own mark agree. Lock for marking is on Mark work now, for a practical. */
     if (!canLockPages()){
-      list.appendChild(el("p","modal-text", lessonJson.assessment
-        ? "An assessment has nothing to pace: every question is open to " + cls + " while it is published."
-        : "Home learning is never locked, so every page is open."));
       if (msg) msg.textContent = "";
+      if (!lessonJson.assessment){
+        list.appendChild(el("p","modal-text","Home learning is never locked, so every page is open."));
+        return;
+      }
+      stat0(head, "Every page is open to " + cls + " while it is published.");
+      assessmentRows(blocks).forEach((row, n) => {
+        const r = el("div","pace-row on");
+        r.appendChild(el("span","pace-n", String(n + 1)));
+        const w = el("div","pace-words");
+        w.appendChild(el("b","", row.title));
+        if (row.kind) w.appendChild(el("span","", row.kind));
+        r.appendChild(w);
+        if (onPage){
+          r.classList.add("mg-pickable");
+          if (row.at === mgShown()) r.classList.add("mg-picked");
+          r.tabIndex = 0;
+          const pick = () => {
+            mgPick = row.at;
+            list.querySelectorAll(".mg-picked").forEach(x => x.classList.remove("mg-picked"));
+            r.classList.add("mg-picked");
+            paintManageSide();
+          };
+          r.addEventListener("click", pick);
+          r.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === r) pick(); });
+        } else {
+          const eye = el("button","btn-ghost iconbtn pace-eye","");
+          eye.type = "button";
+          eye.innerHTML = ic("eye", 17);
+          eye.title = "View as a student";
+          eye.setAttribute("aria-label", "View " + row.title + " as a student");
+          eye.addEventListener("click", () => consoleNav.go("lesson.html?id=" + encodeURIComponent(lessonId) + "&preview=" + row.at));
+          r.appendChild(eye);
+        }
+        list.appendChild(r);
+      });
       return;
     }
     /* A lesson's summary page is one past the last task and can be locked
@@ -666,7 +717,7 @@
       r.appendChild(n);
       const w = el("div","pace-words");
       w.appendChild(el("b","", title));
-      /* On the Manage panel (the Settings trial) the row picks what the
+      /* On the Manage panel the row picks what the
          preview shows. The buttons in the row keep their own clicks. */
       if (kind) w.appendChild(el("span","", kind));
       r.appendChild(w);
@@ -978,10 +1029,12 @@
     else box.insertBefore(wrap, box.firstChild);
   };
 
-  /* ================= switching the layout choices ================= */
-  window.addEventListener("hubui", () => {
-    paintRail(current);
-    repaint();
+  /* Something was saved in a builder or marking page shown inside the
+     console, which no longer reloads on the way back, so what a lesson's
+     card says about it is asked for again. */
+  window.addEventListener("hubsaved", () => {
+    stats.clear();
+    try{ Object.keys(sessionStorage).filter(k => k.indexOf("hub_lstat:") === 0).forEach(k => sessionStorage.removeItem(k)); }catch(e){}
   });
   /* the catalogue drawn from this tab's copy has been replaced by the real one */
   window.addEventListener("hubcatalogue", () => {
@@ -997,6 +1050,10 @@
       else if (v === "hubView") paintYears();
       else if (v === "hubUnitsView") paintHubUnits();
       else if (v === "hubLessonsView") paintHub();
+      else if (v === "hubCompView") paintComponents();
+      else if (v === "hubPointView"){ if (hubStrand) paintPoints(); else paintStrands(); }
+      else if (v === "hubPointLessonsView") paintPointLessons();
+      else if (v === "partsView") paintParts();
       else if (v === "lessonsView") paintLessonGrid();
       else if (v === "studentsView") paintStudents();
       else if (v === "classView") openClass(cls);

@@ -1059,7 +1059,7 @@
     const h = new Date().getHours();
     return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   }
-  function dashOn(){ return !OFFLINE && (!UI || UI.pref("homeDash")); }
+  function dashOn(){ return !OFFLINE; }
   function clearHome(){
     const v = $("homeView");
     if (v) v.classList.remove("homedash");
@@ -1368,6 +1368,31 @@
     });
     return out;
   }
+  /* Classes still to be taught today, for the pills on the Classes screen.
+     A class seen twice in a day goes by its next lesson that has not ended,
+     so it drops off once the last of them is over. "next" is only the very
+     next lesson of the day, as on Home; the rest are "later". */
+  function classesLeftToday(){
+    const out = new Map();
+    if (!tt || !hasLessons(tt)) return out;
+    const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+    const plan = dayPlan(tt, now);
+    if (plan.kind !== "school") return out;
+    let nextMarked = false;
+    withDoubles(plan.list).forEach(x => {
+      const a = toMins(x.start), b = toMins(x.end);
+      if (a === null || b === null || mins >= b) return;
+      let state = "later";
+      if (mins >= a) state = "now";
+      else if (!nextMarked){ state = "next"; nextMarked = true; }
+      const k = x.slot.cls ? String(x.slot.cls).toLowerCase() : "";
+      if (!k || out.has(k)) return;
+      out.set(k, { state, words: state === "now" ? "Now"
+                                : state === "next" ? "In " + until(a - mins)
+                                : partsName(x.parts) + ", " + x.start });
+    });
+    return out;
+  }
 
   /* ---------- practicals waiting to be marked ----------
      A practical is waiting while anyone in the class who has work saved for
@@ -1566,13 +1591,10 @@
     if (view === "homeView" || view === "keyView" || view === "whoView") paintHome();
     return out;
   };
-  window.addEventListener("hubui", (e) => {
-    if (e.detail && e.detail.name === "homeDash"){ const d = $("homeDash"); if (d) delete d.dataset.painted; paintHome(); }
-  });
   /* Whatever is on screen already, since the sign-in may have gone up first. */
   if ($("homeView") && !$("homeView").hidden) paintHome();
 
-  window.timetable = { open, paintEditor, paintHome, load, nextLessonFor, lessonAfter, lessonDuring,
+  window.timetable = { open, paintEditor, paintHome, load, nextLessonFor, lessonAfter, lessonDuring, classesLeftToday,
                        hasLessons: () => !!tt && hasLessons(tt),
                        weekOf: (d) => tt ? weekOf(tt, d || new Date()) : undefined,
                        _test: { normal, weekOf, holsOf, dayPlan, holidayWeek, nextSchoolDay, fromArbor, withDoubles } };

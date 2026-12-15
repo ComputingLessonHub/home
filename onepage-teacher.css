@@ -1,0 +1,47 @@
+/* One page for teachers (trial): see onepage-teacher.js. Loaded by the
+   console only. With the trial off nothing here matches anything.
+
+   The side menu stays on screen, as it is everywhere else in the console.
+   tp-in    a page is showing inside the console
+   tp-full  that page is marking or the builder, which need the whole width,
+            so the menu is a drawer over it until it is put away */
+
+body.tp-in{overflow:hidden}
+/* Laid out at its full size from the start, only not seen, so the page inside
+   draws itself once at the width it will be shown at. */
+.tp-layer{position:fixed; inset:0; z-index:70; opacity:0; pointer-events:none}
+.tp-layer.on{opacity:1; pointer-events:auto}
+/* Everything put straight into body fades up as it arrives (style.css). On
+   this it was an empty sheet shown over the console for a third of a second,
+   which is the very flash being avoided. */
+body > .tp-layer, body > .tp-line{animation:none !important}
+.tp-layer.going{pointer-events:none}
+@media (min-width:901px){
+  .tp-layer:not(.full){left:228px}
+}
+.tp-frame{position:absolute; inset:0; width:100%; height:100%; border:0}
+/* While a page loads the console stays where it is. Its side menu still
+   works, and choosing from it gives up on the page. */
+body.tp-wait{cursor:progress}
+body.tp-wait > .page, body.tp-wait > .crumbbar, body.tp-wait > #topbar{pointer-events:none}
+.tp-line{position:fixed; left:0; right:0; top:0; height:3px; z-index:90; overflow:hidden; pointer-events:none}
+.tp-line i{display:block; width:30%; height:100%; border-radius:var(--rad-pill); background:var(--amber)}
+/* The console underneath keeps its place but cannot be tabbed into. */
+body.tp-in > .page, body.tp-in > .crumbbar, body.tp-in > #topbar, body.tp-in > #hubTint{visibility:hidden}
+
+/* The same drawer style.css has at 900px and under, at any width. */
+html body.has-rail.tp-full .rail{
+  top:0; z-index:80; width:264px; box-shadow:0 12px 40px rgba(16, 24, 40, .18);
+  transform:translateX(-100%); visibility:hidden;
+  transition:transform .24s cubic-bezier(.16,1,.3,1), visibility 0s linear .24s !important;
+}
+html body.has-rail.tp-full.rail-open .rail{
+  transform:none; visibility:visible;
+  transition:transform .24s cubic-bezier(.16,1,.3,1) !important;
+}
+html body.has-rail.tp-full.rail-open .rail-scrim{
+  display:block; position:fixed; inset:0; z-index:79; background:rgba(16, 24, 40, .55);
+}
+
+/* Pressed five times over, so it must not turn into selected text. */
+.changesnow{user-select:none; -webkit-user-select:none}

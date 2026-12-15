@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="icon" href="images/logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="images/logo-180.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision notes &middot; Computing Lesson Hub</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="revise.css">
+<script src="motion.js"></script>
+<script src="icons.js"></script>
+<script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
+<script src="config.js"></script>
+<script src="revise/units.js"></script>
+<script src="revise/notes.js"></script>
+<script src="revise/page.js"></script>
+<script src="settings.js?v=19.9.3"></script>
+</head>
+<body>
+
+<div class="topbar">
+  <a class="home" href="index.html?tab=practice"><img class="homelogo" src="images/logo.svg" alt="" width="20" height="20"><span>Home</span></a>
+  <span class="sep">/</span>
+  <div class="title">Revision notes</div>
+  <button class="btn-ghost iconbtn" id="setBtn" title="Settings">&#9881;&#65038;</button>
+</div>
+
+<main class="rvn-page" id="page"></main>
+
+<script>
+/* Old links to notes still come here. The home page draws the same notes
+   inside its Revision tab (revise/page.js does both). */
+(function(){
+const page = document.getElementById("page");
+if (window.initSettings) initSettings(document.getElementById("setBtn"));
+const address = (w) => "revise.html" + (w.u ? "?u=" + encodeURIComponent(w.u) + (w.s ? "&s=" + encodeURIComponent(w.s) : "") : w.y ? "?y=" + encodeURIComponent(w.y) : "");
+const how = {
+  /* nobody is known here, so every unit is offered */
+  href: address,
+  go(w, swap){ history[swap ? "replaceState" : "pushState"](w, "", address(w)); show(w); window.scrollTo(0, 0); },
+  top: [{ words: "Revision", href: "index.html?tab=practice" }]
+};
+const read = () => { const p = new URLSearchParams(location.search); return { u: p.get("u"), s: p.get("s"), y: p.get("y") }; };
+function show(w){ document.title = window.reviseNotes.draw(page, w, how); }
+window.addEventListener("popstate", () => show(read()));
+show(read());
+})();
+</script>
+</body>
+</html>

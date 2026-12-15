@@ -392,7 +392,55 @@
     }catch(e){ return null; }
   }
 
+  /* One finished lesson's saved work, for drawing what they made with its
+     Revision task. Null when it could not be had. */
+  async function workFor(lessonId){
+    if (OFFLINE || !token()) return null;
+    try{
+      const r = await fetch(API + "/api/work?lesson=" + encodeURIComponent(lessonId),
+                            { headers: { Authorization: "Bearer " + token() }, cache: "no-store" });
+      if (!r.ok) return null;
+      const d = await r.json();
+      return d && d.data && typeof d.data === "object" ? d.data : null;
+    }catch(e){ return null; }
+  }
+
+  /* One go at testing themselves with a revision resource, counted in the
+     student's own row under the reserved lesson id __revision:
+     { <lesson id>: { <task id>: { n, last } } }. Not in the lesson's work,
+     because that row is written whole from whatever a browser holds and a
+     count on another computer would be written over. Shared by the lesson
+     page and the Revision tab's pop-up, one go at a time so two quick goes
+     do not each write over the other. A student's own token only. */
+  const REVISION_ID = "__revision";
+  let revisionRow = null, revisionSending = Promise.resolve();
+  function countRevision(lessonId, taskId, studentToken){
+    if (OFFLINE || !studentToken || !lessonId || !taskId) return;
+    revisionSending = revisionSending.then(async () => {
+      try{
+        if (!revisionRow){
+          const r = await fetch(API + "/api/work?lesson=" + encodeURIComponent(REVISION_ID),
+                                { headers: { Authorization: "Bearer " + studentToken } });
+          if (!r.ok) return;
+          const d = await r.json();
+          revisionRow = (d && d.data && typeof d.data === "object" && !Array.isArray(d.data)) ? d.data : {};
+        }
+        const mine = revisionRow[lessonId] = Object.assign({}, revisionRow[lessonId]);
+        const was = mine[taskId] || {};
+        mine[taskId] = { n: (Number(was.n) || 0) + 1, last: new Date().toISOString() };
+        await fetch(API + "/api/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + studentToken },
+          body: JSON.stringify({ lesson: REVISION_ID, data: revisionRow })
+        });
+      }catch(e){ /* a go not counted is not worth telling a child about */ }
+    });
+  }
+
   window.practice = {
+    workFor, countRevision,
+    /* signed out: the next student's count starts from their own row */
+    forgetRevision(){ revisionRow = null; },
     ACTIVITIES, revision,
     /* The ones with a page behind them. Everything else waits here until
        it is written. */

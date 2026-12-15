@@ -9,34 +9,56 @@
    wants to know whether the thing they noticed is meant to be there, not a
    full account of the work. */
 
-/* The console's What's new pop-up: the few things worth telling a teacher
-   about the first time they sign in after a release, shown once. Off for now.
-   To use it again for a big change, put a list like the one below back in
-   place of null, with `v` set to the version it is about. Every teacher then
-   sees it once; leave it alone for a fix and nobody is interrupted. A handful
-   of words each, up to about six lines: the changelog below is where the
-   detail lives. `icon` is a name from icons.js. The pop-up itself is
-   whatsNew() in admin.html.
-
-   window.HIGHLIGHTS = {
-     v: "15.4",
-     items: [
-       { icon:"calendar", text:"Your timetable on Home" },
-       { icon:"search",   text:"Jump to anything with / or Ctrl+K" },
-       { icon:"open",     text:"Slides and Word documents in lessons" },
-       { icon:"edit",     text:"Photoshop work and Photoshop help tasks" },
-       { icon:"work",     text:"Block coding with Scratch" },
-       { icon:"eye",      text:"A clearer look and a dyslexia friendly font" }
-     ]
-   }; */
-window.HIGHLIGHTS = null;
-
 window.CHANGES = [
-  { v:"19.6.6", text:"Sandbox programs save a minute after you stop typing, and straight away when you press Save or Run, or go back to your programs, Home or the Console. The button says Save while it waits, not Saving." },
-  { v:"19.6.5", text:"Backups include the cover topics and their order." },
-  { v:"19.6.4", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
-  { v:"19.6.3", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
-  { v:"19.6.2", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"20.4.8", text:"Sandbox programs save a minute after you stop typing, and straight away when you press Save or Run, or go back to your programs, Home or the Console. The button says Save while it waits, not Saving." },
+  { v:"20.4.7", text:"Backups include the cover topics and their order." },
+  { v:"20.4.6", text:"Older lessons: the model programs on response tasks are kept when the lesson is opened and saved again." },
+  { v:"20.4.5", text:"Signing in is a step at a time: type your username and press Continue, and the password box opens underneath. A student with no password yet still types the class starting password the first time, then picks their own." },
+  { v:"20.4.4", text:"Fewer saves are sent to the server: Save work pressed again with nothing new sends nothing, the finished screen's Save work waits for one already on its way, and autosave waits a minute after typing stops." },
+  { v:"20.4.3", text:"One page trials: the card you press fills up while its page loads, then grows into the page, and going back shrinks it into the card again." },
+  { v:"20.4.2", text:"Student one page trial: the home page stays on screen until a lesson is ready, then the lesson fades in as the tabs move up, so nothing flashes white." },
+  { v:"20.4.1", text:"Teacher one page trial: the side menu stays on screen and only folds away in marking and the builder, the site's logo leads back to the console in place of the Console button, and previews open inside the console too. The console stays on screen until the next page is ready, so nothing flashes white." },
+  { v:"20.4", text:"The console always has its side menu: the old view without it, and the setting that switched to it, have gone. The What's new pop-up no longer appears. A hidden trial opens the lesson builder and marking inside the console, with the side menu behind a three line button." },
+  { v:"20.3.4", text:"One page trial: the tabs sit centred in the lesson's own top bar, the page title moves to a line under it, and the move is slower and smoother." },
+  { v:"20.3.3", text:"A hidden trial: lessons can open inside the home page, with the tabs moving to the top, for testing before it is switched on for everyone." },
+  { v:"20.3.2", text:"The student view opens straight on the student's home page, with no pop-up first, and is moved round by the home page's own tabs." },
+  { v:"20.3.1", text:"The student view shows every unit's revision notes, Years 7 to 9, rather than only the ones its example lessons had reached." },
+  { v:"20.3", text:"See the site as a student: the two arrows button in the top bar opens a pretend student with an open lesson, a finished one, a marked practical and test, home learning to do and handed in, and the Revision tab. Opening the Revision tab straight from a link no longer stops the home page loading properly." },
+  { v:"20.2.5", text:"Revision notes opened straight after signing in wait for the lesson list, so they only show the units the class has reached." },
+  { v:"20.2.4", text:"Opening Assessments straight after signing in no longer lists them under Other by their codes: it waits for the lesson list first. Work from a student who has just signed out can no longer show for the next one." },
+  { v:"20.2.3", text:"Revision notes only show the units a class has reached: every unit up to the furthest one with a lesson opened for them." },
+  { v:"20.2.2", text:"Revision notes open inside the Revision tab, so moving between the notes and your own revision no longer loads a new page, and My revision resources shows it is loading rather than saying nothing has been made." },
+  { v:"20.2.1", text:"The Revision tab is three buttons: Revision notes, on a page of its own with a switch for each year, My revision resources, and Practice." },
+  { v:"20.2", text:"Revision notes on the Revision tab: a card for every KS3 unit in a student's year and the years before it, opening sectioned notes with examples, tables and pictures, and a one page knowledge organiser for each unit, including ten new ones." },
+  { v:"20.1.2", text:"In Scratch with steps beside it, the lesson's line down the left no longer runs through the steps." },
+  { v:"20.1.1", text:"Help is always a Help button in the bottom right corner, opening a pop-up with the helper chat and a Shortcuts tab, and an iPad button for the QR code. Help put inside a choice only shows once that option is picked." },
+  { v:"20.1", text:"Python and Scratch tasks can have step by step instructions beside the editor, one step at a time with Back and Next, and an iPad button with a QR code to follow them on an iPad with no sign-in. The Help task is now Help and shortcuts: Photoshop or Blender, with a sheet of every shortcut from the lessons and a QR code for an iPad, and the Photoshop helper chat can be turned off. Scratch tasks no longer have a bar above the editor: About is the i beside the settings cog." },
+  { v:"20.0.2", text:"Year 9 Exam Revision home learning added, with an eight page knowledge organiser covering every topic in the exam. The exam's web design questions now say styling instead of CSS." },
+  { v:"20.0.1", text:"A test with more than 40 questions shows one solid bar up the side, with a notch every ten questions, instead of a column of tiny dashes. The Year 9 Computing Exam is added, with its pictures." },
+  { v:"20.0", text:"Four new tasks: Word search and Crossword (laid out for you from key words and clues), Trace table (follow a program and fill in the values) and Logic gates (build a circuit and test it against a truth table). Binary is now Binary and logic in Add a task." },
+  { v:"19.9.4", text:"In the lesson list beside Manage, clicking a lesson's Version line picks that lesson first. The version drop-down opens from the lesson you are already managing." },
+  { v:"19.9.3", text:"Manage on a class's lessons always opens as the panel beside the lesson list. It is no longer a trial, so its switch has gone from Settings." },
+  { v:"19.9.2", text:"One-time code on a student's profile: read it out, and they sign in with their username and the code under ? on the sign-in page. It works once, for 15 minutes, and their password does not change." },
+  { v:"19.9.1", text:"Every lesson card shows its version, and changing it is a small drop-down where you click, with + Create new version inside it. Edit opens the builder straight away, with a version drop-down beside the title. Lock for marking is a tick box on Mark work for practicals. Manage on an assessment lists its pages. Preview as a student is in every class card's three dots, and home learning cards show View work with Copy link in the three dots." },
+  { v:"19.9", text:"Classes shows which classes you still have to teach today, with the same Now and In 20 min pills as Home, when your timetable is set up." },
+  { v:"19.8.9", text:"New builder layout: the page title, subtitle and pages are on the preview itself, with + on the progress bar to add a page and + Add a task on an empty one. Nothing typed on the page is asked for again in the settings, Read only and the Teacher view bar are gone while building, and the settings buttons match the rest of the site." },
+  { v:"19.8.8", text:"New builder layout: works in narrower windows and on a phone, where the settings come over the page. A page's Word document waits for its button while you build, instead of opening over the page you are working on." },
+  { v:"19.8.7", text:"Add a task is easier to find your way around: the kinds of task are listed down the side to jump to, each kind has its own colour and a line saying what it is for, and a task's description appears when you point at it." },
+  { v:"19.8.6", text:"New builder layout: Python and web page starter code is typed into the code editor on the page, the same one the class uses, and can be run there." },
+  { v:"19.8.5", text:"New builder layout: Label a picture boxes are drawn, moved, sized and named on the picture itself, and the right spot in Click the right spot is dragged into place on the page." },
+  { v:"19.8.4", text:"New builder layout: tables are typed into on the page. Click a cell for a small pop-up to make it an answer box, accept other answers, add a picture, or add and delete rows and columns." },
+  { v:"19.8.3", text:"New builder layout: quizzes are written on the page with every question laid out, ticks for the right answers and buttons to add or remove. Fill the gaps sentences and Pick one card words are typed on the page too." },
+  { v:"19.8.2", text:"New builder layout: write questions on the page, and edit multiple choice options and Put in order items there, with a tick for the right answer. The order and gap-fill instructions are now full formatting boxes. A task's instruction keeps the new lines typed into it." },
+  { v:"19.8.1", text:"New builder layout: paragraphs are formatted on the page itself. Select words to bring up the formatting bar (bold, colour, size, lists, tables and Remove formatting)." },
+  { v:"19.8", text:"Builder: a new layout to try from the ⋯ menu. The lesson fills the screen; click a task to set it up on the right, type headings and paragraphs straight onto the page, drag pictures to move or resize them, and press + between tasks to add one." },
+  { v:"19.7.6", text:"Revision resources on the student Revision tab are bigger: two across on a laptop, one on a phone or tablet." },
+  { v:"19.7.5", text:"The Knowledge Organiser now shows on the student Revision tab for home learning that keeps its organiser inside the lesson, and opens full size in a pop-up." },
+  { v:"19.7.4", text:"Revision tab: the Knowledge Organiser now shows for students, taken from the home learning's Revision task page. Resources open in a pop-up on the home page, and always load when the tab is opened from a link. A student whose password was changed elsewhere is signed out on the home page and asked to sign in again, rather than told to on the Assessments tab." },
+  { v:"19.7.3", text:"On the Revision tab the switch names what was made (My flashcards, My mind map, My picture and so on), and on a phone just Flashcards and KO." },
+  { v:"19.7.2", text:"Revision resources on the student Revision tab show the unit at the top, with a switch between My resource and the Knowledge Organiser. Revision home learning with nothing made yet still shows its Knowledge Organiser." },
+  { v:"19.7.1", text:"Revision home learning: Back to my work on the summary to add more. Key words on a mind map or poster are no longer put on when pressed, and handing in one that is only key words first asks for them to be explained. Students' Practice tab is now Revision, showing everything they have made for revision home learning above Practice." },
+  { v:"19.7", text:"Two new tasks, Hangman (key words with a clue) and Noughts and crosses (answer a question to take a square, against the computer or a partner, or let them choose). The builder has a Games group for these and the other games, and the games use drawn pictures instead of emoji." },
+  { v:"19.6.2", text:"The Task builder has gone from the lesson builder for GCSE and A Level. Lessons are built from the ordinary tasks, the Exam question included, and lessons already made from bank tasks keep all their work." },
   { v:"19.6.1", text:"Password screens no longer mention iPads, the reset form no longer shows the username, and the save prompt hint says to press Update or Save Password." },
   { v:"19.6", text:"New feedback on an assessment or practical now flashes on the student's Assessments tab, and the card asks them to click it rather than showing the Strength and Target, so they read it on the work itself. Once opened, on any device, the card shows the Strength and Target as before. It stops flashing for a student who was away once a newer lesson comes out." },
   { v:"19.5.9", text:"Forgot password on a device a student has signed in on before now lets them choose a new password straight away, with no teacher needed. From anywhere else it still goes to their teacher, the student is told to email or see you, and Passwords marks a request from a different device with a small i after the username: click it for why. Browsers now offer to save new passwords." },

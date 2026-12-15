@@ -21,14 +21,18 @@
 <script src="ordermarks.js"></script>
 <script src="xlsx.js"></script>
 <script src="menus.js"></script>
+<script src="versionmenu.js"></script>
 <script src="dragline.js"></script>
 <script src="progressmath.js"></script>
 <script src="markbook.js"></script>
 <script src="resultsbook.js"></script>
 <script src="teacher.js"></script>
 <script src="ui.js"></script>
-<script src="settings.js"></script>
+<script src="settings.js?v=19.9.3"></script>
 <script src="changelog.js"></script>
+<link rel="stylesheet" href="onepage-teacher.css">
+<script src="onepage-grow.js"></script>
+<script src="onepage-teacher.js"></script>
 </head>
 <body class="console">
 
@@ -132,6 +136,8 @@ setTimeout(function(){
     <button class="btn-ghost iconbtn" id="keepBtn" title="Backups and devices">&#128190;</button>
     <button class="btn-ghost iconbtn" id="logBtn" title="What has changed">&#128220;</button>
     <div class="auth" id="whoBar" hidden></div>
+    <!-- The site as a student sees it, with one of everything (studentview.html). -->
+    <button class="btn-ghost iconbtn" id="studentViewBtn" title="See it as a student" aria-label="See it as a student"><span data-icon="swap" data-size="18"></span></button>
     <button class="btn-ghost iconbtn" id="setBtn" title="Settings">&#9881;&#65038;</button>
   </div>
 </div>
@@ -517,7 +523,7 @@ setTimeout(function(){
     <!-- The grids themselves are made inside this, one per sub-point of the
          unit, so a heading can sit between them. -->
     <div id="lessonGrid"></div>
-    <!-- Manage lesson as a panel: the trial in Settings (hub_prefs.ui.managePage).
+    <!-- Manage lesson as a panel (a trial in Settings until 19.9.3).
          It opens on the right of this screen and the lessons shrink into a
          skinny column on its left, so the class's other lessons stay one
          click away. openManage() fills it; the pop-up is untouched for
@@ -1239,60 +1245,8 @@ async function enterConsole(){
     { try{ await loadCatalogue(); }catch(e){} manageLesson(managing); }   // the catalogue has its title
   else forgetManaging();
   nudgeBackup();           // the once-a-week reminder to take a backup
-  whatsNew();
 }
 
-/* ---------- What's new ----------
-   Once per release, and only here, after the key has been accepted and the
-   teacher chosen: over the key box it would be one more thing between a
-   teacher and their class. Noted as seen the moment it is shown, so a
-   refresh, or a second tab, does not bring it back. What goes in it is
-   window.HIGHLIGHTS in changelog.js. */
-const NEWS_SEEN = "hub_news_seen";
-function whatsNew(){
-  const news = window.HIGHLIGHTS;
-  if (OFFLINE || !news || !news.v || !(news.items || []).length) return;
-  try{
-    if (localStorage.getItem(NEWS_SEEN) === news.v) return;
-    localStorage.setItem(NEWS_SEEN, news.v);
-  }catch(e){ return; }   // nowhere to remember it: better never than every time
-  const back = el("div","modal-back");
-  const box = el("div","modal narrow whatsnew");
-  box.setAttribute("role","dialog");
-  box.setAttribute("aria-modal","true");
-  box.setAttribute("aria-labelledby","whatsNewTitle");
-  const head = el("div","whatsnew-head");
-  const title = el("h2","","What's new");
-  title.id = "whatsNewTitle";
-  head.appendChild(title);
-  head.appendChild(el("span","whatsnew-v", "Version " + news.v));
-  box.appendChild(head);
-  const list = el("ul","whatsnew-list");
-  news.items.forEach(it => {
-    const li = el("li","");
-    const ic = el("span","whatsnew-ic");
-    ic.innerHTML = window.hubUI ? window.hubUI.icon(it.icon, 20) : "";
-    li.appendChild(ic);
-    li.appendChild(el("span","", it.text));
-    list.appendChild(li);
-  });
-  box.appendChild(list);
-  const acts = el("div","whatsnew-acts");
-  const more = el("button","btn-ghost","Everything that changed");
-  const ok = el("button","btn-primary","Got it");
-  const close = () => { back.remove(); document.removeEventListener("keydown", onKey); };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
-  ok.addEventListener("click", close);
-  more.addEventListener("click", () => { close(); if ($("logBtn")) $("logBtn").click(); });
-  acts.appendChild(more);
-  acts.appendChild(ok);
-  box.appendChild(acts);
-  back.appendChild(box);
-  back.addEventListener("mousedown", (e) => { if (e.target === back) close(); });
-  document.addEventListener("keydown", onKey);
-  document.body.appendChild(back);
-  setTimeout(() => ok.focus(), 30);
-}
 on("whoGo", "click", async () => {
   whoCancel = false;
   meCode = $("whoAmI").value || "";
@@ -1669,9 +1623,21 @@ function paintClasses(){
     if (ia < 0 && ib < 0) return a.name.localeCompare(b.name);
     return (ia < 0 ? 9999 : ia) - (ib < 0 ? 9999 : ib);
   });
+  /* Classes still to be taught today get Home's pill. The timetable may not
+     have arrived yet, so this draws again once it has. */
+  const tt = window.timetable;
+  const left = tt && tt.classesLeftToday ? tt.classesLeftToday() : new Map();
+  if (tt && !OFFLINE && !paintClasses.askedTimetable){
+    paintClasses.askedTimetable = true;
+    tt.load().then(() => { if (!$("classesView").hidden) paintClasses(); }).catch(() => {});
+  }
   mine.forEach(gr => {
-    const t = el("button","classtile");
-    t.appendChild(el("b","", gr.name));
+    const today = left.get(String(gr.name).toLowerCase());
+    const look = today ? (today.state === "now" ? "now" : "next") : "";
+    const t = el("button","classtile" + (look ? " tt-" + look : ""));
+    const name = el("b","", gr.name);
+    if (today) name.appendChild(el("span","home-chip " + look, today.words));
+    t.appendChild(name);
     t.appendChild(el("span","", gr.students + " student" + (gr.students === 1 ? "" : "s")));
     t.addEventListener("click", () => openClass(gr.name));
     g.appendChild(t);
@@ -1784,9 +1750,14 @@ on("logBtn", "click", () => {
   openModal(box => {
     box.classList.add("changes");
     box.appendChild(el("h2","","What has changed"));
-    box.appendChild(el("p","hint", list.length
-      ? "This console is on v" + list[0].v + "."
-      : "The list of changes could not be loaded."));
+    const onNow = el("p","hint", list.length ? "This console is on " : "The list of changes could not be loaded.");
+    if (list.length){
+      /* Five presses on this number switch the one page trial
+         (onepage-teacher.js) */
+      onNow.appendChild(el("span","changesnow","v" + list[0].v));
+      onNow.appendChild(document.createTextNode("."));
+    }
+    box.appendChild(onNow);
     const wrap = el("div","changelog");
     list.forEach(item => {
       const row = el("div","changerow");
@@ -2276,154 +2247,65 @@ const versionNote = (l) => l.version_of
   ? (l.version_note || "Nothing written down about what has changed.")
   : "The lesson as it was written.";
 
-/* The name, what has changed and whose it is, asked here rather than once the
-   builder has opened. Two reasons for it being this way round. The console
-   already knows the teachers and the other versions, so it can offer the one
-   and turn down a name the other is using; the builder would have to be told
-   both. And a teacher who changes their mind at this point has not yet opened
-   a tab they now have to go and close.
-
-   What is filled in rides along on the address, and the builder saves it as a
-   version of its own as soon as the lesson is on the screen.
-
-   Where there are versions already, it asks which one to start from. That
-   used to be a New version button beside each one in the Versions pop-up,
-   which has gone into Edit; the choice it gave had to come with it. */
-function newVersionPopup(fromId){
-  const root = rootOf(fromId);
-  const family = familyOf(root);
-  const taken = versionsOf(root).map(v => (v.version_name || "").trim().toLowerCase());
-  openModal(box => {
-    modalTitle(box, "A new version of “" + titleOf(root) + "”");
-    box.appendChild(el("p","modal-text",
-      "It opens in the lesson builder as a version of its own. Nothing that exists is changed."));
-
-    const nameIn = fieldRow(box, "What is this version called?", "text", "");
-    nameIn.placeholder = "Lower ability";
-
-    let fromSel = null;
-    if (family.length > 1){
-      const fromWrap = el("div","field");
-      fromWrap.appendChild(el("label","","Start from"));
-      fromSel = document.createElement("select");
-      family.forEach(l => {
-        const o = document.createElement("option");
-        o.value = l.lesson_id;
-        o.textContent = l.version_of ? versionName(l) : "The original";
-        fromSel.appendChild(o);
-      });
-      fromSel.value = fromId;
-      fromWrap.appendChild(fromSel);
-      box.appendChild(fromWrap);
-    }
-
-    const noteWrap = el("div","field");
-    noteWrap.appendChild(el("label","","What has changed?"));
-    const noteIn = document.createElement("textarea");
-    noteIn.rows = 3;
-    noteIn.placeholder = "Shorter reading, the code is started off for them, and the extension is left out.";
-    noteWrap.appendChild(noteIn);
-    box.appendChild(noteWrap);
-
-    const codeWrap = el("div","field");
-    codeWrap.appendChild(el("label","","Which teacher is it for?"));
-    const codeSel = document.createElement("select");
-    const none = document.createElement("option");
-    none.value = ""; none.textContent = "Nobody in particular";
-    codeSel.appendChild(none);
-    teacherCodes.forEach(c => {
-      const o = document.createElement("option");
-      o.value = c; o.textContent = teacherNames[c] ? c + " · " + teacherNames[c] : c;
-      codeSel.appendChild(o);
-    });
-    codeSel.value = teacherCodes.indexOf(meCode) >= 0 ? meCode : "";
-    codeWrap.appendChild(codeSel);
-    box.appendChild(codeWrap);
-
-    const msg = el("p","hint","");
-    const go = el("button","btn-primary modal-cta","Open it in the builder");
-    const send = () => {
-      const name = nameIn.value.trim().slice(0, 60);
-      if (!name){ msg.textContent = "Give the version a name, so it can be told from the others."; nameIn.focus(); return; }
-      if (taken.indexOf(name.toLowerCase()) >= 0){
-        msg.textContent = "There is already a version called that. Give this one a different name.";
-        nameIn.focus();
-        return;
-      }
-      closeModal();
-      const from = fromSel ? fromSel.value : fromId;
-      consoleNav.go("author.html?edit=" + encodeURIComponent(from) + "&version=new" +
-                  "&vname=" + encodeURIComponent(name) +
-                  "&vnote=" + encodeURIComponent(noteIn.value.trim().slice(0, 300)) +
-                  "&vcode=" + encodeURIComponent(codeSel.value));
-    };
-    go.addEventListener("click", send);
-    nameIn.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
-    box.appendChild(go);
-    const no = el("button","btn-ghost modal-stay","Cancel");
-    no.addEventListener("click", closeModal);
-    box.appendChild(no); box.appendChild(msg);
-    scrollBody(box);
-    setTimeout(() => { try{ nameIn.focus(); }catch(e){} }, 30);
-  });
+/* Edit goes straight to the builder. Which version is open is chosen there,
+   from the drop-down beside the title: from the hub it starts on the
+   original, from a class on the version that class has, which is the id
+   each caller passes in. */
+function editLesson(id){
+  consoleNav.go("author.html?edit=" + encodeURIComponent(id));
+}
+/* The switcher in the top bar: the student side as a whole, with example
+   lessons, marks and feedback, rather than one lesson as Preview does. */
+if ($("studentViewBtn")) $("studentViewBtn").addEventListener("click", () => consoleNav.go("studentview.html"));
+/* The same page the hub's Preview opens, from anywhere a lesson is. */
+function previewLesson(id){
+  consoleNav.go("lessonpreview.html?id=" + encodeURIComponent(id));
 }
 
-/* Edit is a decision rather than a default. Opening the original when a
-   version was meant, or the other way round, changes the lesson a class is
-   actually doing, and Save writes over it with nothing to undo it with.
-
-   It also stands in for the Versions pop-up that used to sit beside it: every
-   version is listed here as one button, so finding a version and opening it
-   is the same press. It used to explain what each choice would change in a
-   sentence apiece, which nobody read; one line under the list says it once.
-
-   Opened from a class's card on a version, that version is picked out, so
-   the one the class is doing is the one the eye lands on. */
-function editLesson(id){
-  const root = rootOf(id);
-  const open = (which) => {
-    closeModal();
-    consoleNav.go("author.html?edit=" + encodeURIComponent(which));
-  };
-  openModal(box => {
-    box.classList.add("roomy");
-    modalTitle(box, "Edit “" + titleOf(root) + "”");
-    box.appendChild(el("p","modal-text","Do you want to edit:"));
-    /* The original is what most edits are for, so it is the big button.
-       The versions are a list under it, and a new version is a quiet
-       button at the bottom, so it is not mistaken for one more of them. */
-    const original = el("button","btn-primary edit-original",
-      catOf(root).assessment ? "The original assessment" : "The original lesson");
-    original.addEventListener("click", () => open(root));
-    box.appendChild(original);
-    const versions = versionsOf(root);
-    if (versions.length){
-      const list = el("div","verlist");
-      versions.forEach(v => {
-        const row = el("button","ov-row vrow");
-        const words = el("span","pick-lesson");
-        words.appendChild(el("span","t", versionName(v)));
-        if (v.version_code) words.appendChild(el("span","pick-unit", v.version_code));
-        row.appendChild(words);
-        row.appendChild(el("span","edit","→"));
-        if (v.lesson_id === id) row.classList.add("on");
-        row.addEventListener("click", () => open(v.lesson_id));
-        list.appendChild(row);
-      });
-      box.appendChild(list);
-    }
-    /* A new version asks what it is called before anything opens, so the
-       builder arrives already knowing and nothing has to be filled in twice. */
-    const fresh = el("button","btn-ghost edit-newversion","+ A new version");
-    fresh.addEventListener("click", () => { closeModal(); newVersionPopup(id); });
-    box.appendChild(fresh);
-    box.appendChild(el("p","hint", OFFLINE
-      ? "Anyone opening the one you edit sees the change."
-      : "Every class on the one you edit sees the change."));
-    const no = el("button","btn-ghost modal-stay","Cancel");
-    no.addEventListener("click", closeModal);
-    box.appendChild(no);
-    scrollBody(box);
+/* Cover and home learning have no Manage, so their cards are never picked
+   in the slim column and their version line always opens. */
+const kindIsUnmanaged = (l) => kindOf(l) === "cover" || kindOf(l) === "homework";
+/* "Version Original ▾" on a card. The words are the button. */
+function versionLine(id, onOpen){
+  const p = el("p","verline");
+  const b = el("button","verline-btn");
+  b.type = "button";
+  b.appendChild(document.createTextNode("Version "));
+  b.appendChild(el("b","", versionOfId(id) || "Original"));
+  b.appendChild(el("span","caret"));
+  b.title = "Change the version";
+  b.addEventListener("click", (e) => { e.stopPropagation(); onOpen(e); });
+  p.appendChild(b);
+  return p;
+}
+function versionRows(id){
+  return familyOf(id).map(v => ({ id: v.lesson_id, name: versionName(v),
+    sub: v.version_of ? [v.version_code, v.version_note].filter(Boolean).join(" · ") : "The lesson as it was written" }));
+}
+/* A new version is named in the drop-down, then made in the builder, which
+   saves it as soon as the lesson is on the screen. */
+function newVersionFrom(fromId, name, note){
+  consoleNav.go("author.html?edit=" + encodeURIComponent(fromId) + "&version=new" +
+                "&vname=" + encodeURIComponent(name.slice(0, 60)) +
+                "&vnote=" + encodeURIComponent(note.slice(0, 300)) +
+                "&vcode=" + encodeURIComponent(teacherCodes.indexOf(meCode) >= 0 ? meCode : ""));
+  return Promise.resolve();
+}
+const takenNames = (id) => versionsOf(rootOf(id)).map(v => (v.version_name || "").trim().toLowerCase());
+function classVersionMenu(e, id){
+  window.versionMenu.open(e, {
+    title: "Version for " + cls,
+    family: versionRows(id), current: id, taken: takenNames(id),
+    onPick: (chosen) => confirmSwitch(id, chosen),
+    onCreate: OFFLINE ? null : (name, note) => newVersionFrom(id, name, note)
+  });
+}
+function hubVersionMenu(e, id){
+  window.versionMenu.open(e, {
+    title: "Open a version in the builder",
+    family: versionRows(id), current: id, taken: takenNames(id),
+    onPick: (chosen) => editLesson(chosen),
+    onCreate: OFFLINE ? null : (name, note) => newVersionFrom(id, name, note)
   });
 }
 
@@ -2507,30 +2389,6 @@ async function addLessonToClass(id, onDone, opts){
   });
 }
 
-/* Swapping this class from one version to another. Work is kept per lesson
-   and a version is its own lesson, so what a class has written on the version
-   they were on stays with it: it is out of sight while they are on another
-   one and back the moment they are swapped over again. Said plainly here
-   because a teacher swapping a class mid-unit needs to know it before they
-   press the button, not afterwards. */
-function pickVersionFor(id){
-  const family = familyOf(id);
-  if (family.length < 2) return;
-  openModal(box => {
-    modalTitle(box, "Which version for " + cls + "?");
-    versionChoice(box, family, id, async (chosen) => {
-      if (chosen === id){ closeModal(); return; }
-      closeModal();
-      confirmSwitch(id, chosen);
-    });
-    box.appendChild(el("p","hint",
-      "Swapping keeps when the lesson opens and closes, and which tasks are open."));
-    const no = el("button","btn-ghost modal-stay","Cancel");
-    no.addEventListener("click", closeModal);
-    box.appendChild(no);
-    scrollBody(box);
-  });
-}
 function confirmSwitch(from, to){
   openModal(box => {
     modalTitle(box, "Move " + cls + " to “" + versionOfId(to) + "”?");
@@ -2887,11 +2745,11 @@ function lessonCards(list, box, opts){
     card.dataset.lesson = l.lesson_id;
     const head = el("div","lp-head");
     head.appendChild(el("b","", titleOf(l.lesson_id)));
-    const alts = versionsOf(l.lesson_id);
-    if (alts.length) head.appendChild(el("span","statechip open",
-      alts.length + " version" + (alts.length === 1 ? "" : "s")));
     if (opts.suggest && opts.suggest(l)) head.appendChild(suggestedPill());
     card.appendChild(head);
+    /* The hub has no class to move, so choosing a version here opens it in
+       the builder. */
+    card.appendChild(versionLine(l.lesson_id, (e) => hubVersionMenu(e, l.lesson_id)));
     if (opts.where) card.appendChild(unitsLine("p", "lp-from", l, opts.where, opts.here));
     /* With no classes to publish to, what a teacher needs off this card is
        the address to paste into Teams, and the code that opens it if the
@@ -2916,7 +2774,7 @@ function lessonCards(list, box, opts){
       (v) => OFFLINE ? shareLink(v) : distribute(v));
     const deleteIt = () => whichVersion(l.lesson_id, "Which one do you want to delete?",
       (v) => deleteLesson(v));
-    const previewIt = () => consoleNav.go("lessonpreview.html?id=" + encodeURIComponent(l.lesson_id));
+    const previewIt = () => previewLesson(l.lesson_id);
     const give = el("button","btn-primary", OFFLINE ? "Get link" : "Give to classes");
     give.addEventListener("click", giveIt);
     const pv = el("button","btn-ghost","Preview");
@@ -4842,6 +4700,40 @@ function confirmReset(st, after){
     box.appendChild(go); box.appendChild(no); box.appendChild(msg);
   });
 }
+/* One-time code, on a student's profile. For a student in the room who
+   cannot get in: the teacher reads the code out, and the student types it
+   with their username under ? on the front page. Nothing about their
+   password changes. The server keeps only a hash of it, so it is shown once
+   here and cannot be looked up again: pressing again makes a new one. */
+function giveSigninCode(st){
+  const first = String(st.display_name || st.username).trim().split(/\s+/)[0];
+  openModal(async box => {
+    modalTitle(box, "A one-time code for " + first);
+    const wait = el("p","modal-text","Making a code\u2026");
+    box.appendChild(wait);
+    const close = el("button","btn-primary modal-cta","Done");
+    close.addEventListener("click", closeModal);
+    try{
+      const r = await fetch(API + "/api/teacher/signin-code", { method:"POST", headers: HJ(),
+                                                               body: JSON.stringify({ username: st.username }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Could not make a code.");
+      wait.remove();
+      const code = el("p","signin-code", j.code);
+      code.setAttribute("aria-label", "Code " + String(j.code).split("").join(" "));
+      box.appendChild(code);
+      box.appendChild(el("p","modal-text","On the sign-in page they press ?, then Sign in with a code, and type their username, " +
+        st.username + ", and this code."));
+      const until = new Date(j.expires || (Date.now() + (j.minutes || 15) * 60000));
+      box.appendChild(el("p","hint","It works once, until " + String(until.getHours()).padStart(2,"0") + ":" +
+        String(until.getMinutes()).padStart(2,"0") + " (" + (j.minutes || 15) + " minutes). Their password does not change. " +
+        "Making another code stops this one working."));
+    }catch(e){
+      wait.textContent = e.message === "Failed to fetch" ? "Could not reach the server. Try again in a moment." : e.message;
+    }
+    box.appendChild(close);
+  });
+}
 function pwField(box, label){
   const w = el("div","field");
   w.appendChild(el("label","",label));
@@ -5697,26 +5589,21 @@ function paintLessonGrid(){
       card.appendChild(el("p","lp-note", (closed ? "Closed " : "Closes ") + niceDate(a.close_on) + " at " + CLOSES_AT));
     card.appendChild(head);
     if (l.filedIn != null) card.appendChild(el("p","lp-from", "From " + whereFrom(catOf(l.lesson_id), yearOfUnit(unit))));
-    /* Which version this class is on, and the way to change it. Only where
-       there is more than one: a line reading "Version Original" on every card
-       in a hub that has no versions in it is noise on 27 classes' worth of
-       lessons. */
-    const family = familyOf(l.lesson_id);
-    if (family.length > 1){
-      const vrow = el("p","lp-note verpick");
-      vrow.appendChild(document.createTextNode("Version "));
-      const vchip = el("button","statechip chip-live " + (l.version_of ? "open" : "shut"),
-                       versionName(l));
-      vchip.title = "Choose which version " + cls + " has";
-      vchip.addEventListener("click", (e) => { e.stopPropagation(); pickVersionFor(l.lesson_id); });
-      vrow.appendChild(vchip);
-      card.appendChild(vrow);
-    }
+    /* Which version this class is on, and the way to change it, on every
+       card so the cards line up whether a lesson has versions or not. Quiet,
+       because it is read far more often than it is changed. */
+    card.appendChild(versionLine(l.lesson_id, (e) => {
+      /* In the slim column beside the Manage panel the version line is
+         most of a small card, so a click meant for the lesson kept opening
+         the drop-down. There it only opens on the card already picked; on
+         any other card it picks the card, as a click anywhere else on it does. */
+      if ($("lessonsView").classList.contains("mg-open") && l.lesson_id !== lessonId && !kindIsUnmanaged(l)){
+        manageLesson(l.lesson_id);
+        return;
+      }
+      classVersionMenu(e, l.lesson_id);
+    }));
     if (lessonLocks[l.lesson_id]) card.appendChild(el("p","lp-note","Locked for " + cls));
-    /* Marking happens between lessons, and an assessment a class can still
-       open is one that can change while it is being marked. Only an
-       assessment has anything to mark this way. */
-    if (l.assessment) card.appendChild(markingLockRow(l.lesson_id));
     const acts = el("div","lp-acts");
     const pub = el("button", live ? "btn-ghost" : "btn-primary", live ? "Unpublish" : "Publish");
     pub.addEventListener("click", () => {
@@ -5729,11 +5616,8 @@ function paintLessonGrid(){
        teacher comes back to its card for is the link. */
     const homework = kindOf(l) === "homework";
     const cover = kindOf(l) === "cover";
-    const man = el("button","btn-ghost", homework ? "Copy link" : "Manage");
-    man.addEventListener("click", () => {
-      if (homework) sharePopup(l.lesson_id);
-      else manageLesson(l.lesson_id);
-    });
+    const man = el("button","btn-ghost","Manage");
+    man.addEventListener("click", () => manageLesson(l.lesson_id));
     const edit = el("button","btn-ghost","Edit");
     edit.title = "Open in the lesson builder";
     edit.addEventListener("click", () => editLesson(l.lesson_id));
@@ -5745,7 +5629,7 @@ function paintLessonGrid(){
        until it is published or scheduled. A cover lesson has nothing to pace,
        since none of its pages lock, so it has no Manage at all. It had Cover
        details in that place until 17.8.4. */
-    if (!cover && (live || !homework)) acts.appendChild(man);
+    if (!cover && !homework) acts.appendChild(man);
     /* With the Manage panel open the cards are a skinny column of titles,
        and the card itself is how another lesson is picked. */
     if (!cover && !homework){
@@ -5756,14 +5640,19 @@ function paintLessonGrid(){
       });
     }
     /* View work is its own button, unless the screen is too narrow for four */
-    const extras = [["Edit in the builder", () => editLesson(l.lesson_id)],
+    const extras = [["Preview as a student", () => previewLesson(l.lesson_id)],
+                    ["Edit in the builder", () => editLesson(l.lesson_id)],
                     ["Download lesson JSON", () => downloadLessonJson(l.lesson_id)],
                     ["Remove from " + cls, () => removeFromClass(l)]];
-    if (family.length > 1) extras.unshift(["Choose the version", () => pickVersionFor(l.lesson_id)]);
+    /* Home learning's link lives here, with View work on the card in its
+       place: the work is what a teacher comes back for most days. */
+    if (homework && live) extras.unshift(["Copy link", () => sharePopup(l.lesson_id)]);
     /* A practical's own button goes to the marking, so its mark book is here.
        A test's button already is the mark book. */
     if (l.practical) extras.unshift(["Mark book", () => openWorkPage(l.lesson_id, "markbook")]);
-    if (narrow()) extras.unshift([way.label, openWork]);
+    /* Home learning has no Manage, so its work button keeps the place on a
+       narrow screen too. */
+    if (narrow() && !homework) extras.unshift([way.label, openWork]);
     else {
       const vw = el("button","btn-ghost",way.label);
       vw.addEventListener("click", openWork);
@@ -6326,60 +6215,6 @@ async function addWholeUnit(name){
   }catch(e){ say("Could not add that unit", e.message); }
 }
 
-/* ---------- locking an assessment for marking ----------
-   The class can still open it and read their work, and see their mark once
-   it is there, but nothing they hand in is accepted until it is unlocked.
-   The server refuses the write, so a page left open from last lesson cannot
-   slip a change in either. Per class, like every other lock. */
-let markingLocks = {};       // lesson_id -> locked for marking for this class
-function markingLockRow(id){
-  const on = !!markingLocks[id];
-  const row = el("p","lp-note verpick");
-  row.appendChild(document.createTextNode("Lock for marking "));
-  const chip = el("button","statechip chip-live " + (on ? "wait" : "shut"), "");
-  /* the console's own padlock, drawn in the chip's colour, not an emoji */
-  if (on && window.hubUI) chip.innerHTML = window.hubUI.icon("lock", 13) + " ";
-  chip.appendChild(document.createTextNode(on ? "On" : "Off"));
-  chip.type = "button";
-  chip.title = on ? "Locked: " + cls + " can see this but cannot change it. Click to unlock."
-                  : "Stop " + cls + " changing this while you mark it";
-  chip.addEventListener("click", (e) => { e.stopPropagation(); setMarkingLock(id, !on); });
-  row.appendChild(chip);
-  return row;
-}
-async function setMarkingLock(id, on){
-  try{
-    const r = await fetch(API + "/api/release", { method:"POST", headers: HJ(),
-      body: JSON.stringify({ lesson: id, group: cls, markingLocked: on }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || "Could not change that.");
-    markingLocks[id] = !!d.markingLocked;
-  }catch(e){ say(on ? "Could not lock it" : "Could not unlock it", e.message); return; }
-  paintLessonGrid();
-  /* Manage draws the same switch, so it has to show the change too */
-  const inManage = $("markingLockBox");
-  if (inManage && lessonId === id) paintMarkingBox(inManage);
-}
-/* The same switch near the top of Manage, with the words to say what it does. */
-function paintMarkingBox(box){
-  box.innerHTML = "";
-  const on = !!markingLocks[lessonId];
-  box.className = "marklock" + (on ? " on" : "");
-  const ico = el("span","marklock-ico");
-  ico.innerHTML = window.hubUI ? window.hubUI.icon(on ? "lock" : "unlock", 20) : "";
-  box.appendChild(ico);
-  const words = el("div","marklock-words");
-  words.appendChild(el("b","", on ? "Locked for marking" : "Lock for marking"));
-  words.appendChild(el("span","", on
-    ? cls + " can see their work but cannot change it. Unlock it when you have finished marking."
-    : "Stops " + cls + " changing their work while you mark it. They can still see it."));
-  box.appendChild(words);
-  const btn = el("button", on ? "btn-ghost" : "btn-primary", on ? "Unlock" : "Lock for marking");
-  btn.type = "button";
-  btn.addEventListener("click", () => { btn.textContent = "…"; setMarkingLock(lessonId, !on); });
-  box.appendChild(btn);
-}
-
 /* ---------- managing one lesson (big pop-up) ---------- */
 /* Lessons and practical assessments have pages that lock; a marked
    assessment and home learning do not. progressMath decides, so the console
@@ -6419,10 +6254,8 @@ async function loadClassLocks(){
     const r = await fetch(API + "/api/release?all=1&group=" + encodeURIComponent(cls) + "&t=" + Date.now(), { headers: H(), cache: "no-store" });
     const d = await r.json();
     lessonLocks = {};
-    markingLocks = {};
     (d.rows || []).forEach(row => {
       lessonLocks[row.lesson] = !!row.lessonLocked;
-      markingLocks[row.lesson] = !!row.markingLocked;
     });
   }catch(e){
     /* The padlock on a lesson card is extra detail, and this must not reject:
@@ -6507,13 +6340,6 @@ function openManage(){
 /* What Manage holds, the same in the pop-up and on the page. */
 function fillManage(box){
   {
-    /* First, because it is the thing a teacher opens Manage for once the
-       class has handed in. */
-    if (lessonJson && lessonJson.assessment){
-      const mlb = el("div"); mlb.id = "markingLockBox";
-      paintMarkingBox(mlb);
-      box.appendChild(mlb);
-    }
     const bar = el("div","toolrow");
     const mine = assigns.find(a => a.lesson_id === lessonId && a.group_name.toLowerCase() === cls.toLowerCase());
     const isLive = mine ? !!mine.published : !!catOf(lessonId).published;
@@ -6572,17 +6398,16 @@ function fillManage(box){
   }
 }
 
-/* ---------- Manage as a panel (trial) ----------
-   Off unless a teacher turns it on in Settings, and per device, so trying
-   it changes nothing for anyone else. The pacing on the left of the panel
+/* ---------- Manage as a panel ----------
+   Was a trial in Settings until 19.9.3, and is now how Manage opens on a
+   class's lessons. The pacing on the left of the panel
    and a preview of one task beside it: the last task opened, until a row is
    picked. Where each student has got to was tried here and taken out: it
    needed every student's work fetched before it could say anything, and
    the wait was worse than not knowing. */
-function managePageOn(){
-  try{ return !!((JSON.parse(localStorage.getItem("hub_prefs") || "{}").ui || {}).managePage); }
-  catch(e){ return false; }
-}
+/* Always on now. Kept as a function because the pop-up still stands in
+   wherever there is no class screen to sit beside (managePanelHere). */
+function managePageOn(){ return true; }
 function managePanelHere(){
   /* The panel lives on a class's lessons screen. Manage opened from anywhere
      else (Home's Live now) is still the pop-up, because there is no column
@@ -6863,13 +6688,6 @@ async function refreshRelease(){
   if (!canLockPages()){
     locks = new Set();
     if (!lessonJson || !lessonJson.assessment){ paintTasks(); return; }   // home learning
-    /* Its questions are never locked, but it can be locked for marking, and
-       Manage has to open showing whether it is. */
-    try{
-      const r = await fetch(API + "/api/release?lesson=" + encodeURIComponent(lessonId) + "&group=" + encodeURIComponent(cls) + "&t=" + Date.now(), { cache: "no-store" });
-      const d = await r.json();
-      markingLocks[lessonId] = !!d.markingLocked;
-    }catch(e){ /* the grid's answer stands */ }
     paintTasks();
     return;
   }
@@ -6884,7 +6702,6 @@ async function refreshRelease(){
       usingDefaults = false;
     } else { locks = new Set(); usingDefaults = false; }
     lessonLocks[lessonId] = !!d.lessonLocked;
-    markingLocks[lessonId] = !!d.markingLocked;
     locksUnknown = false;
   }catch(e){
     /* The pop-up still opens: manageLesson awaits this one, so throwing here
@@ -6931,6 +6748,7 @@ function paintTasks(){
         ? "A cover lesson is never locked. Students open each page by having a go at the one before."
       : (lessonJson.homework && !lessonJson.assessment)
         ? "Home learning is never locked, so every page is open."
+      : !canLockPages() ? "Every page is open to " + cls + " while it is published."
       : locks.size === 0 ? "Every task is open for " + cls + "."
       : locks.size >= rows ? "Every task is locked for " + cls + "."
       : locks.size + " task" + (locks.size === 1 ? "" : "s") + " locked for " + cls + ".";
@@ -7569,10 +7387,10 @@ if (OFFLINE){
 window.consoleReady = true;
 </script>
 <!-- the newer layout, built on top of everything above -->
-<script src="console-ui.js?v=19.2.1"></script>
+<script src="console-ui.js?v=19.9.3"></script>
 <script src="lesson-update.js"></script>
 <script src="arbor-import.js"></script>
-<script src="timetable.js?v=19.2.1"></script>
+<script src="timetable.js?v=19.9"></script>
 <script src="student-profile.js"></script>
 <script src="console-search.js?v=19.0.2"></script>
 <script src="voice.js"></script>

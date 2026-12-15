@@ -1,0 +1,271 @@
+{
+  "title": "7.1.5 - Practical: Driving Game",
+  "blocks": [
+    {
+      "type": "page",
+      "id": "page1",
+      "title": "Reminders",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "text",
+          "id": "page1_1",
+          "heading": "Your mission: make a Driving Game",
+          "html": "<p>You are going to make your own <b>driving&nbsp;game in Scratch</b>.<br>The player drives a vehicle sprite from the start line to the finish line without going off the track or hitting any obstacles.</p><p>In your lessons you made a <b>maze game</b>. A driving game uses all the same ideas: the track is your maze, the grass is your walls and the finish line is the end of the maze.</p><ul><li>Read the reminders on this page first. They cover everything from your lessons.</li><li>Look at the rubric by clicking <b>Show Rubric</b> at the bottom to see what you need to be successful.</li><li>On the next page, open Scratch, make your game, then paste a screenshot of it.</li></ul>"
+        },
+        {
+          "type": "choice",
+          "id": "page1_2",
+          "title": "",
+          "task": "",
+          "prompt": "Click on any of the buttons below that you need a reminder of:",
+          "options": [
+            {
+              "label": "Creating a level",
+              "blocks": [
+                {
+                  "type": "text",
+                  "id": "page1_2_1_1",
+                  "heading": "Reminder: drawing a track",
+                  "html": "<p>Each level of your game is a <b>backdrop</b>.</p><ol><li>Click <b>Stage</b> (the Backdrop box) on the right of the screen.</li><li>Click the <b>Backdrops</b> tab at the top left.</li><li>Click the <b>Paint</b> icon (the paintbrush) to start a new backdrop.</li><li>Draw your track. Use <b>one colour for the grass</b> beside the track and a <b>different colour for the finish line</b>, so your code can tell them apart. Draw a start line too, so the player knows where to begin.</li></ol><p><b>Obstacles:</b> draw them in the grass colour, or another colour of their own, so touching one counts as crashing.</p><p><b>More levels:</b> paint another backdrop in the same way and name each one, like <b>Level 1</b>, <b>Level 2</b> and <b>Level 3</b>. Make each track a little harder, with tighter bends or more obstacles. You can also paint a <b>Start</b> and an <b>End</b> backdrop.</p>"
+                }
+              ]
+            },
+            {
+              "label": "Moving the player",
+              "blocks": [
+                {
+                  "type": "text",
+                  "id": "page1_2_2_1",
+                  "heading": "Reminder: driving the vehicle",
+                  "html": "<p>Click on your vehicle sprite, then use one script for each arrow key.</p><table><thead><tr><th>When this key is pressed</th><th>Use this block</th></tr></thead><tbody><tr><td><code>when right arrow key pressed</code></td><td><code>change x by 10</code></td></tr><tr><td><code>when left arrow key pressed</code></td><td><code>change x by -10</code></td></tr><tr><td><code>when up arrow key pressed</code></td><td><code>change y by 10</code></td></tr><tr><td><code>when down arrow key pressed</code></td><td><code>change y by -10</code></td></tr></tbody></table><p><b>x</b> is left and right. <b>y</b> is up and down.</p><p>If your vehicle is too big for the track, make it smaller by changing its <b>Size</b> under the stage.</p>"
+                }
+              ]
+            },
+            {
+              "label": "If blocks (selection)",
+              "blocks": [
+                {
+                  "type": "text",
+                  "id": "page1_2_3_1",
+                  "heading": "Reminder: if blocks (selection)",
+                  "html": "<p>Selection lets your game make a decision. An <code>if</code> block only runs the blocks inside it when its check is true.</p><ul><li><code>if touching color ? then</code><ul><li><code>go to x: __ y: __</code></li></ul></li></ul><p>Click the colour in the <code>touching color</code> block, then use the dropper to pick your grass colour. Now going off the track sends the vehicle back to the start line.</p><p>To find the numbers for <code>go to x: y:</code>, drag your vehicle to the start line. Its x and y are shown under the stage.</p>"
+                }
+              ]
+            },
+            {
+              "label": "Forever blocks (iteration)",
+              "blocks": [
+                {
+                  "type": "text",
+                  "id": "page1_2_4_1",
+                  "heading": "Reminder: forever blocks (iteration)",
+                  "html": "<p>An <code>if</code> block on its own only checks once. Put it inside a <code>forever</code> block and it keeps checking for the whole game.</p><ul><li><code>when green flag clicked</code><ul><li><code>go to x: __ y: __</code> (the start line)</li><li><code>forever</code><ul><li><code>if touching color (grass) then</code><ul><li><code>go to x: __ y: __</code></li></ul></li><li><code>if touching color (finish line) then</code><ul><li><code>next backdrop</code></li><li><code>go to x: __ y: __</code></li></ul></li></ul></li></ul></li></ul><p>The first <code>if</code> checks whether the vehicle has gone off the track. The second checks whether it has reached the finish line.</p>"
+                }
+              ]
+            },
+            {
+              "label": "Variables",
+              "blocks": [
+                {
+                  "type": "text",
+                  "id": "page1_2_5_1",
+                  "heading": "Reminder: variables",
+                  "html": "<p>A variable stores a value that can change while the game runs, like the level you are on.</p><ol><li>Click <b>Variables</b>, then <b>Make a Variable</b>, and call it <b>level</b>.</li><li>When the green flag is clicked, use <code>set level to 1</code>.</li><li>When the vehicle reaches the finish line, use <code>change level by 1</code>.</li></ol><p>You could also make a variable for <b>lives</b>, <b>laps</b>, <b>coins</b> or a <b>timer</b>.</p>"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "page2",
+      "title": "Make your game",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "link",
+          "id": "page2_1",
+          "url": "https://scratch.mit.edu/projects/editor/",
+          "title": "Open Scratch",
+          "heading": "Make your game",
+          "task": "Make your driving game in Scratch. Look back at the reminders and the rubric if you get stuck.",
+          "confirm": false
+        },
+        {
+          "type": "image",
+          "id": "page2_2",
+          "title": "Your Scratch work",
+          "task": "Paste a screenshot of your game, showing your code and your stage."
+        }
+      ]
+    }
+  ],
+  "intro": "Make your own Driving Game in Scratch using everything you have learnt in your lessons.",
+  "unit": "7.1 Programming with Scratch",
+  "year": "Year 7",
+  "perfectTarget": "Stretch yourself: add a timer or a lap counter, or make an obstacle that moves across the track and sends the vehicle back to the start.",
+  "zeroStrength": "You made a start on your Scratch game.",
+  "marking": "rubric",
+  "rubric": [
+    {
+      "name": "Warm Up",
+      "description": "You have made a game in Scratch. You can control a sprite and the game includes at least one level with a beginning and an ending spot."
+    },
+    {
+      "name": "Level Up",
+      "description": "You have developed a good game in Scratch. Your game has at least two levels and includes selection (for example, if you go off the track the sprite goes back to the beginning, or moves back 10 steps)."
+    },
+    {
+      "name": "Power Up",
+      "description": "You have designed an advanced game in Scratch. Your game uses selection and iteration (for example, repeating instructions in a forever block) and includes at least one variable (for example, lives, timer, coins)."
+    },
+    {
+      "name": "Go for Gold",
+      "description": "You have created an exceptional game in Scratch with at least three levels. Your game uses selection, iteration, variables and has start and end backdrops."
+    }
+  ],
+  "rubricOrder": "lowest-first",
+  "practical": true,
+  "assessment": true,
+  "practiceAssessment": true,
+  "topics": {
+    "movement": {
+      "label": "Driving the vehicle",
+      "strength": "You can drive your vehicle sprite around with the arrow keys.",
+      "target": "Make your vehicle move with all four arrow keys, using change x by 10 and -10 and change y by 10 and -10.",
+      "level": "Warm Up"
+    },
+    "levelDesign": {
+      "label": "Track design",
+      "strength": "You drew a clear track with a start line and a finish line.",
+      "target": "Draw a clear track for your level, with one colour for the grass and a different colour for the finish line.",
+      "level": "Warm Up"
+    },
+    "moreLevels": {
+      "label": "More than one level",
+      "strength": "Your game has more than one track, so the player has more to do.",
+      "target": "Add another level by painting a new track backdrop and switching to it when the vehicle reaches the finish line.",
+      "level": "Level Up"
+    },
+    "selection": {
+      "label": "Selection",
+      "strength": "You used selection with an if block to check when the vehicle goes off the track.",
+      "target": "Use an if block to check if the vehicle is touching the grass colour, then send it back to the start with go to x: y:.",
+      "level": "Level Up"
+    },
+    "iteration": {
+      "label": "Iteration",
+      "strength": "You used iteration with a forever block so your game keeps checking where the vehicle is.",
+      "target": "Put your if blocks inside a forever block, so the game checks them all the time and not just once.",
+      "level": "Power Up"
+    },
+    "variables": {
+      "label": "Variables",
+      "strength": "You used a variable to keep track of something in your game, like the level, lives or laps.",
+      "target": "Make a variable, such as level, lives or laps, set it at the start and change it while the game is played.",
+      "level": "Power Up"
+    },
+    "threeLevels": {
+      "label": "Three levels or more",
+      "strength": "Your game has at least three tracks, each one a new challenge.",
+      "target": "Add a third track, and try to make each one a little harder than the one before, with tighter bends or more obstacles.",
+      "level": "Go for Gold"
+    },
+    "startEnd": {
+      "label": "Start and end backdrops",
+      "strength": "Your game has a start screen and an end screen, which makes it feel finished.",
+      "target": "Add a start backdrop that explains how to play and an end backdrop that tells the player they have won the race.",
+      "level": "Go for Gold"
+    },
+    "obstacles": {
+      "label": "Obstacles",
+      "strength": "Your track has obstacles to steer around, which makes it more of a challenge.",
+      "target": "Add obstacles to your track, and use an if block so hitting one sends the vehicle back to the start."
+    },
+    "testing": {
+      "label": "Testing",
+      "strength": "You tested your game carefully, so it works the way you planned.",
+      "target": "Play your game all the way through after every change to check each track works."
+    }
+  },
+  "responses": {
+    "all": [
+      {
+        "type": "choice",
+        "id": "resp_all_1",
+        "title": "",
+        "task": "",
+        "prompt": "Click on any of the buttons below that you need a reminder of:",
+        "options": [
+          {
+            "label": "Creating a level",
+            "blocks": [
+              {
+                "type": "text",
+                "id": "resp_all_1_1_1",
+                "heading": "Reminder: drawing a track",
+                "html": "<p>Each level of your game is a <b>backdrop</b>.</p><ol><li>Click <b>Stage</b> (the Backdrop box) on the right of the screen.</li><li>Click the <b>Backdrops</b> tab at the top left.</li><li>Click the <b>Paint</b> icon (the paintbrush) to start a new backdrop.</li><li>Draw your track. Use <b>one colour for the grass</b> beside the track and a <b>different colour for the finish line</b>, so your code can tell them apart. Draw a start line too, so the player knows where to begin.</li></ol><p><b>Obstacles:</b> draw them in the grass colour, or another colour of their own, so touching one counts as crashing.</p><p><b>More levels:</b> paint another backdrop in the same way and name each one, like <b>Level 1</b>, <b>Level 2</b> and <b>Level 3</b>. Make each track a little harder, with tighter bends or more obstacles. You can also paint a <b>Start</b> and an <b>End</b> backdrop.</p>"
+              }
+            ]
+          },
+          {
+            "label": "Moving the player",
+            "blocks": [
+              {
+                "type": "text",
+                "id": "resp_all_1_2_1",
+                "heading": "Reminder: driving the vehicle",
+                "html": "<p>Click on your vehicle sprite, then use one script for each arrow key.</p><table><thead><tr><th>When this key is pressed</th><th>Use this block</th></tr></thead><tbody><tr><td><code>when right arrow key pressed</code></td><td><code>change x by 10</code></td></tr><tr><td><code>when left arrow key pressed</code></td><td><code>change x by -10</code></td></tr><tr><td><code>when up arrow key pressed</code></td><td><code>change y by 10</code></td></tr><tr><td><code>when down arrow key pressed</code></td><td><code>change y by -10</code></td></tr></tbody></table><p><b>x</b> is left and right. <b>y</b> is up and down.</p><p>If your vehicle is too big for the track, make it smaller by changing its <b>Size</b> under the stage.</p>"
+              }
+            ]
+          },
+          {
+            "label": "If blocks (selection)",
+            "blocks": [
+              {
+                "type": "text",
+                "id": "resp_all_1_3_1",
+                "heading": "Reminder: if blocks (selection)",
+                "html": "<p>Selection lets your game make a decision. An <code>if</code> block only runs the blocks inside it when its check is true.</p><ul><li><code>if touching color ? then</code><ul><li><code>go to x: __ y: __</code></li></ul></li></ul><p>Click the colour in the <code>touching color</code> block, then use the dropper to pick your grass colour. Now going off the track sends the vehicle back to the start line.</p><p>To find the numbers for <code>go to x: y:</code>, drag your vehicle to the start line. Its x and y are shown under the stage.</p>"
+              }
+            ]
+          },
+          {
+            "label": "Forever blocks (iteration)",
+            "blocks": [
+              {
+                "type": "text",
+                "id": "resp_all_1_4_1",
+                "heading": "Reminder: forever blocks (iteration)",
+                "html": "<p>An <code>if</code> block on its own only checks once. Put it inside a <code>forever</code> block and it keeps checking for the whole game.</p><ul><li><code>when green flag clicked</code><ul><li><code>go to x: __ y: __</code> (the start line)</li><li><code>forever</code><ul><li><code>if touching color (grass) then</code><ul><li><code>go to x: __ y: __</code></li></ul></li><li><code>if touching color (finish line) then</code><ul><li><code>next backdrop</code></li><li><code>go to x: __ y: __</code></li></ul></li></ul></li></ul></li></ul><p>The first <code>if</code> checks whether the vehicle has gone off the track. The second checks whether it has reached the finish line.</p>"
+              }
+            ]
+          },
+          {
+            "label": "Variables",
+            "blocks": [
+              {
+                "type": "text",
+                "id": "resp_all_1_5_1",
+                "heading": "Reminder: variables",
+                "html": "<p>A variable stores a value that can change while the game runs, like the level you are on.</p><ol><li>Click <b>Variables</b>, then <b>Make a Variable</b>, and call it <b>level</b>.</li><li>When the green flag is clicked, use <code>set level to 1</code>.</li><li>When the vehicle reaches the finish line, use <code>change level by 1</code>.</li></ol><p>You could also make a variable for <b>lives</b>, <b>laps</b>, <b>coins</b> or a <b>timer</b>.</p>"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "id": "resp_all_2",
+        "title": "Paste a new screenshot",
+        "task": "Use your feedback to improve your game, then paste a screenshot of it here.",
+        "compare": true
+      }
+    ]
+  }
+}

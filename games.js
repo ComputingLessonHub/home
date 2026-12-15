@@ -1,4 +1,4 @@
-/* Two game tasks built for a class that needs something easy to start:
+/* Game tasks built for a class that needs something easy to start:
    Board game, a dice and a path of squares with a quick question on most
    of them, and Swipe, a pile of cards sorted left or right.
 
@@ -24,6 +24,22 @@
     return a;
   };
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  /* A drawn icon the size of the text around it. The games used emoji
+     here once; the site uses none, so these come from icons.js. */
+  const ico = (name, cls) => {
+    const n = make("span", "g-ico" + (cls ? " " + cls : ""));
+    n.setAttribute("aria-hidden", "true");
+    if (window.hubIcons) n.innerHTML = window.hubIcons.icon(name).replace(/width="\d+" height="\d+"/, 'width="1em" height="1em"');
+    return n;
+  };
+  const withIcon = (tag, cls, name, text) => { const n = make(tag, cls); n.appendChild(ico(name)); n.appendChild(document.createTextNode(" " + text)); return n; };
+  /* dice faces as pips, drawn: the dice characters look different on every machine */
+  const PIPS = [[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+  const diceFace = (n) => {
+    const at = [[7,7],[12,7],[17,7],[7,12],[12,12],[17,12],[7,17],[12,17],[17,17]];
+    return '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+      PIPS[n - 1].map(i => '<circle cx="' + at[i][0] + '" cy="' + at[i][1] + '" r="1.9" fill="currentColor"/>').join("") + "</svg>";
+  };
   const clampInt = (n, lo, hi, d) => {
     const v = parseInt(n, 10);
     return isNaN(v) ? d : Math.max(lo, Math.min(hi, v));
@@ -42,10 +58,10 @@
      places, and every other square asks a question.
      =================================================================== */
   const SPECIAL = {
-    shortcut: { icon: "\u{1F6A4}", name: "Shortcut", say: "A speedboat! Zoom forward 4 squares." },
-    shark:    { icon: "\u{1F988}", name: "Phishing shark", say: "A phishing shark! Swim back 3 squares." },
-    power:    { icon: "\u{1F50B}", name: "Power bank", say: "You found a power bank. Roll again!" },
-    chest:    { icon: "\u{1F4B0}", name: "Treasure", say: "Treasure! 3 extra coins." }
+    shortcut: { icon: "boat", name: "Shortcut", say: "A speedboat! Zoom forward 4 squares." },
+    shark:    { icon: "shark", name: "Phishing shark", say: "A phishing shark! Swim back 3 squares." },
+    power:    { icon: "battery", name: "Power bank", say: "You found a power bank. Roll again!" },
+    chest:    { icon: "chest", name: "Treasure", say: "Treasure! 3 extra coins." }
   };
   /* What each square is. Kept away from the first and last few squares, so
      the start is a gentle question or two and the boat is never just past
@@ -76,7 +92,6 @@
     if (goal) return n("bank") >= goal || n("asked") >= goal;
     return n("games") > 0 || n("asked") >= 10;
   };
-  const DICE = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 
   window.rBoardGame = function(b, ctx){
     ctx = ctx || {};
@@ -106,22 +121,23 @@
       c.style.gridColumn = String(col + 1);
       const sp = SPECIAL[kinds[i]];
       c.appendChild(make("span", "bg-no", String(i + 1)));
-      if (kinds[i] === "start") c.appendChild(make("span", "bg-icon", "\u{1F3DD}️"));
-      else if (kinds[i] === "end") c.appendChild(make("span", "bg-icon", "⛵"));
-      else if (sp) c.appendChild(make("span", "bg-icon", sp.icon));
+      if (kinds[i] === "start") c.appendChild(ico("island", "bg-icon"));
+      else if (kinds[i] === "end") c.appendChild(ico("boat", "bg-icon"));
+      else if (sp) c.appendChild(ico(sp.icon, "bg-icon"));
       c.title = kinds[i] === "start" ? "Start" : kinds[i] === "end" ? "The boat home"
               : sp ? sp.name : "A question";
       cells.push(c);
       board.appendChild(c);
     }
-    const token = make("span", "bg-token", "\u{1F9D1}");
+    const token = ico("counter", "bg-token");
     token.setAttribute("aria-hidden", "true");
     wrap.appendChild(board);
 
     /* ---------- beside it: the dice, the coins and the question ---------- */
     const side = make("div", "bg-side");
     const top = make("div", "bg-top");
-    const dice = make("div", "bg-dice", DICE[5]);
+    const dice = make("div", "bg-dice");
+    dice.innerHTML = diceFace(6);
     dice.setAttribute("aria-hidden", "true");
     const rollBtn = make("button", "btn-primary bg-roll", "Roll the dice");
     rollBtn.type = "button";
@@ -147,7 +163,7 @@
 
     function paintScore(){
       score.innerHTML = "";
-      score.appendChild(make("span", "bg-coins", "\u{1FA99} " + coins + (coins === 1 ? " coin" : " coins")));
+      score.appendChild(withIcon("span", "bg-coins", "coin", coins + (coins === 1 ? " coin" : " coins")));
       score.appendChild(make("span", "bg-where", "Square " + (pos + 1) + " of " + N));
       if (games) score.appendChild(make("span", "bg-best", "Best: " + best + " coins"));
       if (goal){
@@ -246,7 +262,7 @@
       best = Math.max(best, coins);
       card.hidden = false;
       card.innerHTML = "";
-      card.appendChild(make("p", "bg-finish", "⛵ You made it to the boat!"));
+      card.appendChild(withIcon("p", "bg-finish", "boat", "You made it to the boat!"));
       const more = goal && bank < goal
         ? " Your coin bank needs " + (goal - bank) + " more. Play again to fill it!"
         : " Play again for different questions, and try to beat your score.";
@@ -275,7 +291,7 @@
       let n = 1;
       for (let i = 0; i < 8; i++){
         n = 1 + Math.floor(Math.random() * 6);
-        dice.textContent = DICE[n - 1];
+        dice.innerHTML = diceFace(n);
         dice.classList.toggle("spin", i % 2 === 0);
         await wait(70);
       }
@@ -355,7 +371,9 @@
     let cardEl = null;
     function paintBar(){
       count.textContent = cards.length ? "Card " + Math.min(at + 1, cards.length) + " of " + cards.length : "";
-      streakEl.textContent = "\u{1F525} Streak: " + streak;
+      streakEl.innerHTML = "";
+      streakEl.appendChild(ico("flame"));
+      streakEl.appendChild(document.createTextNode(" Streak: " + streak));
       scoreEl.textContent = got + " right" + (bestScore ? ", best " + bestScore : "");
     }
     function deal(restoring){
@@ -468,6 +486,361 @@
         deal(true);
       },
       done: () => rounds > 0 || at >= Math.min(10, cards.length)
+    };
+  };
+  /* ===================================================================
+     HANGMAN
+     { type:"hangman", title, task, words:[{ word, clue }] }
+     A key word at a time, guessed a letter at a time, with the clue on
+     show. Losing a word shows it and offers another go, so nobody is ever
+     stuck on one. The words have to be in the lesson for the page to know
+     which letters are right; it is a game, not a test, and that is fine.
+     Saved: which letters were tried on each word and how it ended. */
+  const LIVES = 6;
+  const hangLetters = (w) => String(w || "").toUpperCase();
+  window.rHangman = function(b, ctx){
+    ctx = ctx || {};
+    const words = (b.words || []).map(x => ({ word: hangLetters(x && x.word).trim(), clue: String((x && x.clue) || "") }))
+                                 .filter(x => /[A-Z]/.test(x.word));
+    const state = words.map(() => ({ g: "", s: "play" }));
+    let at = 0;
+
+    const s = make("section", "hang");
+    s.tabIndex = -1;
+    if (!words.length){
+      s.appendChild(make("p", "hint", "There are no words in this game yet."));
+      return { section: s, get: () => null, set: () => {}, done: () => true };
+    }
+    const top = make("div", "hang-top");
+    const count = make("span", "hang-count");
+    const livesBox = make("span", "hang-lives");
+    top.appendChild(count); top.appendChild(livesBox);
+    s.appendChild(top);
+
+    const stage = make("div", "hang-stage");
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 120 130");
+    svg.setAttribute("class", "hang-pic");
+    svg.setAttribute("aria-hidden", "true");
+    const line = (x1, y1, x2, y2, cls) => {
+      const l = document.createElementNS(NS, "line");
+      l.setAttribute("x1", x1); l.setAttribute("y1", y1); l.setAttribute("x2", x2); l.setAttribute("y2", y2);
+      l.setAttribute("class", cls); svg.appendChild(l); return l;
+    };
+    line(10, 122, 70, 122, "hang-frame"); line(30, 122, 30, 10, "hang-frame");
+    line(30, 10, 80, 10, "hang-frame"); line(80, 10, 80, 24, "hang-frame");
+    const head = document.createElementNS(NS, "circle");
+    head.setAttribute("cx", 80); head.setAttribute("cy", 34); head.setAttribute("r", 10);
+    head.setAttribute("class", "hang-part"); svg.appendChild(head);
+    /* in the order they appear: one for each wrong letter */
+    const parts = [head, line(80, 44, 80, 80, "hang-part"), line(80, 54, 66, 68, "hang-part"),
+                   line(80, 54, 94, 68, "hang-part"), line(80, 80, 68, 100, "hang-part"), line(80, 80, 92, 100, "hang-part")];
+    stage.appendChild(svg);
+
+    const right = make("div", "hang-right");
+    const clue = make("p", "hang-clue");
+    const slots = make("div", "hang-word");
+    slots.setAttribute("aria-live", "polite");
+    const msg = make("p", "hang-msg");
+    msg.setAttribute("role", "status");
+    right.appendChild(clue); right.appendChild(slots); right.appendChild(msg);
+    stage.appendChild(right);
+    s.appendChild(stage);
+
+    const keys = make("div", "hang-keys");
+    const keyBtn = {};
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(ch => {
+      const k = make("button", "hang-key", ch);
+      k.type = "button";
+      k.addEventListener("click", () => guess(ch));
+      keyBtn[ch] = k;
+      keys.appendChild(k);
+    });
+    s.appendChild(keys);
+
+    const row = make("div", "row hang-row");
+    const again = make("button", "btn-ghost", "Try this word again");
+    const next = make("button", "btn-primary", "Next word");
+    again.type = next.type = "button";
+    row.appendChild(again); row.appendChild(next);
+    s.appendChild(row);
+
+    const wrong = (i) => state[i].g.split("").filter(c => words[i].word.indexOf(c) < 0).length;
+    const solvedWord = (i) => words[i].word.split("").every(c => !/[A-Z]/.test(c) || state[i].g.indexOf(c) >= 0);
+
+    function paint(){
+      const w = words[at], st = state[at], miss = wrong(at);
+      count.textContent = "Word " + (at + 1) + " of " + words.length;
+      livesBox.textContent = (LIVES - miss) + (LIVES - miss === 1 ? " life left" : " lives left");
+      clue.textContent = w.clue ? "Clue: " + w.clue : "";
+      clue.hidden = !w.clue;
+      slots.innerHTML = "";
+      w.word.split(" ").forEach((part, pi) => {
+        const group = make("span", "hang-group");
+        part.split("").forEach(c => {
+          const letter = /[A-Z]/.test(c);
+          const show = !letter || st.g.indexOf(c) >= 0 || st.s === "lost";
+          const cell = make("span", "hang-slot" + (letter ? "" : " hang-fixed") +
+                                    (st.s === "lost" && letter && st.g.indexOf(c) < 0 ? " hang-missed" : ""), show ? c : "");
+          group.appendChild(cell);
+        });
+        slots.appendChild(group);
+      });
+      slots.setAttribute("aria-label", w.word.split("").map(c => (/[A-Z]/.test(c) && st.g.indexOf(c) < 0 && st.s !== "lost") ? "blank" : c).join(" "));
+      parts.forEach((p, i) => p.classList.toggle("on", i < miss));
+      Object.keys(keyBtn).forEach(ch => {
+        const k = keyBtn[ch], tried = st.g.indexOf(ch) >= 0;
+        k.disabled = tried || st.s !== "play";
+        k.classList.toggle("hit", tried && w.word.indexOf(ch) >= 0);
+        k.classList.toggle("miss", tried && w.word.indexOf(ch) < 0);
+      });
+      s.dataset.state = st.s;
+      msg.textContent = st.s === "won" ? "You got it." : st.s === "lost" ? "Out of lives. The word was " + w.word + "." : "";
+      again.hidden = st.s !== "lost";
+      const others = state.some((x, i) => i !== at && x.s === "play");
+      next.hidden = st.s === "play" || words.length < 2;
+      next.textContent = others ? "Next word" : "Back to the first word";
+    }
+    function guess(ch){
+      const st = state[at];
+      if (st.s !== "play" || st.g.indexOf(ch) >= 0) return;
+      st.g += ch;
+      if (solvedWord(at)) st.s = "won";
+      else if (wrong(at) >= LIVES) st.s = "lost";
+      paint();
+      if (ctx.changed) ctx.changed();
+    }
+    again.addEventListener("click", () => { state[at] = { g: "", s: "play" }; paint(); if (ctx.changed) ctx.changed(); });
+    next.addEventListener("click", () => {
+      let n = at;
+      for (let i = 1; i <= words.length; i++){ const j = (at + i) % words.length; if (state[j].s === "play"){ n = j; break; } }
+      at = n === at ? (at + 1) % words.length : n;
+      paint();
+      if (ctx.changed) ctx.changed();
+    });
+    /* A keyboard works as well as the buttons, but only while the game has
+       the focus, so typing anywhere else on the page never guesses a letter. */
+    s.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const ch = String(e.key || "").toUpperCase();
+      if (/^[A-Z]$/.test(ch)){ e.preventDefault(); guess(ch); }
+    });
+    paint();
+
+    return {
+      section: s,
+      get: () => ({ at, words: state.map(x => ({ g: x.g, s: x.s })),
+                    won: state.filter(x => x.s === "won").length, of: words.length }),
+      set: (v) => {
+        if (!v || !Array.isArray(v.words)) return;
+        v.words.forEach((x, i) => {
+          if (!state[i] || !x) return;
+          const g = String(x.g || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 26);
+          state[i] = { g, s: "play" };
+          if (solvedWord(i)) state[i].s = "won"; else if (wrong(i) >= LIVES) state[i].s = "lost";
+        });
+        at = Math.max(0, Math.min(words.length - 1, parseInt(v.at, 10) || 0));
+        paint();
+      },
+      done: () => state.every(x => x.s !== "play")
+    };
+  };
+
+  /* ===================================================================
+     NOUGHTS AND CROSSES
+     { type:"noughts", title, task, mode:"choose"|"computer"|"partner",
+       questions:[{ q, options, answers:[i], why }] }
+     A square is only taken by answering a question right; a wrong answer
+     shows the right one and loses the turn. Against the computer the
+     student is X and the computer simply plays, so the questions are what
+     win it. Against a partner on the same screen both answer. The teacher
+     picks one, or leaves the choice to the student ("choose").
+     Saved: games, wins, draws, losses and questions, never the board. */
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const winner = (cells) => {
+    for (const l of LINES){ if (cells[l[0]] && cells[l[0]] === cells[l[1]] && cells[l[1]] === cells[l[2]]) return { mark: cells[l[0]], line: l }; }
+    return cells.every(Boolean) ? { mark: "", line: null } : null;
+  };
+  window.rNoughts = function(b, ctx){
+    ctx = ctx || {};
+    const pool = (b.questions || []).filter(q => q && q.q && Array.isArray(q.options) && q.options.length > 1);
+    const fixed = b.mode === "computer" || b.mode === "partner" ? b.mode : "";
+    let mode = fixed, cells = Array(9).fill(""), turn = "X", over = null, asking = -1, busy = false;
+    let games = 0, wins = 0, draws = 0, losses = 0, asked = 0, right = 0, touched = false;
+    let deck = [], qAt = 0;
+    const nextQ = () => {
+      if (qAt >= deck.length){ deck = shuffled(pool.length); qAt = 0; }
+      return pool[deck[qAt++]];
+    };
+
+    const s = make("section", "ttt");
+    if (!pool.length){
+      s.appendChild(make("p", "hint", "There are no questions in this game yet."));
+      return { section: s, get: () => null, set: () => {}, done: () => true };
+    }
+    const pickBox = make("div", "ttt-pick");
+    pickBox.appendChild(make("p", "", "Who are you playing?"));
+    const pr = make("div", "row");
+    const vsPc = make("button", "btn-primary", "The computer");
+    const vsMate = make("button", "btn-ghost", "A partner next to me");
+    vsPc.type = vsMate.type = "button";
+    pr.appendChild(vsPc); pr.appendChild(vsMate);
+    pickBox.appendChild(pr);
+    s.appendChild(pickBox);
+
+    const game = make("div", "ttt-game");
+    const status = make("p", "ttt-status");
+    status.setAttribute("role", "status");
+    const grid = make("div", "ttt-grid");
+    const sq = [];
+    for (let i = 0; i < 9; i++){
+      const c = make("button", "ttt-cell");
+      c.type = "button";
+      c.addEventListener("click", () => choose(i));
+      sq.push(c); grid.appendChild(c);
+    }
+    const side = make("div", "ttt-side");
+    const qBox = make("div", "ttt-q");
+    const score = make("p", "ttt-score");
+    const after = make("div", "row ttt-after");
+    const again = make("button", "btn-primary", "Play again");
+    const change = make("button", "btn-ghost", "Change who you play");
+    again.type = change.type = "button";
+    after.appendChild(again); after.appendChild(change);
+    side.appendChild(status); side.appendChild(qBox); side.appendChild(after); side.appendChild(score);
+    game.appendChild(grid); game.appendChild(side);
+    s.appendChild(game);
+
+    const markSvg = (m) => m === "X" ? hubSvg('<path d="M6 6l12 12M18 6L6 18"/>') : hubSvg('<circle cx="12" cy="12" r="6.5"/>');
+    function hubSvg(d){
+      const span = make("span", "ttt-mark");
+      span.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">' + d + "</svg>";
+      return span;
+    }
+    const who = (m) => mode === "computer" ? (m === "X" ? "You" : "The computer") : m;
+
+    function paint(){
+      pickBox.hidden = !!mode;
+      game.hidden = !mode;
+      sq.forEach((c, i) => {
+        c.innerHTML = "";
+        if (cells[i]) c.appendChild(markSvg(cells[i]));
+        c.dataset.mark = cells[i];
+        c.classList.toggle("asking", asking === i);
+        c.classList.toggle("won", !!(over && over.line && over.line.indexOf(i) >= 0));
+        c.disabled = !!cells[i] || !!over || asking >= 0 || busy || (mode === "computer" && turn === "O");
+        c.setAttribute("aria-label", "Square " + (i + 1) + (cells[i] ? ", " + cells[i] : ", empty"));
+      });
+      if (over){
+        status.textContent = !over.mark ? "A draw." :
+          mode === "computer" ? (over.mark === "X" ? "You win." : "The computer wins this time.") : over.mark + " wins.";
+      } else if (asking < 0){
+        status.textContent = busy ? "The computer is thinking." :
+          (mode === "computer" ? "Your turn. Pick a square, then answer to take it." : turn + " to play. Pick a square, then answer to take it.");
+      }
+      status.dataset.mark = over ? over.mark : turn;
+      after.hidden = !over;
+      change.hidden = !!fixed;
+      score.textContent = games ? (mode === "computer" || !mode
+        ? "Won " + wins + ", drew " + draws + ", lost " + losses + ". " : "Games played: " + games + ". ") +
+        right + " of " + asked + " questions right." : (asked ? right + " of " + asked + " questions right." : "");
+    }
+    function finish(){
+      over = winner(cells);
+      if (!over) return false;
+      games++;
+      if (!over.mark) draws++;
+      else if (mode === "computer"){ if (over.mark === "X") wins++; else losses++; }
+      else wins++;
+      if (ctx.changed) ctx.changed();
+      return true;
+    }
+    function choose(i){
+      if (cells[i] || over || asking >= 0 || busy) return;
+      asking = i;
+      const q = nextQ();
+      qBox.innerHTML = "";
+      qBox.appendChild(make("p", "ttt-ask", (mode === "partner" ? turn + ": " : "") + q.q));
+      const opts = make("div", "ttt-opts");
+      const order = shuffled(q.options.length);
+      order.forEach(oi => {
+        const o = make("button", "btn-ghost ttt-opt", q.options[oi]);
+        o.type = "button";
+        o.addEventListener("click", () => answer(q, oi, o, opts));
+        opts.appendChild(o);
+      });
+      qBox.appendChild(opts);
+      status.textContent = "Answer to take square " + (i + 1) + ".";
+      paint();
+      const first = opts.querySelector("button");
+      if (first) first.focus();
+    }
+    async function answer(q, oi, btn, opts){
+      if (asking < 0) return;
+      const ok = (q.answers || [0]).indexOf(oi) >= 0;
+      asked++; touched = true;
+      if (ok) right++;
+      opts.querySelectorAll("button").forEach((o, n) => { o.disabled = true; });
+      btn.classList.add(ok ? "right" : "wrong");
+      const fb = make("p", "ttt-fb " + (ok ? "ok" : "no"),
+        ok ? "Right. The square is yours." : "Not quite. The answer is " + (q.answers || [0]).map(n => q.options[n]).join(" or ") + ". You lose this turn.");
+      if (q.why) fb.appendChild(make("span", "ttt-why", " " + q.why));
+      qBox.appendChild(fb);
+      const cont = make("button", "btn-primary ttt-cont", "Carry on");
+      cont.type = "button";
+      qBox.appendChild(cont);
+      cont.focus();
+      if (ctx.changed) ctx.changed();
+      await new Promise(r => cont.addEventListener("click", r, { once: true }));
+      if (ok) cells[asking] = turn;
+      asking = -1;
+      qBox.innerHTML = "";
+      if (finish()){ paint(); return; }
+      turn = turn === "X" ? "O" : "X";
+      paint();
+      if (mode === "computer" && turn === "O") computer();
+    }
+    /* Good enough to beat a careless player and easy enough to beat with
+       right answers: it always takes a win, usually blocks one, and
+       otherwise likes the middle and the corners. */
+    async function computer(){
+      busy = true; paint();
+      await wait(650);
+      const free = cells.map((c, i) => c ? -1 : i).filter(i => i >= 0);
+      const lineFor = (m) => free.find(i => { const t = cells.slice(); t[i] = m; const w = winner(t); return w && w.mark === m; });
+      let pick = lineFor("O");
+      if (pick === undefined && Math.random() < 0.7) pick = lineFor("X");
+      if (pick === undefined && !cells[4] && Math.random() < 0.6) pick = 4;
+      if (pick === undefined){
+        const corners = free.filter(i => [0,2,6,8].indexOf(i) >= 0);
+        const from = corners.length && Math.random() < 0.6 ? corners : free;
+        pick = from[Math.floor(Math.random() * from.length)];
+      }
+      cells[pick] = "O";
+      busy = false;
+      if (!finish()) turn = "X";
+      paint();
+    }
+    function reset(){ cells = Array(9).fill(""); turn = "X"; over = null; asking = -1; qBox.innerHTML = ""; paint(); }
+    vsPc.addEventListener("click", () => { mode = "computer"; reset(); if (ctx.changed) ctx.changed(); });
+    vsMate.addEventListener("click", () => { mode = "partner"; reset(); if (ctx.changed) ctx.changed(); });
+    again.addEventListener("click", reset);
+    change.addEventListener("click", () => { mode = ""; reset(); });
+    paint();
+
+    return {
+      section: s,
+      get: () => touched || games ? { mode, games, wins, draws, losses, asked, right } : null,
+      set: (v) => {
+        if (!v || typeof v !== "object") return;
+        const n = (k) => Math.max(0, parseInt(v[k], 10) || 0);
+        games = n("games"); wins = n("wins"); draws = n("draws"); losses = n("losses"); asked = n("asked"); right = n("right");
+        touched = asked > 0;
+        if (!fixed && (v.mode === "computer" || v.mode === "partner")) mode = v.mode;
+        paint();
+      },
+      done: () => games > 0
     };
   };
 })();

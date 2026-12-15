@@ -1,0 +1,491 @@
+{
+  "title": "2.2.2 Data types",
+  "intro": "Choose the right data type for a job, and use AND, OR and NOT to pick out data.",
+  "unit": "2.2 Programming fundamentals",
+  "blocks": [
+    {
+      "type": "page",
+      "id": "recap",
+      "title": "Data types: a quick recap",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "text",
+          "id": "recap_text",
+          "heading": "Five data types",
+          "html": "<ul><li><b>Integer</b>: a whole number, like 42</li><li><b>Real</b>: a number with a decimal part, like 1.99</li><li><b>Boolean</b>: only True or False</li><li><b>Character</b>: one letter or symbol, like 'A'</li><li><b>String</b>: any text, like \"Hello\" or \"07700 900123\"</li></ul><p><b>Casting</b> changes data from one type to another, like <code>int(\"5\")</code>.</p>"
+        },
+        {
+          "type": "quiz",
+          "id": "recap_quiz",
+          "title": "Which data type?",
+          "questions": [
+            {
+              "q": "The number of goals scored in a match",
+              "options": [
+                "Integer",
+                "Real",
+                "Boolean",
+                "String"
+              ],
+              "answers": [
+                0
+              ],
+              "hint": "Can you score half a goal?",
+              "why": "Goals are counted in whole numbers."
+            },
+            {
+              "q": "The price of a chocolate bar, £1.25",
+              "options": [
+                "Integer",
+                "Real",
+                "Character",
+                "Boolean"
+              ],
+              "answers": [
+                1
+              ],
+              "hint": "Look at the part after the decimal point.",
+              "why": "Money has a decimal part, so it is a real."
+            },
+            {
+              "q": "Whether a door is locked or not",
+              "options": [
+                "String",
+                "Integer",
+                "Boolean",
+                "Real"
+              ],
+              "answers": [
+                2
+              ],
+              "hint": "How many possible answers are there?",
+              "why": "Locked or not locked is only ever one of two values."
+            },
+            {
+              "q": "A phone number, 07700 900123",
+              "options": [
+                "Integer",
+                "Real",
+                "Boolean",
+                "String"
+              ],
+              "answers": [
+                3
+              ],
+              "hint": "Would you ever add two phone numbers together?",
+              "why": "We never do maths with it, and it starts with a 0 and has a space, so it is a string."
+            },
+            {
+              "q": "A grade of A, B or C",
+              "options": [
+                "Character",
+                "Integer",
+                "Boolean",
+                "Real"
+              ],
+              "answers": [
+                0
+              ],
+              "hint": "It is always exactly one letter.",
+              "why": "One single letter is a character."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "casting",
+      "title": "Strings, numbers and casting",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "ide",
+          "id": "casting_code",
+          "key": "dt_casting_code",
+          "title": "Predict, then run",
+          "task": "Guess what each line will print before you press Run. Were you right?",
+          "starter": "print(\"2\" + \"2\")\nprint(2 + 2)\nprint(\"2\" * 4)\nprint(2 * 4)\nprint(type(3.2))\n\nitemQuantity = 6\nitemCost = 2.5\nmyBill = float(itemQuantity) * itemCost\nprint(myBill)\n"
+        },
+        {
+          "type": "question",
+          "id": "casting_q1",
+          "prompt": "Why does <code>print(\"2\" + \"2\")</code> show 22 and not 4?",
+          "minWords": 8
+        },
+        {
+          "type": "question",
+          "id": "casting_q2",
+          "prompt": "<code>print(\"Age: \" + 15)</code> crashes. Use casting to fix it, and say why your fix works.",
+          "minWords": 8
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "students",
+      "title": "Task 1: Student records",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "table",
+          "id": "students_table",
+          "title": "Pick a data type for each variable",
+          "task": "A school stores these about each student. Use Integer, Real, Boolean, Character or String, then say why.",
+          "head": [
+            "Variable",
+            "Data type",
+            "Justification"
+          ],
+          "rows": [
+            [
+              {
+                "t": "Name"
+              },
+              {
+                "t": "String",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Gender"
+              },
+              {
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Postcode"
+              },
+              {
+                "t": "String",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Year Group"
+              },
+              {
+                "t": "Integer",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Attendance (%)"
+              },
+              {
+                "t": "Real",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Has Siblings? (brother or sister)"
+              },
+              {
+                "t": "Boolean",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Contact Number"
+              },
+              {
+                "t": "String",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "card",
+      "title": "Task 2: Paying online",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "text",
+          "id": "card_text",
+          "heading": "",
+          "html": "<p>When someone buys something online they type in their card details. Here is an example card:</p><table><tbody><tr><td><b>Card number</b></td><td>0000 0123 4567 7910</td></tr><tr><td><b>Name on the card</b></td><td>MR AN OTHER</td></tr><tr><td><b>Valid from</b></td><td>06/13</td></tr><tr><td><b>Valid to</b></td><td>05/18</td></tr></tbody></table>"
+        },
+        {
+          "type": "table",
+          "id": "card_table",
+          "title": "Pick a data type for each variable",
+          "task": "Use Integer, Real, Boolean, Character or String, then say why.",
+          "head": [
+            "Variable",
+            "Data type",
+            "Justification"
+          ],
+          "rows": [
+            [
+              {
+                "t": "Credit card number"
+              },
+              {
+                "t": "String",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Name on the card"
+              },
+              {
+                "t": "String",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Valid from"
+              },
+              {
+                "t": "String",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Valid to"
+              },
+              {
+                "t": "String",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Amount to be paid"
+              },
+              {
+                "t": "Real",
+                "fill": true
+              },
+              {
+                "fill": true
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "cars",
+      "title": "Task 3: Using logical operators",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "text",
+          "id": "cars_text",
+          "heading": "Finding cars",
+          "html": "<p><b>AND</b>: both parts must be true. <b>OR</b>: at least one part is true. <b>NOT</b>: flips true and false.</p><p>Compare with <code>=</code> <code>&lt;&gt;</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></p><table><thead><tr><th>Car_ID</th><th>Make</th><th>Model</th><th>Year</th><th>Tax</th><th>Price</th><th>Colour</th></tr></thead><tbody><tr><td>1</td><td>Renault</td><td>Espace</td><td>2001</td><td>TRUE</td><td>£900.00</td><td>Blue</td></tr><tr><td>2</td><td>Ford</td><td>Escort</td><td>1992</td><td>FALSE</td><td>£450.00</td><td>Black</td></tr><tr><td>3</td><td>Peugeot</td><td>205</td><td>1995</td><td>TRUE</td><td>£250.00</td><td>Blue</td></tr><tr><td>4</td><td>Rover</td><td>218</td><td>1991</td><td>TRUE</td><td>£480.00</td><td>Red</td></tr><tr><td>5</td><td>Volkswagen</td><td>Golf</td><td>1990</td><td>TRUE</td><td>£490.00</td><td>Blue</td></tr><tr><td>6</td><td>Vauxhall</td><td>Astra Turbo LS</td><td>1996</td><td>TRUE</td><td>£995.00</td><td>Green</td></tr><tr><td>7</td><td>Vauxhall</td><td>Tigra</td><td>1998</td><td>TRUE</td><td>£5,100.00</td><td>White</td></tr><tr><td>8</td><td>Ford</td><td>Mondeo</td><td>2005</td><td>FALSE</td><td>£7,650.00</td><td>Yellow</td></tr><tr><td>9</td><td>Renault</td><td>Clio</td><td>2002</td><td>TRUE</td><td>£4,100.00</td><td>Black</td></tr><tr><td>10</td><td>Vauxhall</td><td>Astra</td><td>2004</td><td>TRUE</td><td>£4,350.00</td><td>Blue</td></tr><tr><td>11</td><td>Mitsubishi</td><td>Pajero</td><td>2005</td><td>TRUE</td><td>£5,495.00</td><td>Green</td></tr><tr><td>12</td><td>Ford</td><td>Focus</td><td>2006</td><td>TRUE</td><td>£6,250.00</td><td>Red</td></tr><tr><td>13</td><td>Renault</td><td>Megane</td><td>1998</td><td>TRUE</td><td>£5,195.00</td><td>Red</td></tr><tr><td>14</td><td>Toyota</td><td>Previa</td><td>1996</td><td>TRUE</td><td>£5,495.00</td><td>Silver</td></tr><tr><td>15</td><td>Vauxhall</td><td>Astra</td><td>2004</td><td>TRUE</td><td>£4,750.00</td><td>White</td></tr><tr><td>16</td><td>Peugeot</td><td>206</td><td>2004</td><td>TRUE</td><td>£42,750.00</td><td>Black</td></tr><tr><td>17</td><td>BMW</td><td>318</td><td>1999</td><td>TRUE</td><td>£4,395.00</td><td>Silver</td></tr><tr><td>18</td><td>Peugeot</td><td>106</td><td>1997</td><td>TRUE</td><td>£4,000.00</td><td>Green</td></tr><tr><td>19</td><td>Ford</td><td>Mondeo</td><td>1996</td><td>TRUE</td><td>£2,250.00</td><td>Red</td></tr><tr><td>20</td><td>BMW</td><td>320 Coupe</td><td>1998</td><td>TRUE</td><td>£3,000.00</td><td>Green</td></tr></tbody></table>"
+        },
+        {
+          "type": "table",
+          "id": "cars_table",
+          "title": "Which cars match?",
+          "task": "Write the Car IDs that match each one, smallest first, with a space between them.",
+          "head": [
+            "Criteria",
+            "Car IDs that match"
+          ],
+          "rows": [
+            [
+              {
+                "t": "Colour = \"White\""
+              },
+              {
+                "t": "7 15",
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Price < 1000"
+              },
+              {
+                "t": "1 2 3 4 5 6",
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Make = \"Ford\" AND Colour = \"Red\""
+              },
+              {
+                "t": "12 19",
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Year >= 2000 AND Price < 5000"
+              },
+              {
+                "t": "1 9 10 15",
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Tax = FALSE OR Colour = \"Red\""
+              },
+              {
+                "t": "2 4 8 12 13 19",
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "Year <= 1990 AND NOT(Colour = \"Black\")"
+              },
+              {
+                "t": "5",
+                "fill": true
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "houses",
+      "title": "Task 4: Writing your own criteria",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "text",
+          "id": "houses_text",
+          "heading": "A table of houses",
+          "html": "<p>An estate agent keeps these fields for each house:</p><table><thead><tr><th>Field</th><th>Example</th></tr></thead><tbody><tr><td>PropertyID</td><td>4</td></tr><tr><td>Street</td><td>6 Herd Crescent</td></tr><tr><td>Town</td><td>Walsall</td></tr><tr><td>Postcode</td><td>WS1 1BQ</td></tr><tr><td>Valuation</td><td>195000.00</td></tr><tr><td>Bedrooms</td><td>4</td></tr><tr><td>Bathrooms</td><td>3</td></tr><tr><td>Garden</td><td>TRUE</td></tr></tbody></table><p>For example, houses in Coventry would be <code>Town = \"Coventry\"</code></p>"
+        },
+        {
+          "type": "table",
+          "id": "houses_table",
+          "title": "Write the criteria",
+          "task": "Use the field names, comparison operators and AND, OR or NOT.",
+          "head": [
+            "Find houses...",
+            "Criteria"
+          ],
+          "rows": [
+            [
+              {
+                "t": "in Tamworth"
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "with more than 3 bedrooms"
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "with a valuation of less than £200,000"
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "with no garden and 2 or more bathrooms"
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "not in Walsall with exactly 5 bedrooms"
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "with a garden or more than 4 bedrooms"
+              },
+              {
+                "fill": true
+              }
+            ],
+            [
+              {
+                "t": "worth more than £500,000 with more than 5 bedrooms and exactly 4 bathrooms"
+              },
+              {
+                "fill": true
+              }
+            ]
+          ]
+        },
+        {
+          "type": "question",
+          "id": "houses_types",
+          "prompt": "Look at the fields above. Which data type would you use for <b>Garden</b> and for <b>Valuation</b>? Explain why.",
+          "minWords": 10
+        }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
 <link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="onepage.css">
 <script src="motion.js"></script>
 <script src="icons.js"></script>
 <script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
@@ -31,18 +32,22 @@
 <script src="revision.js"></script>
 <script src="pixels.js"></script>
 <script src="games.js"></script>
+<script src="puzzles.js"></script>
 <script src="quest.js"></script>
 <script src="psd.js?v=19.2.9"></script>
 <script src="blend.js?v=19.2.6"></script>
 <script src="blendview.js?v=19.2.3"></script>
 <script src="dragline.js"></script>
 <script src="config.js"></script>
+<script src="practice.js"></script>
 <script src="signin.js"></script>
 <script src="worklink.js"></script>
-<script src="settings.js"></script>
+<script src="settings.js?v=19.9.3"></script>
 <script src="slides.js"></script>
 <script src="docs.js"></script>
 <script src="helper.js"></script>
+<script src="steps.js"></script>
+<script src="edit-mode.js"></script>
 </head>
 <body class="lesson">
 
@@ -152,6 +157,28 @@ let inspectList = null, inspectIdx = 0, keepStep = null, inspectUser = "";
 const INSPECT_KEY = qs.get("box") === "next" ? "hub_inspect_next" : "hub_inspect";
 let teacherTools = false;   // a teacher is looking at this work
 const lessonId = qs.get("id") || "demo";
+/* One page (trial, onepage.js): opened inside the home page, a link home
+   hands back to it rather than loading a second home page in this frame.
+   Asked of the parent, not window.top, because the builder preview puts
+   this page in a frame too and must keep its links as they are. */
+function onePageShell(){
+  try{ const p = window.parent; return p !== window && p.hubOnePage && p.hubOnePage.on() ? p.hubOnePage : null; }catch(e){ return null; }
+}
+/* In the home page, the home page's tabs sit in this page's top bar
+   (onepage.css), so the bar is laid out round them. */
+if (onePageShell()) document.documentElement.classList.add("in-shell");
+function goHome(href){
+  const shell = onePageShell();
+  if (shell) shell.home(href); else location.href = href;
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a[href]");
+  if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const href = a.getAttribute("href");
+  if (!/^index\.html(\?|$)/.test(href) || !onePageShell()) return;
+  e.preventDefault();
+  goHome(href);
+});
 /* A student with no sign-in, here through Forgot password on a cover lesson.
    The front page took their name and left it in this browser. Their own key for
    the work, because an iPad passed along a row is several children on one
@@ -1778,6 +1805,9 @@ function startDocs(l){
   watchBars();
   docViewer = window.hubDocs.viewer({
     docs: l.docs, lessonId, before: $("setBtn"),
+    /* Being built in the new builder layout, the page is what is being worked
+       on, so a document waits for its button rather than taking half of it. */
+    quiet: document.documentElement.classList.contains("canvasedit"),
     docForPage: (i) => { const b = l.blocks && l.blocks[i]; return b && b.doc ? b.doc : null; }
   });
 }
@@ -1929,13 +1959,11 @@ const handedOver = handedLesson();
         if (highlightParam) highlightBlock(highlightParam);
         return;
       }
-      /* The Manage panel trial (Settings > Console layout) also tries a
-         quieter preview: one small Exit preview button in place of the band
-         across the top and the Teacher console link. Only on a preview, not
+      /* A quiet preview: one small Exit preview button in place of the band
+         across the top and the Teacher console link, as the Manage panel
+         trial had it before it became the only way. Only on a preview, not
          on a student's work, where the band carries the switcher. */
-      let quietPreview = false;
-      try{ quietPreview = viewParam === null &&
-                          !!((JSON.parse(localStorage.getItem("hub_prefs") || "{}").ui || {}).managePage); }catch(e){}
+      const quietPreview = viewParam === null;
       const vb = el("div","viewbar" + (quietPreview ? " vb-quiet" : ""));
       const backBit = el("button","vb-back", viewParam !== null
         ? "Viewing " + (inspectName || "a student") + "'s work, click here to go back"
@@ -1952,7 +1980,8 @@ const handedOver = handedLesson();
          back instead: the console is already right there underneath. */
       backBit.addEventListener("click", () => {
         try{
-          if (window.top !== window && typeof window.top.mgFullShut === "function"){ window.top.mgFullShut(false); return; }
+          if (window.parent !== window && typeof window.parent.mgFullShut === "function" &&
+              window.frameElement && window.frameElement.closest(".mg-frame")){ window.parent.mgFullShut(false); return; }
         }catch(e){}
         if (window.consoleNav) window.consoleNav.back(); else location.href = "admin.html";
       });
@@ -2959,6 +2988,10 @@ function buildAssessTracker(){
   A.barCount = el("div","qbar-count");
   bar.appendChild(A.barCount);
   const track = el("div","qbar-track");
+  /* Past 40 questions the 2px gaps between pieces take more of the bar than
+     the pieces do, and it breaks up into a column of dashes. A long test's
+     bar is one solid bar instead, with a notch every ten questions. */
+  bar.classList.toggle("many", A.items.length > 40);
   A.items.forEach(it => {
     const piece = el("button","qseg");
     piece.type = "button";
@@ -3222,7 +3255,9 @@ function buildTracker(){
   end.disabled = true;                       // until they have been there
   end.title = "Back to the summary";
   end.setAttribute("aria-label", "Back to the summary");
-  end.appendChild(el("span","seg-flag","\u{1F3C1}"));
+  const flag = el("span","seg-flag");
+  flag.innerHTML = window.hubIcons ? window.hubIcons.icon("flag", 12) : "";
+  end.appendChild(flag);
   end.addEventListener("click", () => {
     if (end.disabled) return;
     hideLockTip();
@@ -3286,7 +3321,7 @@ function highlightBlock(id){
    opens it in the builder. Only ever talks to the page it is framed by,
    which is preview.html, passing both ways. preview.html on its own in a tab
    is not in the builder, so that one is left out the way the tab always was. */
-if (builderParam !== null && window.parent && window.parent !== window && window.top !== window.parent){
+if (builderParam !== null && window.parent && window.parent !== window && window.parent.parent !== window.parent){
   document.documentElement.classList.add("inbuilder");
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent) return;
@@ -3317,7 +3352,7 @@ function showStep(i){
   }
   /* An assessment's screens are not the pages its tasks were built on, so
      there any floating help shows throughout, as it always did. */
-  if (assessPages || homePage) try{ showHelpFor(null); Object.keys(helpFloats).forEach(id => { helpFloats[id].fab.hidden = false; }); }catch(e){}
+  if (assessPages || homePage) try{ showHelpFor(null); Object.keys(helpFloats).forEach(id => { helpFloats[id].fab.hidden = !!helpFloats[id].off; }); }catch(e){}
   if (homePage){ showHomeScreen(i); return; }
   if (assessPages){
     /* Anyone coming back with answers already saved goes straight to the
@@ -3389,7 +3424,7 @@ function showStep(i){
      the moment they press it. */
   const scoredNow = lesson && lesson.assessment && !lesson.practical;
   $("nextBtn").textContent = step === steps.length - 1
-    ? (workFrozen ? "STAR Feedback" : scoredNow ? "Finish & see my score" : "Finish 🏁")
+    ? (workFrozen ? "STAR Feedback" : scoredNow ? "Finish & see my score" : "Finish")
     : "Continue →";
   $("stage").scrollTop = 0;
   /* After the brief above the stage has been written, not before. The bar is
@@ -3447,7 +3482,10 @@ async function tryContinue(){
     if (workFrozen){ backToFeedback(); return; }
     /* a teacher reading the work goes on to the marked summary */
     if (viewParam !== null){ finishLesson(); return; }
-    if (finished && !spectate) return;             // on its way already
+    /* On its way already. Except home learning with a Revision task, which
+       can be gone back into from the summary to add more and handed in
+       again; a second press while it is sending waits at rocketUp. */
+    if (finished && !spectate && !homeRevisionBack()) return;
     askToHandInHome();
     return;
   }
@@ -3937,6 +3975,16 @@ const TASK_ICON = {
   /* a dice */
   boardgame: { name:"Board game",
                d:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>' },
+  /* a word with a gap in it */
+  hangman:   { name:"Hangman",
+               d:'<path d="M4 20h8M7 20V4h8v3"/><circle cx="15" cy="10" r="2.5"/><path d="M15 12.5V17"/>' },
+  wordsearch: { name:"Word search", d:'<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 8h10M7 12.5l7 4.5"/>' },
+  crossword: { name:"Crossword", d:'<path d="M3.5 9.5h17v5h-17zM9.5 3.5h5v17h-5z"/>' },
+  trace:     { name:"Trace table", d:'<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M10 4v16M15.5 4v16"/>' },
+  logic:     { name:"Logic gates", d:'<path d="M4 6h5a6 6 0 0 1 0 12H4z"/><path d="M15 12h5M1.5 9H4M1.5 15H4"/>' },
+  /* a three by three grid */
+  noughts:   { name:"Noughts and crosses",
+               d:'<path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>' },
   /* a flag on a hill */
   quest:     { name:"Quest",
                d:'<path d="M3 20c4-6 14-6 18 0"/><path d="M12 15V4l6 3-6 3"/>' },
@@ -3946,7 +3994,7 @@ const TASK_ICON = {
   pixels:    { name:"Pixel studio",
                d:'<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>' },
   /* a speech bubble with a question in it */
-  helper:    { name:"Photoshop help",
+  helper:    { name:"Help",
                d:'<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.2a2 2 0 1 1 2.8 1.8c-.5.2-.8.6-.8 1.1"/><path d="M12 14h.01"/>' },
   notes:     { name:"Notes",
                d:'<path d="M6.5 3.5h7l4.5 4.5v12.5h-11.5z"/><path d="M13.5 3.5V8H18"/>' +
@@ -5445,6 +5493,17 @@ const questionNo = {};
 const ASSESS_READING = ["text","picture","video","embed","link","frame","pdfview"];
 /* Builds one activity without putting it on the page, used both for ordinary
    steps and for the several activities that share a "page". */
+/* steps.html for one task's steps, for the QR code on its panel. The class
+   goes along because the server hands a published lesson to anyone who names
+   a class it is set for, which is what lets an iPad open it with no sign-in. */
+function stepsLink(b){
+  const grp = guest ? guest.group : (localStorage.getItem("hub_group") || "");
+  const u = new URL("steps.html", location.href);
+  u.searchParams.set("lesson", lessonId);
+  u.searchParams.set("task", b.id);
+  if (grp) u.searchParams.set("group", grp);
+  return u.href;
+}
 function buildBlock(b, i){
   if (!b.id) b.id = b.type + "_" + i;
   const R = { text:rText, question:rQuestion, python:rPython, embed:rEmbed, link:rLink,
@@ -5458,11 +5517,20 @@ function buildBlock(b, i){
               extension:rExtension, group:rGroup, choice:rChoice,
               poster:rPosterTask, boss:rBossTask, pixels:rPixelsTask,
               boardgame:rBoardGameTask, swipe:rSwipeTask, quest:rQuestTask,
+              hangman:rHangmanTask, noughts:rNoughtsTask,
+              wordsearch:rWordSearchTask, crossword:rCrosswordTask, trace:rTraceTask, logic:rLogicTask,
               revise:rReviseTask }[b.type];
   if (!R){ console.warn("Unknown block type:", b.type); return null; }
   try {
     const made = R(b);
     if (made && made.section && ZOOM_TYPES.indexOf(b.type) >= 0) zoomablePictures(made.section);
+    /* Step by step instructions beside the code (steps.js). Wrapped here,
+       after the task is built, so neither editor had to learn about them.
+       Not in a PDF, which prints the work and not how it was made. */
+    if (made && made.section && (b.type === "ide" || b.type === "scratch") && pdfParam === null &&
+        window.hubSteps && window.hubSteps.usable(b.steps).length)
+      made.section = window.hubSteps.beside(made.section, b.steps,
+        { key: lessonId + "_" + b.id, kind: b.type, qr: stepsLink(b) });
     return made;
   }
   catch (err){
@@ -5892,12 +5960,16 @@ function rPage(b){
        it, because that level is the thing being marked. Every level is
        still one press away on the bar above it. */
     if (markingView && seatsOfLevels().length) fallback = "student";
+    /* Being built in the new builder layout, every task is there to be
+       written, so nothing waits behind a quiz and there is no choice to make. */
+    if (document.documentElement.classList.contains("canvasedit")) return "all";
     return (teacherLooking() && teacherPick !== null) ? teacherPick : fallback;
   }
   function paintTeacherBar(){
     const seats = seatsOfLevels();
     const anyHold = items.some(e => e.built.hold && e.built.hold.on());
-    teacherBar.hidden = !teacherLooking() || (!seats.length && !anyHold);
+    teacherBar.hidden = !teacherLooking() || (!seats.length && !anyHold) ||
+      document.documentElement.classList.contains("canvasedit");
     if (teacherBar.hidden) return;
     const now = viewMode();
     teacherBar.innerHTML = "";
@@ -6157,6 +6229,19 @@ function rChoice(b){
   const atStart = opts.map((_, k) => holding(k));
   const seen = new Set();
   let picked = -1;
+  /* A Help button belongs to its option: Photoshop help has no place beside
+     the Python one. Nothing picked yet, none of them shows. */
+  function helpInOptions(){
+    (b.options || []).forEach((opt, i) => (opt.blocks || []).forEach(c => {
+      const h = c.type === "helper" && helpFloats[c.id];
+      if (!h) return;
+      h.off = i !== picked;
+      if (h.off){ h.close(); h.fab.hidden = true; }
+      else if (h.page) showHelpFor(h.page);
+      else h.fab.hidden = false;
+    }));
+  }
+  helpInOptions();
   function pick(k, chosenNow){
     picked = k;
     seen.add(k);
@@ -6164,6 +6249,7 @@ function rChoice(b){
       o.btn.classList.toggle("on", i === k);
       o.panel.hidden = i !== k;
     });
+    helpInOptions();
     /* Pressing an option is the moment that branch is shown, so a coding
        task inside it picks up the code it carries on from now. The panels
        are built with the page and kept hidden, so when the page was shown
@@ -7592,14 +7678,15 @@ function teacherHere(){
   if (!spectate) return false;
   /* The builder's own preview is the person building the lesson, whatever
      their sign-in looks like from in here. It is in the builder's panel,
-     with author.html at the top (preview.html sits between the two), or it
+     with author.html two pages up (preview.html sits between the two, and
+     the console may be above them both in the one page trial), or it
      has been popped out into a tab of its own, with preview.html at the
      top. That tab is opened with noopener, so it starts with no sign-in of
      its own: asked for one, a teacher who had signed in with a code from
      their authenticator, which keeps no key in the browser, got a preview
      with no teacher view at all. */
   if (builderParam !== null){
-    try{ if (window.top !== window && /(author|preview)\.html$/i.test(window.top.location.pathname)) return true; }
+    try{ if (window.parent !== window && /(author|preview)\.html$/i.test(window.parent.parent.location.pathname)) return true; }
     catch(e){}
   }
   try{
@@ -8673,6 +8760,20 @@ function showScratchAbout(){
     ok.focus();
   }).catch(() => { window.open(page, "_blank", "noopener"); });
 }
+/* The i beside the settings cog, for the Scratch Foundation's About. One for
+   the whole lesson, put there the first time a Scratch task is built. */
+function scratchAboutButton(){
+  if (document.getElementById("scratchAbout")) return;
+  const cog = document.getElementById("setBtn");
+  if (!cog || !cog.parentNode) return;
+  const i = el("button","btn-ghost iconbtn no-print scratch-about-i","i");
+  i.id = "scratchAbout";
+  i.type = "button";
+  i.title = "About the block editor (Scratch 3, from the Scratch Foundation)";
+  i.setAttribute("aria-label", "About the block editor");
+  i.addEventListener("click", showScratchAbout);
+  cog.parentNode.insertBefore(i, cog);
+}
 function rScratch(b){
   const s = el("section","ide scratch");
   const bar = el("div","ide-bar scratch-bar");
@@ -8691,23 +8792,10 @@ function rScratch(b){
   }
   const ownHeading = [b.title, b.task].filter(Boolean);
   setNames(b.title || "", b.task || "");
-  const getBtn = el("button","ide-small","Download");
-  getBtn.title = "Save the project as a .sb3 file, to open in Scratch somewhere else";
-  const fullBtn = el("button","ide-small","Full screen");
-  bar.appendChild(getBtn);
-  bar.appendChild(fullBtn);
-  const about = el("a","scratch-about","About");
-  about.href = "scratch/about.html";
-  about.target = "_blank";
-  about.rel = "noopener";
-  about.title = "The block editor is Scratch 3, from the Scratch Foundation";
-  about.addEventListener("click", (e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;   // asked for a tab on purpose
-    e.preventDefault();
-    showScratchAbout();
-  });
-  bar.appendChild(about);
-  s.appendChild(bar);
+  /* No Download, Full screen or About in a bar of its own: the editor has
+     the room instead. About, which the Scratch licence asks to be shown, is
+     a small i beside the settings cog (scratchAboutButton). */
+  scratchAboutButton();
 
   const warn = el("p","scratch-warn");
   warn.setAttribute("role", "alert");
@@ -8872,7 +8960,10 @@ function rScratch(b){
     () => window.runScratchChecks(b.checks, projectNow(), runs), b.id, b);
   /* attachChecklist puts the list first in the task; the bar, which now
      carries the page's title, goes above it. */
-  s.insertBefore(bar, s.firstChild);
+  /* The bar only stays where there are instructions, to hold their two
+     tabs; the title and subtitle are not shown in it any more. */
+  named.hidden = true;
+  if (bar.querySelector(".scratch-tabs")) s.insertBefore(bar, s.firstChild);
 
   /* ---------- filling the page ----------
      The width is the lesson's whole width, measured from the scrolling area
@@ -8887,13 +8978,27 @@ function rScratch(b){
     if (!stage || !s.getClientRects().length) return;      // not on screen
     const sr = stage.getBoundingClientRect();
     const cs = getComputedStyle(stage);
-    const was = parseFloat(s.style.marginLeft) || 0;
-    const natural = s.getBoundingClientRect().left - was;
-    const left = sr.left + stage.clientLeft;
+    /* With steps beside it (steps.js) it is the pair that fills the width,
+       panel and editor together; stretched on its own, the editor covered
+       the steps. Narrow, they stack, so the pair is still what to stretch. */
+    const wide = s.closest(".steps-split") || s;
+    const was = parseFloat(wide.style.marginLeft) || 0;
+    const natural = wide.getBoundingClientRect().left - was;
+    let left = sr.left + stage.clientLeft;
+    let width = stage.clientWidth;
+    /* The task rail is sticky on the left of the stage and sits above the
+       work. The editor's own grey edge hid that, but a steps panel is white
+       and the rail's line and marker were drawn straight through it, so the
+       pair starts just past the rail instead. */
+    const rail = wide !== s && stage.querySelector(".taskrail");
+    if (rail && rail.getClientRects().length){
+      const edge = rail.getBoundingClientRect().right + 6;
+      if (edge > left){ width -= edge - left; left = edge; }
+    }
     const ml = Math.round(left - natural) + "px";
-    const w = stage.clientWidth + "px";
-    if (s.style.marginLeft !== ml) s.style.marginLeft = ml;
-    if (s.style.width !== w) s.style.width = w;
+    const w = Math.round(width) + "px";
+    if (wide.style.marginLeft !== ml) wide.style.marginLeft = ml;
+    if (wide.style.width !== w) wide.style.width = w;
     const padB = parseFloat(cs.paddingBottom) || 0;
     const boxTop = box.getBoundingClientRect().top - sr.top + stage.scrollTop;
     const secTop = s.getBoundingClientRect().top - sr.top + stage.scrollTop;
@@ -8917,27 +9022,6 @@ function rScratch(b){
   }
 
   /* ---------- the buttons ---------- */
-  getBtn.addEventListener("click", () => {
-    const name = [lesson && lesson.title, stripTags(b.title || "")].filter(Boolean).join(" - ") || "My project";
-    Promise.resolve(live || mountNow()).then(hs => {
-      if (!hs) return;
-      hs.download(name).catch(() => {
-        warn.hidden = false;
-        warn.textContent = "The project could not be downloaded. Some of its sprites may not have finished loading: wait a moment and try again.";
-      });
-    });
-  });
-  function setFull(on){
-    s.classList.toggle("scratch-full", on);
-    fullBtn.textContent = on ? "Exit full screen" : "Full screen";
-    document.body.classList.toggle("scratch-fullpage", on);
-    if (!on) fitSoon();
-  }
-  fullBtn.addEventListener("click", () => setFull(!s.classList.contains("scratch-full")));
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && s.classList.contains("scratch-full")) setFull(false);
-  });
-
   paintCard();
 
   fields[b.id] = {
@@ -9312,6 +9396,12 @@ const rPixelsTask  = (b) => wrapExtra(b, window.rPixels,  "Pixel studio");
 const rBoardGameTask = (b) => wrapExtra(b, window.rBoardGame, "Board game");
 const rSwipeTask   = (b) => wrapExtra(b, window.rSwipe,   "Swipe");
 const rQuestTask   = (b) => wrapExtra(b, window.rQuest,   "Quest");
+const rHangmanTask = (b) => wrapExtra(b, window.rHangman, "Hangman");
+const rNoughtsTask = (b) => wrapExtra(b, window.rNoughts, "Noughts and crosses");
+const rWordSearchTask = (b) => wrapExtra(b, window.rWordSearch, "Word search");
+const rCrosswordTask = (b) => wrapExtra(b, window.rCrossword, "Crossword");
+const rTraceTask   = (b) => wrapExtra(b, window.rTrace,   "Trace table");
+const rLogicTask   = (b) => wrapExtra(b, window.rLogic,   "Logic gates");
 /* An exam question is nearly one of the four above, but it also reports what
    it scored, which wrapExtra has no room for: fields[] would drop result()
    and the coverage screen would have nothing to read. */
@@ -9330,15 +9420,23 @@ function rExamTask(b){
   };
 }
 const rNotesTask   = (b) => wrapExtra(b, window.rNotes,   "Notes");
-/* The Photoshop help chat. It needs to know the lesson, so what it could
+/* Help: the Photoshop help chat, the shortcut sheet and its QR code. It
+   needs to know the lesson, so what the chat could
    not answer reaches this lesson's teacher, which wrapExtra does not pass. */
+function helpName(b){
+  return (window.helpTopic && window.helpTopic(b) === "blender") ? "Blender help" : "Photoshop help";
+}
 function rHelperTask(b){
   const made = window.rHelper(b);
   fields[b.id] = { get: made.get, set: made.set };
-  if (b.floating === true && floatHelp(b, made.section))
+  /* Always the Help button in the corner now, whatever an older lesson
+     saved as `floating`: on the page it pushed the work down and was
+     scrolled past. Only where there is no corner to put it (a PDF, an
+     embed, the all-pages view) does it fall back to sitting on the page. */
+  if (floatHelp(b, made.section, made.qr))
     return { section: el("section"), floating: true, check: () => ({ ok:true }), brief: {} };
   return { section: made.section, check: () => ({ ok:true }),
-           brief: { eyebrow: "Photoshop help", title: b.title || "", text: b.task || "" } };
+           brief: { eyebrow: helpName(b), title: b.title || "", text: b.task || "" } };
 }
 /* A help task set to float: a Help button in the corner, above the bottom
    bar and clear of a docked document, which opens the chat in a panel. It
@@ -9358,12 +9456,13 @@ function helpOnPage(id, pageSection){
 function showHelpFor(pageSection){
   Object.keys(helpFloats).forEach(id => {
     const h = helpFloats[id];
-    const here = !h.page || h.page === pageSection;
+    /* `off` is set by a choice: help inside an option that was not picked */
+    const here = (!h.page || h.page === pageSection) && !h.off;
     if (!here) h.close();
     h.fab.hidden = !here;
   });
 }
-function floatHelp(b, section){
+function floatHelp(b, section, qrUrl){
   if (embedParam !== null || pdfParam !== null || allParam !== null) return false;
   watchBars();
   const fab = el("button","hp-fab no-print",
@@ -9375,9 +9474,21 @@ function floatHelp(b, section){
   const panel = el("div","hp-float no-print");
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", b.title || "Photoshop help");
+  panel.setAttribute("aria-label", b.title || helpName(b));
   const bar = el("div","hp-float-bar");
-  bar.appendChild(el("b","", b.title || "Photoshop help"));
+  bar.appendChild(el("b","", b.title || helpName(b)));
+  /* The same QR button as the steps panel, for the shortcut sheet on an iPad. */
+  if (qrUrl && window.hubSteps){
+    const qrBtn = el("button","steps-qr-btn",
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">' +
+      '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>' +
+      '<path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg><span>iPad</span>');
+    qrBtn.type = "button";
+    qrBtn.title = "Show the shortcuts on your iPad";
+    qrBtn.style.marginLeft = "auto";
+    qrBtn.addEventListener("click", () => window.hubSteps.showQr(qrUrl, "The shortcuts on your iPad"));
+    bar.appendChild(qrBtn);
+  }
   const x = el("button","btn-ghost iconbtn","✕");
   x.type = "button"; x.title = "Close"; x.setAttribute("aria-label", "Close the help");
   bar.appendChild(x);
@@ -9407,7 +9518,9 @@ const rMindmapTask = (b) => wrapExtra(b, window.rMindmap, "Mind map");
 function rReviseTask(b){
   const made = window.rRevise(b, { changed: markDirty, assessment: marksAtEnd(),
                                    kind: (k) => { if (reviseKinds[b.id]) reviseKinds[b.id](k); } });
-  fields[b.id] = { get: made.get, set: made.set };
+  /* onlyKeyWords and nudgeWords are for Hand in on home learning
+     (askToHandInHome in homelearning.js). */
+  fields[b.id] = { get: made.get, set: made.set, onlyKeyWords: made.onlyKeyWords, nudgeWords: made.nudgeWords };
   return {
     section: made.section,
     check: () => (b.required === false || made.done())
@@ -9424,30 +9537,9 @@ function rReviseTask(b){
    because that row is written whole from whatever this browser holds and
    a count on another computer would be written over. A teacher's view, a
    preview and the offline site count nothing. */
-const REVISION_ID = "__revision";
-let revisionRow = null;          // what the server holds, once read
-let revisionSending = Promise.resolve();
 function countRevision(taskId){
   if (spectate || teacherTools || OFFLINE || !token || !apiReady || !taskId) return;
-  revisionSending = revisionSending.then(async () => {
-    try{
-      if (!revisionRow){
-        const r = await fetch(API + "/api/work?lesson=" + encodeURIComponent(REVISION_ID),
-                              { headers: { Authorization: "Bearer " + token } });
-        if (!r.ok) return;
-        const d = await r.json();
-        revisionRow = (d && d.data && typeof d.data === "object" && !Array.isArray(d.data)) ? d.data : {};
-      }
-      const mine = revisionRow[lessonId] = Object.assign({}, revisionRow[lessonId]);
-      const was = mine[taskId] || {};
-      mine[taskId] = { n: (Number(was.n) || 0) + 1, last: new Date().toISOString() };
-      await fetch(API + "/api/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ lesson: REVISION_ID, data: revisionRow })
-      });
-    }catch(e){ /* a go not counted is not worth telling a child about */ }
-  });
+  if (window.practice && window.practice.countRevision) window.practice.countRevision(lessonId, taskId, token);
 }
 
 function rQuiz(b){
@@ -11989,6 +12081,14 @@ function renderPracticalComplete(){
      one under the work was the button pressed instead of Back to my work. */
 }
 
+/* Home learning with a Revision task in it can be gone back into from the
+   summary to add more: a revision resource is never finished, and the more
+   on it the more there is to test themselves with. Other home learning is
+   marked like a test and stays shut once handed in. */
+function homeRevisionBack(){
+  return !!(homePage && !spectate && !workFrozen && homePage.items.some(it => it.block.type === "revise"));
+}
+
 /* The screenshots handed in, small, under the tick. A teacher going down a
    class in View Work can see at a glance whether each one actually shows the
    work, without opening every page to find it. Read from the live task where
@@ -12611,7 +12711,7 @@ function openAskedRevision(){
             homeworkTasks().find(t => t.type === "revise");
   const v = b && fields[b.id] ? fields[b.id].get() : null;
   if (!b || !window.reviseKit.canRevise(v)) return;
-  openRevisePage(b, v, "Back to Practice", () => { location.href = "index.html?tab=practice"; });
+  openRevisePage(b, v, "Back to Revision", () => { goHome("index.html?tab=practice"); });
 }
 /* Retake: home learning with a mark can be done again from blank, to get
    every question right. Each go before this one is kept as its score only,
@@ -12828,7 +12928,9 @@ function voiceAsk(card, q, trouble){
   card.innerHTML = "";
   card.classList.remove("voice-done");
   const head = el("div","voice-head");
-  head.appendChild(el("span","voice-badge","\u{1F4AC}")).setAttribute("aria-hidden","true");
+  const badge = head.appendChild(el("span","voice-badge"));
+  badge.setAttribute("aria-hidden","true");
+  badge.innerHTML = window.hubIcons ? window.hubIcons.icon("speech", 22) : "";
   const words = el("div","voice-headwords");
   words.appendChild(el("p","voice-eyebrow","Student Voice"));
   words.appendChild(el("p","voice-note","One quick question. There is no right or wrong answer."));
@@ -13671,7 +13773,7 @@ function doneShell(title){
     note.innerHTML = lockIcon(17);
     note.appendChild(document.createTextNode(" Your teacher has locked this while they mark it, so it cannot be changed just now."));
     box.appendChild(note);
-  } else if (steps.length && !((assessPages || homePage) && !spectate) && !(practicalMarked() && !spectate)){
+  } else if (steps.length && (!((assessPages || homePage) && !spectate) || homeRevisionBack()) && !(practicalMarked() && !spectate)){
     /* Not for a marked assessment a student has handed in. They were told
        twice that there was no going back; their answers are under View my
        assessment, and a teacher's code is the way back in. Nor for a
@@ -13681,6 +13783,9 @@ function doneShell(title){
     /* Only a teacher, for home learning. Back to the top of its one page, not
        the last of its pages. */
     back.addEventListener("click", () => leaveSummary(homePage ? 0 : Math.max(0, steps.length - 1)));
+    /* On home learning it is laid over the corner rather than put above the
+       summary, so the summary sits exactly where it always has. */
+    if (homePage) back.classList.add("done-back-over");
     box.appendChild(back);
   }
   /* No title in the bar at the top: the summary says what it is in the big
@@ -14947,7 +15052,7 @@ function buildPdf(){
     }
     /* Help to ask, not work to hand in: one line so the page reads in order. */
     if (b.type === "helper"){
-      out.push({ t: "text", face: "small", text: (title || "Photoshop help") + ": nothing to hand in" });
+      out.push({ t: "text", face: "small", text: (title || helpName(b)) + ": nothing to hand in" });
       return out;
     }
     if (b.type === "notes"){
@@ -14987,6 +15092,72 @@ function buildPdf(){
       out.push({ t: "text", face: "p",
                  text: games ? "Reached the boat " + games + (games === 1 ? " time" : " times") + ", best " + ((v && v.best) || 0) + " coins"
                      : asked ? "Started, not finished yet" : "Not started",
+                 colour: games ? PDF.GREEN : asked ? PDF.AMBER : PDF.RED });
+      if (asked) out.push({ t: "text", face: "small", text: v.right + " right out of " + asked + " questions answered" });
+      return out;
+    }
+    if (b.type === "hangman"){
+      out.push({ t: "text", face: "task", text: title || "Hangman" });
+      const list = (v && Array.isArray(v.words)) ? v.words : [];
+      const won = list.filter(x => x && x.s === "won").length, of = (b.words || []).length;
+      const tried = list.some(x => x && x.g);
+      out.push({ t: "text", face: "p",
+                 text: tried ? "Guessed " + won + " of " + of + (of === 1 ? " word" : " words") : "Not started",
+                 colour: won >= of && of ? PDF.GREEN : tried ? PDF.AMBER : PDF.RED });
+      return out;
+    }
+    if (b.type === "wordsearch"){
+      out.push({ t: "text", face: "task", text: title || "Word search" });
+      const got = (v && Array.isArray(v.found)) ? v.found.length : 0, of = (b.words || []).length;
+      out.push({ t: "text", face: "p", text: got ? "Found " + got + " of " + of + " words" : "Not started",
+                 colour: got >= of && of ? PDF.GREEN : got ? PDF.AMBER : PDF.RED });
+      return out;
+    }
+    if (b.type === "crossword"){
+      out.push({ t: "text", face: "task", text: title || "Crossword" });
+      const sc = window.crosswordScore ? window.crosswordScore(b, v) : { right: 0, of: 0 };
+      out.push({ t: "text", face: "p", text: v ? sc.right + " of " + sc.of + " letters right" : "Not started",
+                 colour: v && sc.right === sc.of ? PDF.GREEN : v ? PDF.AMBER : PDF.RED });
+      (b.entries || []).forEach(e => out.push({ t: "text", face: "small", text: (e.word || "") + ": " + (e.clue || "") }));
+      return out;
+    }
+    if (b.type === "trace"){
+      out.push({ t: "text", face: "task", text: title || "Trace table" });
+      if (b.code) out.push({ t: "box", face: "code", text: b.code, fill: PDF.PANEL2, colour: PDF.MUTED });
+      const cols = b.columns || [];
+      out.push({ t: "text", face: "small", text: cols.join("  |  ") });
+      (b.rows || []).forEach((r, ri) => {
+        const typed = v && Array.isArray(v.cells) && v.cells[ri] || [];
+        const line = cols.map((c, ci) => {
+          const cell = r[ci] || { a: "" };
+          if (cell.given) return cell.a || "";
+          const t = typed[ci] || "";
+          return (t || "_") + (window.traceRight && window.traceRight(cell.a, t) ? "" : " (x)");
+        }).join("  |  ");
+        out.push({ t: "text", face: "small", text: line });
+      });
+      out.push({ t: "text", face: "sub", text: v && v.tries ? "Best: " + v.best + " of " + v.of + " boxes right" + (v.shown ? ", answers shown" : "") : "Not checked",
+                 colour: v && v.best === v.of ? PDF.GREEN : v && v.tries ? PDF.AMBER : PDF.RED });
+      return out;
+    }
+    if (b.type === "logic"){
+      out.push({ t: "text", face: "task", text: title || "Logic gates" });
+      if (b.target) out.push({ t: "text", face: "small", text: "The circuit should do: " + b.target });
+      const gates = v && Array.isArray(v.gates) ? v.gates : [];
+      out.push({ t: "text", face: "p",
+                 text: !gates.length ? "Not started" : (b.target ? (v.solved ? "Circuit matches the truth table" : "Circuit does not match yet") + ", " : "") +
+                       gates.length + (gates.length === 1 ? " gate: " : " gates: ") + gates.map(g => g.t).join(", "),
+                 colour: v && v.solved ? PDF.GREEN : gates.length ? PDF.AMBER : PDF.RED });
+      return out;
+    }
+    if (b.type === "noughts"){
+      out.push({ t: "text", face: "task", text: title || "Noughts and crosses" });
+      const games = (v && Number(v.games)) || 0, asked = (v && Number(v.asked)) || 0;
+      const vsPc = v && v.mode === "computer";
+      out.push({ t: "text", face: "p",
+                 text: games ? (vsPc ? "Against the computer: won " + v.wins + ", drew " + v.draws + ", lost " + v.losses
+                                     : "Against a partner: " + games + (games === 1 ? " game" : " games"))
+                     : asked ? "Started, no game finished yet" : "Not started",
                  colour: games ? PDF.GREEN : asked ? PDF.AMBER : PDF.RED });
       if (asked) out.push({ t: "text", face: "small", text: v.right + " right out of " + asked + " questions answered" });
       return out;

@@ -21,6 +21,14 @@
    from shapes, with no pictures to load. */
 (function(){
   "use strict";
+  /* drawn icons the size of the text, from icons.js: no emoji on the site */
+  const ico = (name) => {
+    const n = document.createElement("span");
+    n.className = "g-ico"; n.setAttribute("aria-hidden", "true");
+    if (window.hubIcons) n.innerHTML = window.hubIcons.icon(name).replace(/width="\d+" height="\d+"/, 'width="1em" height="1em"');
+    return n;
+  };
+  const iconText = (node, name, text) => { node.innerHTML = ""; node.appendChild(ico(name)); node.appendChild(document.createTextNode(" " + text)); return node; };
 
   const make = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -231,7 +239,7 @@
       if (!q){ guide.open = true; mode = "play"; return; }
       const c = card();
       c.classList.add("qs-ask");
-      c.appendChild(make("p", "qs-who", "\u{1F916} The guide robot asks:"));
+      c.appendChild(iconText(make("p", "qs-who"), "robot", "The guide robot asks:"));
       c.appendChild(make("p", "qs-q", q.q));
       const opts = make("div", "qs-opts");
       const want = Array.isArray(q.answers) && q.answers.length ? Number(q.answers[0]) : 0;
@@ -280,7 +288,7 @@
       const wi = worldOf(level);
       if (cleared.indexOf(wi) < 0) cleared.push(wi);
       const c = card();
-      c.appendChild(make("p", "qs-title", "⭐ " + levelName(level) + " complete!"));
+      c.appendChild(iconText(make("p", "qs-title"), "star", levelName(level) + " complete!"));
       const more = goal && bank < goal ? " Your coin bank needs " + (goal - bank) + " more." : "";
       const next = levelName(level + 1);
       c.appendChild(make("p", "qs-text", "You collected " + coins + " coins." + more + " Next: " + next + "."));
@@ -305,7 +313,7 @@
     function earn(n){ coins += n; bank += n; }
     function paintTop(){
       levelEl.textContent = levelName(level);
-      coinEl.textContent = "\u{1FA99} " + coins + (coins === 1 ? " coin" : " coins");
+      iconText(coinEl, "coin", coins + (coins === 1 ? " coin" : " coins"));
       if (worlds.length > 1){
         map.innerHTML = "";
         worlds.forEach((w, i) => {
@@ -318,8 +326,8 @@
         const full = bank >= goal;
         bankFill.style.width = Math.min(100, bank / goal * 100) + "%";
         bankWrap.classList.toggle("full", full);
-        bankSay.textContent = full ? "⭐ Coin bank full! Keep going for a high score."
-                                   : "Coin bank: " + bank + " of " + goal;
+        if (full) iconText(bankSay, "star", "Coin bank full! Keep going for a high score.");
+        else bankSay.textContent = "Coin bank: " + bank + " of " + goal;
       }
     }
     function say(words){ flash = words; flashUntil = t + 2.2; }

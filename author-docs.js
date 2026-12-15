@@ -32,7 +32,6 @@ window.paintDocsButton = paintButton;
 
 let picked = 0, busy = false;
 function openDocs(){
-  if (typeof bankOpen !== "undefined" && bankOpen) return;
   openModal(build);
 }
 window.openDocsEditor = openDocs;

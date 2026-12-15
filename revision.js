@@ -591,6 +591,88 @@
       if (v.kind === "poster") return !!(v.poster && v.poster.img);
       return false;
     },
+    /* Small enough for a class to fit on a screen or two: the thing itself,
+       shrunk, rather than a description of it. Drawn for a teacher's View
+       work (work.html) and a student's Revision tab (index.html), the same
+       on both. Mind maps need tasks-extra.js and are sized by fitPreviews()
+       once they are on the page. o.binned(when) says what a cleared photo
+       shows. */
+    preview(v, o){
+      o = o || {};
+      const kind = v && v.kind;
+      if (kind === "photo" && Array.isArray(v.photos) && v.photos.length){
+        const box = make("div", "glance-pics");
+        v.photos.forEach(src => { const im = make("img"); im.src = src; im.alt = "Photo of revision work"; box.appendChild(im); });
+        return box;
+      }
+      if (kind === "photo" && v.binned)
+        return make("p", "glance-words", o.binned ? o.binned(v.binned) : "These photos were cleared away.");
+      if (kind === "poster" && v.poster && v.poster.img){
+        const box = make("div", "glance-pics");
+        const im = make("img"); im.src = v.poster.img; im.alt = "Poster"; box.appendChild(im);
+        return box;
+      }
+      if ((kind === "cards" || kind === "quiz") && this.items(v).length){
+        const fan = this.fan(v);
+        fan.classList.add("glance-fan");
+        /* the fan is made to fly in on the student's finished screen; here it
+           is one of many and should simply be there */
+        fan.querySelectorAll("*").forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.finish()));
+        return fan;
+      }
+      if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes) && v.map.nodes.length > 1 && window.rMindmap){
+        /* The student's own map, drawn as they see it and shrunk to the card.
+           It is drawn 900px wide because under 620px the map lays itself out
+           as the tree a phone gets, then scaled down by fitPreviews() once it
+           is on the page and can be measured. No pictures: at this size they
+           are specks that crowd the words. */
+        const frame = make("div", "glance-mapmini");
+        const inner = make("div", "glance-mapmini-in");
+        inner.inert = true;
+        const made = window.rMindmap({ type: "mindmap", centre: "", readOnly: true, icons: false },
+                                     { changed(){}, icon: () => "", iconSvg: () => "", pickIcon(){} });
+        made.set(v.map);
+        inner.appendChild(made.section);
+        frame.appendChild(inner);
+        /* At this size the shape reads and the words do not, so how big it
+           is is said underneath rather than left to be counted. */
+        const nodes = v.map.nodes, root = nodes.find(n => n.parent === null);
+        const branches = nodes.filter(n => root && n.parent === root.id).length;
+        const box = make("div", "glance-mapwrap");
+        box.appendChild(frame);
+        box.appendChild(make("p", "glance-mapsize", branches + (branches === 1 ? " branch, " : " branches, ") +
+                             (nodes.length - 1) + (nodes.length === 2 ? " box in all" : " boxes in all")));
+        return box;
+      }
+      if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes) && v.map.nodes.length > 1){
+        /* until tasks-extra.js has arrived: the middle and its branches */
+        const nodes = v.map.nodes;
+        const root = nodes.find(n => n.parent === null);
+        const box = make("div", "glance-map");
+        box.appendChild(make("span", "glance-map-mid", (root && root.text) || "Mind map"));
+        const twigs = make("div", "glance-map-twigs");
+        nodes.filter(n => root && n.parent === root.id && String(n.text || "").trim()).slice(0, 8)
+          .forEach(n => twigs.appendChild(make("span", "glance-map-twig", n.text)));
+        box.appendChild(twigs);
+        return box;
+      }
+      return make("p", "glance-words", kind ? "Started, nothing in it yet" : "Nothing handed in yet");
+    },
+    /* Shrinks each miniature mind map under root to its card and centres
+       it. Measured with offset sizes, which ignore the scale already
+       applied, so it can run again whenever the card or the words change. */
+    fitPreviews(root){
+      (root || document).querySelectorAll(".glance-mapmini").forEach(frame => {
+        const inner = frame.firstChild, sizer = frame.querySelector(".map-sizer");
+        const fw = frame.clientWidth, fh = frame.clientHeight;
+        if (!inner || !sizer || !fw || !fh || !sizer.offsetWidth) return;
+        const sw = sizer.offsetWidth, sh = sizer.offsetHeight;
+        const k = Math.min(1, (fw - 8) / sw, (fh - 8) / sh);
+        const x = fw / 2 - (sizer.offsetLeft + sw / 2) * k;
+        const y = fh / 2 - (sizer.offsetTop + sh / 2) * k;
+        inner.style.transform = "translate(" + x + "px," + y + "px) scale(" + k + ")";
+      });
+    },
     /* The first few cards fanned out, for the finished screen. */
     fan(v){
       const box = make("div", "rv-fan");
@@ -645,6 +727,7 @@
     let v = { kind: "", cards: [], quiz: [], map: null, poster: null, pwords: undefined, photos: [], look: cleanLook() };
     let sub = null;               // the mind map or poster drawn inside this task
     let meter = null;             // repaints the target and the key words
+    let chips = [];               // the key words above it, for the nudge to point at
     let reached = false;          // the target, so it is cheered once and not at every key
     let undoTimer = 0;
     const changed = () => { if (meter) meter(); if (ctx && ctx.changed) ctx.changed(); };
@@ -768,13 +851,17 @@
       }
       s.appendChild(top);
 
-      let chips = [], refold = null;
+      chips = []; let refold = null;
       if (words.length){
         const row = make("div", "rv-words");
         row.appendChild(make("span", "rv-words-head", v.kind === "photo" ? "Words to have on your page" : "Key words to use"));
         words.forEach(w => {
-          const chip = v.kind === "photo" ? make("span", "rv-word", w) : button("rv-word", w, () => useWord(w));
-          if (v.kind !== "photo") chip.title = "Press to use this word";
+          /* On a mind map or a poster a pressed word went straight on, and
+             students pressed every one and explained none of them. There
+             they are words to write about, not buttons. */
+          const plain = v.kind === "photo" || v.kind === "mindmap" || v.kind === "poster";
+          const chip = plain ? make("span", "rv-word", w) : button("rv-word", w, () => useWord(w));
+          if (!plain) chip.title = "Press to use this word";
           row.appendChild(chip);
           chips.push(chip);
         });
@@ -1206,10 +1293,58 @@
       }
     }
 
+    /* A mind map or poster with the key words on it and nothing else: every
+       branch is just a key word, or the poster holds only its heading and key
+       words. That is copying the list out, not revising it. */
+    const bare = (t) => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
+    function onlyKeyWords(){
+      if (!words.length) return false;
+      const keys = words.map(bare);
+      if (v.kind === "mindmap"){
+        const map = sub && sub.kind === "mindmap" ? sub.made.get() : v.map;
+        const rest = map && Array.isArray(map.nodes) ? map.nodes.filter(n => n.parent !== null && bare(n.text)) : [];
+        return rest.length > 0 && rest.every(n => keys.indexOf(bare(n.text)) >= 0);
+      }
+      if (v.kind === "poster" && sub && sub.kind === "poster" && sub.made.parts){
+        const head = bare(sub.made.heading());
+        const rest = sub.made.parts().filter(p => !(p.kind === "text" && (bare(p.text) === head || !bare(p.text))));
+        return rest.length > 0 && rest.every(p => p.kind === "text" && keys.indexOf(bare(p.text)) >= 0);
+      }
+      return false;
+    }
+    /* Said once, beside a key word with an arrow to it, and gone again by
+       itself: nothing to dismiss. */
+    let nudgeGone = null;
+    function nudgeWords(){
+      if (nudgeGone) nudgeGone();
+      const chip = chips.find(c => !c.hidden) || null;
+      const tip = make("div", "rv-nudge");
+      tip.setAttribute("role", "status");
+      tip.appendChild(make("b", "", v.kind === "mindmap" ? "Now explain them" : "Add more than the key words"));
+      tip.appendChild(make("span", "", v.kind === "mindmap"
+        ? "Add a new branch to each key word saying what it means. Your knowledge organiser explains them all."
+        : "Add pictures and your own words to explain the key words. Your knowledge organiser explains them all."));
+      (chip ? chip.parentNode : s).insertBefore(tip, chip ? chip.parentNode.firstChild : s.firstChild);
+      if (chip){
+        /* placed against the chip, so the arrow points at a real word */
+        const row = chip.parentNode;
+        row.style.position = "relative";
+        const at = chip.offsetLeft + chip.offsetWidth / 2;
+        tip.style.left = Math.max(0, Math.min(at - 140, row.clientWidth - 290)) + "px";
+        tip.style.setProperty("--arrow", (at - parseFloat(tip.style.left)) + "px");
+        chip.classList.add("rv-word-pick");
+      }
+      (chip || tip).scrollIntoView({ block: "center", behavior: "smooth" });
+      const t = setTimeout(() => nudgeGone && nudgeGone(), 9000);
+      nudgeGone = () => { clearTimeout(t); tip.remove(); if (chip) chip.classList.remove("rv-word-pick"); nudgeGone = null; };
+    }
+
     paint();
     return {
       section: s,
       kind: () => v.kind,
+      onlyKeyWords,
+      nudgeWords,
       get: () => {
         takeSub();
         const out = { kind: v.kind || "" };

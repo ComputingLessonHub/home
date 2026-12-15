@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step by step</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look.css">
+<script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
+<script src="config.js"></script>
+<script src="steps.js"></script>
+</head>
+<!-- One coding task's steps, for the QR code on its steps panel: a student
+     scans it with an iPad and follows the steps there, leaving the computer's
+     whole screen for the code. No sign-in: the server hands a published
+     lesson to anyone who names a class it is set for (the same request the
+     lesson page makes before anyone signs in), and offline the lesson is read
+     from the lessons folder. Nothing is saved to the server from here. -->
+<body class="st-page">
+<h1 id="stTitle">Step by step</h1>
+<div id="stBox"><p>Loading the steps&hellip;</p></div>
+<script>
+(async function(){
+  var qs = new URLSearchParams(location.search);
+  var lessonId = qs.get("lesson") || "", taskId = qs.get("task") || "", group = qs.get("group") || "";
+  var box = document.getElementById("stBox");
+  function say(words){ box.innerHTML = ""; var p = document.createElement("p"); p.textContent = words; box.appendChild(p); }
+  var HUB = window.HUB || {};
+  async function fromServer(){
+    if (HUB.OFFLINE || !HUB.API) throw new Error("offline");
+    var r = await fetch(HUB.API + "/api/catalog?lesson=" + encodeURIComponent(lessonId) +
+                        (group ? "&group=" + encodeURIComponent(group) : ""), { cache: "no-store" });
+    if (!r.ok) throw new Error("missing");
+    var d = await r.json();
+    if (!d.lesson) throw new Error("missing");
+    return d.lesson;
+  }
+  async function fromFile(){
+    var r = await fetch("lessons/" + encodeURIComponent(lessonId) + ".json", { cache: "no-store" });
+    if (!r.ok) throw new Error("missing");
+    return r.json();
+  }
+  /* Tasks sit inside pages, choices, groups and extensions, so look all the
+     way down. Ids given at build time (a choice's children) are worked out
+     the same way lesson.html does, in case the file left them out. */
+  function find(blocks, parentId){
+    for (var j = 0; j < (blocks || []).length; j++){
+      var b = blocks[j];
+      if (!b) continue;
+      if (b.id === taskId) return b;
+      var inner = find(b.blocks, b.id);
+      if (inner) return inner;
+      var opts = Array.isArray(b.options) ? b.options : [];
+      for (var k = 0; k < opts.length; k++){
+        var o = opts[k];
+        if (!o || !Array.isArray(o.blocks)) continue;
+        o.blocks.forEach(function(c, n){ if (c && !c.id) c.id = b.id + "_" + k + "_" + n; });
+        var got = find(o.blocks, b.id);
+        if (got) return got;
+      }
+    }
+    return null;
+  }
+  if (!lessonId || !taskId){ say("This link is not complete. Scan the code on the computer again."); return; }
+  var lesson = null;
+  try{ lesson = await fromServer(); }catch(e){
+    try{ lesson = await fromFile(); }catch(e2){}
+  }
+  if (!lesson){ say("These steps could not be found. Ask your teacher to check the lesson is set for your class."); return; }
+  var task = find(lesson.blocks, "");
+  if (!task || !window.hubSteps.usable(task.steps).length){ say("This task has no steps any more. Follow the lesson on the computer."); return; }
+  var title = task.title || lesson.title || "Step by step";
+  document.getElementById("stTitle").textContent = title;
+  document.title = title;
+  box.innerHTML = "";
+  box.appendChild(window.hubSteps.panel(task.steps, { key: "ipad_" + lessonId + "_" + taskId, kind: task.type }));
+})();
+</script>
+</body>
+</html>

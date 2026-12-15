@@ -18,9 +18,14 @@
 <script src="lessonfile.js"></script>
 <script src="lessonorder.js"></script>
 <script src="practice.js"></script>
-<script src="settings.js"></script>
+<script src="settings.js?v=19.9.3"></script>
 <link rel="stylesheet" href="gcse-home.css">
+<link rel="stylesheet" href="revise.css">
+<script src="revise/units.js"></script>
 <script src="gcse-home.js"></script>
+<link rel="stylesheet" href="onepage.css">
+<script src="onepage-grow.js"></script>
+<script src="onepage.js"></script>
 </head>
 <body>
 
@@ -73,7 +78,7 @@
     <button class="on" id="tabLessons"><span data-icon="lessons" data-size="18"></span><span>Lessons</span></button>
     <button id="tabResults"><span data-icon="star" data-size="18"></span><span>Assessments</span></button>
     <button id="tabHome"><span data-icon="home" data-size="18"></span><span>Home Learning</span></button>
-    <button id="tabPractice"><span data-icon="practice" data-size="18"></span><span>Practice</span></button>
+    <button id="tabPractice"><span data-icon="revise" data-size="18"></span><span>Revision</span></button>
     <button class="btn-ghost iconbtn refresh" id="refTab" title="Check for anything new">&#8635;</button>
   </div>
   <div id="view-lessons" hidden>
@@ -88,11 +93,41 @@
   </div>
   <!-- Extra things to have a go at, set by nobody and marked by nobody.
        What is on offer is listed in practice.js. -->
+  <!-- Shown to students as Revision: what they have made to revise from,
+       then the things to practise on. The ids still say practice, because
+       ?tab=practice is the address the sandbox sends them back to. -->
   <div id="view-practice" hidden>
-    <p class="hint" style="margin:0 0 18px">Extra activities to practise on your own.
-      Nothing here is marked or handed in.</p>
-    <div id="practiceList"></div>
-    <div id="myRevision"></div>
+    <!-- Two big ways in rather than everything at once: the notes are a
+         page of their own, and what they made is a view of its own here. -->
+    <div class="rev-choose" id="revChoose">
+      <a class="rev-big" id="revNotesBtn" href="index.html?tab=practice&amp;rev=notes">
+        <span class="rev-big-icon" data-icon="lessons" data-size="40"></span>
+        <b>Revision notes</b>
+        <span>Notes and a knowledge organiser for every unit</span>
+      </a>
+      <button class="rev-big" id="revMineBtn" type="button">
+        <span class="rev-big-icon" data-icon="star" data-size="40"></span>
+        <b>My revision resources</b>
+        <span>The flashcards, mind maps and quizzes you have made</span>
+      </button>
+      <button class="rev-big rev-small" id="revPracticeBtn" type="button">
+        <span class="rev-big-icon" data-icon="target" data-size="26"></span>
+        <b>Practice</b>
+        <span>Extra activities to try on your own</span>
+      </button>
+    </div>
+    <div id="revMine" hidden>
+      <button class="btn-ghost rev-back" id="revMineBack" type="button"><span data-icon="back" data-size="16"></span><span>Revision</span></button>
+      <section class="rev-section" id="myRevision" hidden></section>
+      <p class="hint" id="revMineNone">Nothing here yet. Revision home learning you make will appear here.</p>
+    </div>
+    <div id="revNotes" hidden><div class="rvn-page rvn-inline" id="revNotesPage"></div></div>
+    <section class="rev-section" id="revPractice" hidden>
+      <button class="btn-ghost rev-back" id="revPracticeBack" type="button"><span data-icon="back" data-size="16"></span><span>Revision</span></button>
+      <h3 class="unit-head">Practice</h3>
+      <p class="hint">Extra activities to practise on your own. Nothing here is marked or handed in.</p>
+      <div id="practiceList"></div>
+    </section>
   </div>
 
 </div>
@@ -113,7 +148,12 @@
           You will then be asked to pick a password of your own.</p>
         <p class="modal-text">If your teacher has reset your password, press Continue, leave the password box empty and press Sign in.</p>
         <p class="modal-text">If you have forgotten your password, press Forgot password and put your
-          hand up, so your teacher can let you back in.</p>
+          hand up, so your teacher can let you back in. They may give you a code to sign in with, below.</p>
+      </div>
+      <div class="set-group">
+        <span class="set-label">Got a code from your teacher?</span>
+        <p class="modal-text" style="text-align:left">If your teacher has given you a sign-in code, use it here with your username.</p>
+        <button class="btn-primary" id="codeOpen" type="button">Sign in with a code</button>
       </div>
       <div class="set-group">
         <span class="set-label">Something not working?</span>
@@ -124,6 +164,25 @@
       </div>
     </div>
     <button class="btn-primary modal-cta" id="helpDone">Close</button>
+  </div>
+</div>
+
+<!-- Signing in with a one-time code a teacher gave out from the student's
+     profile. Reached from Help, because it is for the odd day a student
+     cannot get in, not something to sit beside the password every morning. -->
+<div class="modal-back no-print" id="codeModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+    <h2 id="codeTitle" style="margin-top:0">Sign in with a code</h2>
+    <form id="codeForm" class="signin-code-form" autocomplete="off">
+      <label for="codeUser">Username</label>
+      <input id="codeUser" type="text" autocapitalize="none" spellcheck="false" autocomplete="username">
+      <label for="codeIn">Code from your teacher</label>
+      <input id="codeIn" type="text" autocapitalize="characters" spellcheck="false" inputmode="text"
+             maxlength="12" placeholder="ABCD-EFGH">
+      <p class="hint" id="codeErr" role="alert"></p>
+      <button class="btn-primary modal-cta" id="codeGo" type="submit">Sign in</button>
+    </form>
+    <button class="btn-ghost modal-stay" id="codeBack" type="button">Back</button>
   </div>
 </div>
 
@@ -224,6 +283,9 @@ function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.c
 function wait(box, what){
   const b = typeof box === "string" ? $(box) : box;
   if (!b) return null;
+  /* Looked at again behind a student's back (onepage.js): what is there
+     stays until there is something to put in its place. */
+  if (window.hubOnePage && window.hubOnePage.quiet && b.children.length) return b;
   b.innerHTML = "";
   const d = el("div","loading mid");
   const dots = el("div","load-dots");
@@ -243,8 +305,16 @@ function on(id, ev, fn){
 /* Which tab is open. Declared up here because signing in shows that tab and
    hides the rest, and renderAuth runs before the rest of this script has been
    read: a `let` further down is not there yet when it is asked for. */
-let revisionAsked = false;      // My revision, on Practice: asked for once (see paintMyRevision)
+/* Revision resources, on the Revision tab (see paintMyRevision): what the
+   server said they have made, the request for it while it is on its way,
+   and whose token the cards were last drawn for. */
+let revisionFound = null, revisionAsking = null, revisionPaintedFor = null;
 let openTab = "lessons";
+/* What the teacher has published, and in which unit. Declared up here, not
+   beside the lesson list that fills it: opened straight onto the Revision tab
+   (?tab=practice), the tab is drawn before the script reaches the list, and
+   asking which notes to offer threw, stopping the rest of signing in. */
+let catalogue = null;
 /* The sandbox sends a student back here with ?tab=practice on the address, so
    they land on the list they came from rather than on their lessons. */
 try{
@@ -409,6 +479,65 @@ function renderAuth(){
     signedInView(false);
   }
 }
+
+/* ---- signing in with a one-time code (Help > Sign in with a code) ---- */
+on("codeOpen", "click", () => {
+  $("helpModal").hidden = true;
+  $("codeErr").textContent = "";
+  $("codeIn").value = "";
+  /* Whatever is already in the username box, so it is not typed twice. */
+  if (!$("codeUser").value) $("codeUser").value = ($("u").value || "").split("@")[0].trim();
+  $("codeModal").hidden = false;
+  ($("codeUser").value ? $("codeIn") : $("codeUser")).focus();
+});
+on("codeBack", "click", () => { $("codeModal").hidden = true; $("helpBtn").focus(); });
+$("codeModal").addEventListener("mousedown", (e) => {
+  if (e.target === $("codeModal")) $("codeModal").hidden = true;
+});
+/* Typed as it is read out: capitals, with the dash put in after four. */
+on("codeIn", "input", () => {
+  const raw = $("codeIn").value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  $("codeIn").value = raw.length > 4 ? raw.slice(0, 4) + "-" + raw.slice(4) : raw;
+});
+let codeSigning = false;
+on("codeForm", "submit", async (e) => {
+  e.preventDefault();
+  if (codeSigning) return;
+  const username = $("codeUser").value.split("@")[0].trim();
+  const code = $("codeIn").value.replace(/[^A-Za-z0-9]/g, "");
+  $("codeErr").textContent = "";
+  if (!ready){ $("codeErr").textContent = "Site not connected to its server yet (config.js)."; return; }
+  if (!username){ $("codeErr").textContent = "Type your username first."; $("codeUser").focus(); return; }
+  if (code.length !== 8){ $("codeErr").textContent = "The code is 8 letters and numbers. Check it with your teacher."; $("codeIn").focus(); return; }
+  codeSigning = true;
+  const busy = hubMotion.busy($("codeGo"), "Signing in");
+  try{
+    const r = await fetch(API + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ action:"code-signin", username: username, code: code }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "That did not work. Ask your teacher for a new code.");
+    const uname = username.toLowerCase();
+    if (localStorage.getItem("hub_user") !== uname) clearStudentCache();
+    localStorage.setItem("hub_user", uname);
+    forgetEverything();          // never inherit the last student's data
+    localStorage.setItem("hub_token", d.token);
+    localStorage.setItem("hub_name", d.name);
+    localStorage.setItem("hub_group", d.group || "");
+    if (d.mustSet) localStorage.setItem("hub_must_set", uname);
+    else localStorage.removeItem("hub_must_set");
+    $("codeModal").hidden = true;
+    $("codeIn").value = "";
+    renderAuth();
+    if (d.mustSet) forcePassword(d.name);
+    else if (!openWantedLesson()) loadLessons();
+  }catch(err){
+    busy.fail();
+    $("codeErr").textContent = err.message === "Failed to fetch" ? "Could not reach the server. Try again in a moment." : err.message;
+  }finally{
+    busy.reset();
+    codeSigning = false;
+  }
+});
 
 /* ---- the help pop-up, on the sign-in page only ---- */
 on("helpBtn", "click", () => { $("helpModal").hidden = false; $("helpDone").focus(); });
@@ -609,7 +738,6 @@ function pruneStorage(validIds){
 }
 
 let lessonTitles = {};
-let catalogue = null;      // what the teacher has published, and in which unit
 let lockedLessons = new Set();
 let markingLessons = new Set();   // assessments the teacher is marking: open, but read only
 let doneLessons = new Set();
@@ -619,13 +747,41 @@ let showing = "active";
    database only says which are published, which unit they belong to and what
    is locked for this class. */
 let lessonsLoaded = false;
+/* A sign-in the server no longer accepts. Changing a password, or a teacher
+   resetting it, signs that student out everywhere, but this page kept the
+   old token and said "Please sign in again" on the Assessments tab however
+   often it was reloaded, with no way to do it short of finding Sign out.
+   Every load asks for the finished list with the token, so a refusal there
+   (or on results) signs them out at once and says why on the sign-in card.
+   Only for the token it was asked with: one that has changed since is
+   somebody newer. True when it has dealt with the answer. */
+function staleSession(r, asked){
+  if (!r || r.status !== 401) return false;
+  if (!asked || localStorage.getItem("hub_token") !== asked) return true;
+  ["hub_token","hub_name","hub_group"].forEach(k => localStorage.removeItem(k));
+  try{ window.hubClearStrays(); }catch(e){}
+  forgetEverything();
+  renderAuth();
+  const say = $("loginErr");
+  if (say) say.textContent = "You have been signed out, because your password was changed. Sign in again with your new password.";
+  const name = $("u");
+  if (name && !name.value) name.value = localStorage.getItem("hub_user") || "";
+  const pw = $("p");
+  if (pw) pw.focus();
+  return true;
+}
+/* The lesson list while it is on its way, so anything that needs it can
+   wait for it rather than draw without it (see fetchResults). */
+let lessonsArriving = null;
 async function loadLessons(force){
   if (OFFLINE) return;              // no list to browse, only the code box
   if (lessonsLoaded && !force){ paintLessons(lastById); return; }
   /* Only count it as loaded once lessons have actually arrived. Marking it
      loaded after a fetch that returned early, or failed, left the list empty
      for the rest of the visit. */
-  const got = await fetchLessons();
+  const coming = lessonsArriving = fetchLessons();
+  const got = await coming;
+  if (lessonsArriving === coming) lessonsArriving = null;
   lessonsLoaded = !!got;
 }
 let lastById = {};
@@ -656,10 +812,16 @@ async function fetchLessons(){
     : Promise.resolve(null);
   const doneComing = (ready && token)
     ? fetch(API + "/api/work?done=1", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
-        .then(r => r.json()).catch(() => null)
+        .then(r => staleSession(r, token) ? null : r.json()).catch(() => null)
     : Promise.resolve(null);
+  /* Signed out, or someone else signed in, while this was on its way: what
+     came back is the last student's, and must not be put in front of the
+     next one. The same check after every wait below. */
+  const stillThem = () => localStorage.getItem("hub_token") === token;
   try{
-    catalogue = await catalogueComing;
+    const cameBack = await catalogueComing;
+    if (!stillThem()) return false;
+    catalogue = cameBack;
     /* The lessons and the results are both grouped under units in this
        list's order, so it is put in number order before either is drawn. */
     if (catalogue && window.lessonOrder) window.lessonOrder.sortUnits(catalogue.units);
@@ -674,8 +836,9 @@ async function fetchLessons(){
        would be thrown away here */
     try{ pruneStorage(Object.keys(byId)); }catch(e){}
 
-    lockedLessons = new Set();
     const rel = await lockedComing;
+    if (!stillThem()) return false;
+    lockedLessons = new Set();
     markingLessons = new Set();
     if (rel) (rel.rows || []).forEach(r => {
       if (r.lessonLocked) lockedLessons.add(r.lesson);
@@ -687,11 +850,20 @@ async function fetchLessons(){
       try{ const w = JSON.parse(localStorage.getItem("hub_work_" + id) || "null"); if (w && w.__done) doneLessons.add(id); }catch(e){}
     });
     const fin = await doneComing;             // and the authoritative one
+    if (!stillThem()) return false;
     if (fin) (fin.done || []).forEach(id => doneLessons.add(id));
     lastById = byId;
     loadedOk = true;
     paintLessons(byId);
     markAssessmentsTab();
+    /* Results drawn before this arrived could only guess at units and
+       titles. The fix in fetchResults means that should not happen, but a
+       list fetched again (refresh) can change both, so they are drawn again
+       from what is already here. */
+    if (myResults) paintResults($("resultList"), { results: myResults.results }, myResults.feedback);
+    /* the same for the notes and their button, which offer units by it */
+    paintReviseNotes();
+    if (!$("revNotes").hidden){ const here = revisionHere(); paintNotes(here.where); }
     /* Practice opened before the list had arrived could not name anything. */
     if (openTab === "practice") paintMyRevision();
     /* A GCSE or A Level student gets the sectioned home page, drawn from
@@ -984,9 +1156,10 @@ function forgetEverything(){
   doneLessons = new Set();
   lockedLessons = new Set();
   markingLessons = new Set();
-  revisionAsked = false;
+  revisionFound = null; revisionAsking = null; revisionPaintedFor = null;
+  try{ if (window.practice && window.practice.forgetRevision) window.practice.forgetRevision(); }catch(e){}
   const madeBox = $("myRevision");
-  if (madeBox) madeBox.innerHTML = "";
+  if (madeBox){ madeBox.innerHTML = ""; madeBox.hidden = true; }
   catalogue = null;
   myResults = null;
   try{ if (window.gcseHome) window.gcseHome.reset(); }catch(e){}
@@ -1009,7 +1182,7 @@ function switchTab(which){
   $("view-lessons").hidden = !listing;
   $("view-results").hidden = which !== "results";
   $("view-practice").hidden = which !== "practice";
-  /* Nothing on the Practice tab comes from the server, so there is nothing
+  /* Nothing on the Revision tab needs checking for, so there is nothing
      to check for and no button to press. */
   $("refTab").hidden = which === "practice";
   if (which === "results" && !resultsLoaded) loadResults();
@@ -1025,12 +1198,12 @@ function paintPractice(){
   if (!box) return;
   box.innerHTML = "";
   const acts = (window.practice && window.practice.live()) || [];
+  paintMyRevision();
   if (!acts.length){
     box.innerHTML = '<p class="hint">Nothing to practise just yet.</p>';
     return;
   }
   const wrap = el("div","lessons");
-  paintMyRevision();
   acts.forEach(a => {
     const card = document.createElement("a");
     card.className = "lessonCard";
@@ -1047,43 +1220,483 @@ function paintPractice(){
   });
   box.appendChild(wrap);
 }
-/* My revision: everything they have made with a Revision task and handed in,
-   ready to be tested with again. The only part of Practice that asks the
-   server anything, and it asks when the tab is opened. Nothing to show, or no
-   answer, shows nothing: the rest of the tab needs neither. */
-async function paintMyRevision(){
-  const box = $("myRevision");
-  if (!box || OFFLINE || revisionAsked || !window.practice || !window.practice.revision) return;
-  revisionAsked = true;
-  const asked = localStorage.getItem("hub_token");
-  const found = await window.practice.revision();
-  /* signed out, or somebody else signed in, while the answer was coming */
-  if (localStorage.getItem("hub_token") !== asked) return;
-  if (!found){ revisionAsked = false; return; }      // not reached: asked again next time
-  const cat = ((catalogue && catalogue.lessons) || []);
-  if (!cat.length){ revisionAsked = false; return; }
-  const mine = found.map(r => ({ r, c: cat.find(c => c.lesson_id === r.lesson_id) })).filter(x => x.c && x.c.homework);
-  box.innerHTML = "";
-  if (!mine.length) return;
-  box.appendChild(el("h3","unit-head", "My revision"));
-  const wrap = el("div","lessons");
-  const NAMES = { cards: "Flashcards", quiz: "Quiz", mindmap: "Mind map", poster: "Poster" };
-  mine.forEach(({ r, c }) => {
-    const card = document.createElement("a");
-    card.className = "lessonCard";
-    card.href = "lesson.html?id=" + encodeURIComponent(r.lesson_id) + "&revise=" + encodeURIComponent(r.task);
-    const icon = el("span","num pracIcon", "★");
-    icon.setAttribute("aria-hidden","true");
-    card.appendChild(icon);
-    const body = el("span","body");
-    body.appendChild(el("b","", c.title || lessonTitles[c.lesson_id] || "Home learning"));
-    body.appendChild(el("span","", "Test yourself with your " + NAMES[r.kind].toLowerCase() + (c.unit ? ", " + c.unit : "")));
-    card.appendChild(body);
-    card.appendChild(el("span","go","→"));
-    wrap.appendChild(card);
+/* Revision resources: everything they have made with a Revision task in
+   home learning and handed in, a photo of paper work included, each drawn
+   small the way a teacher sees it in View work, under its unit, beside the
+   knowledge organiser it came with (revisionCard). Pressing one that can be revised from on screen opens Test me. The only
+   part of this tab that asks the server anything, and it asks when the tab
+   is opened. Nothing to show, or no answer, shows nothing: the rest of the
+   tab needs neither. */
+/* var, and no value given here: opened from a link to the Revision tab, this
+   is asked for before the script has got this far down the page. */
+var revisionKit;
+function loadRevisionKit(){
+  if (revisionKit) return revisionKit;
+  const add = (src) => new Promise(done => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = s.onerror = () => done();
+    document.head.appendChild(s);
   });
-  box.appendChild(wrap);
+  /* tasks-extra.js first: revision.js reads drawKit as it starts */
+  revisionKit = (window.drawKit ? Promise.resolve() : add("tasks-extra.js"))
+    .then(() => window.reviseKit ? null : add("revision.js"));
+  return revisionKit;
 }
+/* The Revision tab is three buttons, and each opens in place of them with a
+   way back, so a student can go between the notes and what they made
+   without the page loading again. Where they are is kept in the address
+   (?tab=practice&rev=notes&u=7.1&s=scr-loops), so the browser's Back
+   button and loading the page again both land in the same place. */
+const revisionAddress = (which, w) => {
+  w = w || {};
+  let a = "index.html?tab=practice";
+  if (which) a += "&rev=" + which;
+  if (which === "notes"){
+    if (w.u) a += "&u=" + encodeURIComponent(w.u) + (w.s ? "&s=" + encodeURIComponent(w.s) : "");
+    else if (w.y) a += "&y=" + encodeURIComponent(w.y);
+  }
+  return a;
+};
+const revisionHere = () => {
+  const p = new URLSearchParams(location.search);
+  return { which: p.get("tab") === "practice" ? p.get("rev") : null, where: { u: p.get("u"), s: p.get("s"), y: p.get("y") } };
+};
+/* revise/notes.js is 70KB of notes most visits never open, so it is
+   fetched the first time they are */
+let notesKit = null;
+function loadNotesKit(){
+  const add = (src) => new Promise((done, fail) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = done; s.onerror = fail;
+    document.head.appendChild(s);
+  });
+  if (!notesKit) notesKit = Promise.all([window.REVISE_NOTES ? null : add("revise/notes.js"), window.reviseNotes ? null : add("revise/page.js")])
+    .catch(e => { notesKit = null; throw e; });
+  return notesKit;
+}
+const notesHow = {
+  offers: (u) => offersNotes(u),
+  href: (w) => revisionAddress("notes", w),
+  go: (w, swap) => showRevision("notes", w, swap ? "swap" : "push"),
+  top: [{ words: "Revision", href: "index.html?tab=practice", click: () => showRevision(null) }]
+};
+async function paintNotes(where){
+  const box = $("revNotesPage");
+  /* Which units are offered comes from the lesson list (offersNotes).
+     Pressed before that list had arrived, there was nothing to go on and
+     every unit was shown, so the dots stay up until it is here. */
+  const waiting = !lessonsLoaded && lessonsArriving;
+  if (!window.reviseNotes || waiting) wait(box, "Loading the notes");
+  if (waiting){ try{ await lessonsArriving; }catch(e){} }
+  try{ await loadNotesKit(); }
+  catch(e){ box.innerHTML = ""; box.appendChild(el("p","hint", "The notes did not load. Check the internet connection and try again.")); return; }
+  /* pressed something else while they were loading */
+  if ($("revNotes").hidden) return;
+  window.reviseNotes.draw(box, where, notesHow);
+}
+/* history: "push" adds a step Back can return to, "swap" changes the
+   address without one (the year switch), "none" is Back itself arriving */
+function showRevision(which, where, history_){
+  which = ["mine","practice","notes"].includes(which) ? which : null;
+  $("revChoose").hidden = !!which;
+  $("revMine").hidden = which !== "mine";
+  $("revPractice").hidden = which !== "practice";
+  $("revNotes").hidden = which !== "notes";
+  const address = revisionAddress(which, where);
+  if (history_ === "swap") history.replaceState(null, "", address);
+  else if (history_ !== "none" && address !== revisionAddress(revisionHere().which, revisionHere().where)) history.pushState(null, "", address);
+  window.scrollTo(0, 0);
+  if (which === "notes") paintNotes(where || {});
+  if (which === "mine"){
+    /* The cards come from the server. Until they have arrived it is not
+       "nothing made yet", it is still being asked. */
+    const box = $("myRevision"), token = localStorage.getItem("hub_token");
+    if (!OFFLINE && token && revisionPaintedFor !== token){
+      wait(box, "Loading your revision");
+      box.hidden = false;
+      $("revMineNone").hidden = true;
+      paintMyRevision();
+    } else $("revMineNone").hidden = !box.hidden;
+    /* previews drawn while this was hidden had no width to fit to */
+    if (window.reviseKit) window.reviseKit.fitPreviews(box);
+  }
+}
+on("revNotesBtn", "click", (e) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  showRevision("notes", {});
+});
+on("revMineBtn", "click", () => showRevision("mine"));
+on("revPracticeBtn", "click", () => showRevision("practice"));
+on("revMineBack", "click", () => showRevision(null));
+on("revPracticeBack", "click", () => showRevision(null));
+window.addEventListener("popstate", () => {
+  const here = revisionHere();
+  if (new URLSearchParams(location.search).get("tab") !== "practice") return;
+  if (openTab !== "practice") switchTab("practice");
+  showRevision(here.which, here.where, "none");
+});
+/* opened straight onto a place in the Revision tab */
+{ const here = revisionHere(); if (here.which) showRevision(here.which, here.where, "none"); }
+async function paintMyRevision(){
+  paintReviseNotes();
+  const box = $("myRevision");
+  if (!box || OFFLINE || !window.practice || !window.practice.revision) return;
+  /* Two things have to have arrived, the list of what they made and the
+     lesson list, and either can come first. Opened straight from a link
+     (?tab=practice) this was asked before the lesson list was in, marked
+     itself asked, and was never drawn: so nothing is marked done here until
+     the cards are actually on the page, and a second call while the first
+     is waiting waits for the same answer rather than asking again. */
+  const asked = localStorage.getItem("hub_token");
+  if (!asked || revisionPaintedFor === asked) return;
+  if (!revisionFound){
+    if (!revisionAsking) revisionAsking = Promise.all([window.practice.revision(), loadRevisionKit()]);
+    const [found] = await revisionAsking;
+    revisionAsking = null;
+    /* signed out, or somebody else signed in, while the answer was coming */
+    if (localStorage.getItem("hub_token") !== asked) return;
+    if (!found){                                      // not reached: asked again next time
+      box.innerHTML = "";
+      box.hidden = false;
+      box.appendChild(el("p","hint", "Your revision did not load. Check the internet connection, then press My revision resources again."));
+      $("revMineNone").hidden = true;
+      return;
+    }
+    revisionFound = found;
+  }
+  if (revisionPaintedFor === asked) return;           // the other caller drew it
+  const found = revisionFound;
+  const cat = ((catalogue && catalogue.lessons) || []);
+  if (!cat.length){                                   // drawn when the lesson list arrives
+    /* unless it has arrived, and there are no lessons to have made anything for */
+    if (lessonsLoaded){ box.innerHTML = ""; box.hidden = true; $("revMineNone").hidden = false; }
+    return;
+  }
+  revisionPaintedFor = asked;
+  /* One card per thing they made, and one per revision home learning they
+     have made nothing for yet but which has a knowledge organiser to read.
+     In the order the catalogue has them, so a unit's cards sit together. */
+  const cards = [];
+  cat.forEach(c => {
+    if (!c.homework) return;
+    const made = found.filter(r => r.lesson_id === c.lesson_id);
+    made.forEach(r => cards.push({ c, r }));
+    if (!made.length && c.has_revise && c.organiser && c.organiser.pages && c.organiser.pages.length) cards.push({ c, r: null });
+  });
+  box.innerHTML = "";
+  box.hidden = !cards.length;
+  $("revMineNone").hidden = !!cards.length;
+  if (!cards.length) return;
+  const grid = el("div","rev-grid");
+  box.appendChild(grid);
+  /* one lesson's work fetched once, however many revision tasks it holds */
+  const works = {};
+  const workOf = (id) => works[id] || (works[id] = window.practice.workFor(id));
+  cards.forEach(({ c, r }) => grid.appendChild(revisionCard(c, r, workOf, asked)));
+}
+/* Which revision notes a student is offered: every unit up to the
+   furthest one their class has reached, which is any unit with a lesson
+   open to them, started or not. A class that has opened 9.2 gets all of
+   Year 7 and 8 and 9.0 to 9.2; one on 8.0 gets Year 7 and 8.0, and nothing
+   ahead of where they have been taught. KS3 only: a GCSE or A Level class
+   gets none.
+
+   A unit is placed by the number its name starts with ("9.2 Animation &
+   Modelling"). Where no lesson's unit has one, the old rule stands in:
+   their year group's units and the years before it. */
+const unitCode = (name) => { const m = /^\s*(\d+)\.(\d+)/.exec(name || ""); return m ? [Number(m[1]), Number(m[2])] : null; };
+const codeBefore = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]);
+function revisionReach(){
+  const cat = catalogue || {};
+  const yearOf = {}; (cat.units || []).forEach(u => { yearOf[u.name] = u.year; });
+  const levelOf = {}; (cat.years || []).forEach(y => { levelOf[y.name] = y.level || "KS3"; });
+  const mine = revisionYear();
+  if (mine.show === "none") return { show: "none" };
+  let furthest = null;
+  (cat.lessons || []).forEach(l => {
+    const code = unitCode(l.unit);
+    /* a unit filed under a GCSE or A Level year says nothing about KS3 */
+    if (!code || (levelOf[yearOf[l.unit]] || "KS3") !== "KS3") return;
+    if (!furthest || !codeBefore(code, furthest)) furthest = code;
+  });
+  return furthest ? { show: "upto", furthest } : mine;
+}
+function offersNotes(u){
+  const reach = revisionReach();
+  if (reach.show === "none") return false;
+  if (reach.show === "upto"){ const code = unitCode(u.code); return !!code && codeBefore(code, reach.furthest); }
+  if (reach.show === "all") return true;
+  return Number((/(\d+)/.exec(u.year) || [0, 0])[1]) <= reach.show;
+}
+/* The year group a student is in, by the latest year among the units their
+   lessons are filed in: the fallback above, and how a GCSE or A Level class
+   is told apart. */
+function revisionYear(){
+  const cat = catalogue || {};
+  const units = cat.units || [], years = cat.years || [];
+  const yearOf = {}; units.forEach(u => { yearOf[u.name] = u.year; });
+  const levelOf = {}; years.forEach(y => { levelOf[y.name] = y.level || "KS3"; });
+  const num = (name) => { const m = /(\d+)/.exec(name || ""); return m ? Number(m[1]) : 0; };
+  /* the latest year among the units their lessons are filed in, since a
+     class is one year group and a lesson from an earlier year can be set */
+  let best = null;
+  (cat.lessons || []).forEach(l => {
+    const y = yearOf[l.unit];
+    if (!y || !num(y)) return;
+    if (!best || num(y) > num(best)) best = y;
+  });
+  if (!best) return { show: "all" };
+  if ((levelOf[best] || "KS3") !== "KS3") return { show: "none" };
+  return { show: num(best) };
+}
+/* The notes page decides nothing about who is looking, so the Revision
+   tab tells it the latest year to offer, in the link. Notes are the same
+   for everyone and open to anyone, so this only keeps a Year 7 from
+   wading through Year 9: it is not a lock. */
+function paintReviseNotes(){
+  const btn = $("revNotesBtn");
+  if (!btn) return;
+  /* which units it offers is asked of offersNotes() as the notes are drawn */
+  btn.hidden = !(window.REVISE_UNITS || []).some(offersNotes);
+}
+/* A card on the Revision tab: the unit at the top, then My resource and
+   Knowledge Organiser to switch between, either of which may be missing.
+   With only one of them there is nothing to switch, but the switch is still
+   drawn with the one it has, so every card reads the same way. */
+function revisionCard(c, r, workOf, asked){
+  const kit = window.reviseKit;
+  const sheet = c.organiser && Array.isArray(c.organiser.pages) && c.organiser.pages.length ? c.organiser : null;
+  const card = el("div","glance-card rev-card");
+  card.appendChild(el("b","rev-unit", c.unit || c.title || lessonTitles[c.lesson_id] || "Home learning"));
+  const views = [];
+  /* Named for what it is. On a small screen the short words are shown
+     instead (style.css), or two of them do not fit side by side. */
+  const NAMES = { cards: "Flashcards", quiz: "Quiz", mindmap: "Mind map", poster: "Poster", photo: "Picture" };
+  const name = r && (NAMES[r.kind] || "Resource");
+  if (r) views.push({ key: "mine", label: "My " + name.charAt(0).toLowerCase() + name.slice(1), short: name });
+  if (sheet) views.push({ key: "sheet", label: "Knowledge Organiser", short: "KO" });
+  const bar = el("div","subtabs rev-switch");
+  bar.setAttribute("role", "tablist");
+  card.appendChild(bar);
+  let look = el("div","glance-look is-empty");
+  card.appendChild(look);
+  const put = (next) => { card.replaceChild(next, look); look = next; };
+
+  /* what they made, fetched once and kept for switching back to */
+  let mine = null;
+  const showMine = () => {
+    if (mine){ put(mine); kit.fitPreviews(card); return; }
+    const wait = el("div","glance-look is-empty");
+    wait.appendChild(el("p","glance-words", "Loading"));
+    put(wait);
+    workOf(r.lesson_id).then(data => {
+      if (localStorage.getItem("hub_token") !== asked) return;
+      const v = data && data[r.task];
+      if (!kit || !v){ wait.firstChild.textContent = "Could not load this one"; mine = null; return; }
+      const canTest = kit.canRevise(v);
+      mine = el(canTest ? "button" : "div","glance-look" + (canTest ? "" : " is-empty"));
+      if (canTest){
+        mine.type = "button";
+        mine.title = "Test yourself with it";
+        mine.setAttribute("aria-label", "Test yourself with it: " + (c.unit || c.title || ""));
+        mine.addEventListener("click", () => openRevisionPopup(c, r, v, mine));
+      }
+      mine.appendChild(kit.preview(v));
+      if (look === wait){ put(mine); kit.fitPreviews(card); setTimeout(() => kit.fitPreviews(card), 0); }
+    });
+  };
+  /* The organiser's first page, small; pressed, every page in a pop-up.
+     Its pictures may only be in the lesson (organiserPages), so the card
+     waits for them the first time it is shown. */
+  let shown = null;
+  const showSheet = () => {
+    if (!shown){
+      shown = el("button","glance-look is-empty");
+      shown.type = "button";
+      shown.title = "Open the knowledge organiser";
+      shown.setAttribute("aria-label", "Open the knowledge organiser: " + (c.unit || c.title || ""));
+      shown.appendChild(el("p","glance-words", "Loading"));
+      organiserPages(c).then(srcs => {
+        shown.innerHTML = "";
+        if (!srcs.length){ shown.appendChild(el("p","glance-words", "Could not load this one")); return; }
+        shown.classList.remove("is-empty");
+        const pics = el("div","glance-pics");
+        const im = el("img"); im.src = srcs[0]; im.alt = "Knowledge organiser";
+        pics.appendChild(im);
+        shown.appendChild(pics);
+      });
+      shown.addEventListener("click", () => openOrganiserPopup(c, shown));
+    }
+    put(shown);
+  };
+  const pick = (key) => {
+    [...bar.children].forEach(b => { const on = b.dataset.key === key; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+    if (key === "mine") showMine(); else showSheet();
+  };
+  views.forEach(vw => {
+    const b = el("button","");
+    b.appendChild(el("span","rev-long", vw.label));
+    b.appendChild(el("span","rev-short", vw.short));
+    b.setAttribute("aria-label", vw.label);
+    b.type = "button";
+    b.dataset.key = vw.key;
+    b.setAttribute("role", "tab");
+    b.addEventListener("click", () => pick(vw.key));
+    bar.appendChild(b);
+  });
+  pick(views[0].key);
+  return card;
+}
+/* Testing themselves with a resource, in a pop-up over the Revision tab
+   rather than on the lesson's page, so there is nothing to find their way
+   back from. The test needs the Revision task as the teacher set it (its
+   key words and what it asks for), which only the lesson has, so the lesson
+   is fetched once per visit, the way the lesson page fetches it. */
+const revisionLessons = {};
+function revisionLesson(id){
+  if (revisionLessons[id]) return revisionLessons[id];
+  const grp = localStorage.getItem("hub_group") || "";
+  revisionLessons[id] = fetch(API + "/api/catalog?lesson=" + encodeURIComponent(id) + (grp ? "&group=" + encodeURIComponent(grp) : ""),
+                              { headers: { Authorization: "Bearer " + (localStorage.getItem("hub_token") || "") }, cache: "no-store" })
+    .then(res => res.ok ? res.json() : null)
+    .then(d => (d && d.lesson) || null)
+    .catch(() => null)
+    .then(l => { if (!l) delete revisionLessons[id]; return l; });   // asked again next press
+  return revisionLessons[id];
+}
+function findBlock(list, id){
+  for (const b of (Array.isArray(list) ? list : [])){
+    if (!b || typeof b !== "object") continue;
+    if (b.id === id) return b;
+    const inner = findBlock(b.blocks, id);
+    if (inner) return inner;
+  }
+  return null;
+}
+/* The pictures of a lesson's knowledge organiser, as addresses an <img>
+   can use. An uploaded page is fetched by its id; a page kept inside the
+   lesson as picture data is not in the lesson list at all (catalog.js sends
+   only its size), so the lesson is fetched for it, once per visit. Empty
+   when it cannot be had. */
+const organiserCache = {};
+function organiserPages(c){
+  const id = c.lesson_id, sheet = c.organiser || {};
+  if (organiserCache[id]) return organiserCache[id];
+  const pages = Array.isArray(sheet.pages) ? sheet.pages : [];
+  organiserCache[id] = (async () => {
+    let inLesson = null;
+    if (pages.some(p => p.inline)){
+      const lesson = await revisionLesson(id);
+      let block = lesson && sheet.block ? findBlock(lesson.blocks, sheet.block) : null;
+      if (!block && lesson){
+        const firstSheet = (list) => { for (const b of (list || [])){ if (b && b.type === "pdfview") return b; const f = firstSheet(b && b.blocks); if (f) return f; } return null; };
+        block = firstSheet(lesson.blocks);
+      }
+      inLesson = block && Array.isArray(block.pages) ? block.pages : null;
+    }
+    const srcs = pages.map((p, i) => p.imgId ? API + "/api/catalog?image=" + encodeURIComponent(p.imgId)
+                                   : p.inline ? (inLesson && inLesson[i] && inLesson[i].src) || ""
+                                   : p.src || "").filter(Boolean);
+    if (!srcs.length) delete organiserCache[id];         // tried again next time
+    return srcs;
+  })();
+  return organiserCache[id];
+}
+/* Every page of the organiser in a pop-up, one under the other, the PDF to
+   download under them where the teacher gave one. */
+async function openOrganiserPopup(c, from){
+  const back = el("div","modal-back rev-pop-back");
+  const box = el("div","modal rev-pop rev-sheet-pop");
+  box.setAttribute("role","dialog");
+  box.setAttribute("aria-modal","true");
+  box.setAttribute("aria-label", "Knowledge organiser: " + (c.unit || c.title || ""));
+  back.appendChild(box);
+  const close = () => {
+    back.remove();
+    document.removeEventListener("keydown", onKey);
+    document.body.classList.remove("rev-pop-open");
+    if (from && from.isConnected) from.focus();
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  back.addEventListener("click", (e) => { if (e.target === back) close(); });
+  const head = el("div","rev-sheet-head");
+  const x = el("button","btn-ghost","← Close");
+  x.type = "button";
+  x.addEventListener("click", close);
+  head.appendChild(x);
+  head.appendChild(el("b","", c.unit || c.title || "Knowledge organiser"));
+  box.appendChild(head);
+  const wait = el("p","hint rev-pop-wait","Getting it ready");
+  box.appendChild(wait);
+  document.body.appendChild(back);
+  document.body.classList.add("rev-pop-open");
+  x.focus();
+  const srcs = await organiserPages(c);
+  if (!back.isConnected) return;
+  if (!srcs.length){ wait.textContent = "This could not be opened just now. Try again in a minute."; return; }
+  wait.remove();
+  srcs.forEach((src, i) => {
+    const im = el("img","rev-sheet-page");
+    im.src = src;
+    im.alt = "Knowledge organiser" + (srcs.length > 1 ? ", page " + (i + 1) : "");
+    box.appendChild(im);
+  });
+  const url = c.organiser && c.organiser.url;
+  if (url){
+    const a = el("a","btn-ghost rev-sheet-pdf","Download the PDF");
+    a.href = url; a.target = "_blank"; a.rel = "noopener";
+    box.appendChild(a);
+  }
+}
+async function openRevisionPopup(c, r, v, from){
+  const kit = window.reviseKit;
+  if (!kit) return;
+  const back = el("div","modal-back rev-pop-back");
+  const box = el("div","modal rev-pop");
+  box.setAttribute("role","dialog");
+  box.setAttribute("aria-modal","true");
+  box.setAttribute("aria-label", "Test yourself: " + (c.unit || c.title || ""));
+  back.appendChild(box);
+  let page = null;
+  const close = () => {
+    if (page){ try{ page.stop(); }catch(e){} }
+    back.remove();
+    document.removeEventListener("keydown", onKey);
+    document.body.classList.remove("rev-pop-open");
+    if (from && from.isConnected) from.focus();
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  back.addEventListener("click", (e) => { if (e.target === back) close(); });
+  const wait = el("p","hint rev-pop-wait","Getting it ready");
+  box.appendChild(wait);
+  document.body.appendChild(back);
+  document.body.classList.add("rev-pop-open");
+
+  const lesson = await revisionLesson(r.lesson_id);
+  if (!back.isConnected) return;                       // shut while it was coming
+  const b = lesson && (findBlock(lesson.blocks, r.task) || null);
+  if (!b){
+    wait.textContent = "This could not be opened just now. Try again in a minute.";
+    const shut = el("button","btn-primary","Close");
+    shut.type = "button";
+    shut.addEventListener("click", close);
+    box.appendChild(shut);
+    shut.focus();
+    return;
+  }
+  wait.remove();
+  page = kit.page(b, v, { backSaid: "Close", back: close,
+                          onStart: () => window.practice.countRevision(r.lesson_id, b.id, localStorage.getItem("hub_token") || "") });
+  box.appendChild(page);
+  page.start();
+  const first = box.querySelector("button");
+  if (first) first.focus();
+}
+window.addEventListener("resize", () => { if (window.reviseKit && !$("view-practice").hidden) window.reviseKit.fitPreviews($("myRevision")); });
 function clearStudentCache(){
   try{
     const doomed = [];
@@ -1550,7 +2163,7 @@ function resultCard(e){
     body.appendChild(kind);
   }
   if (markingLessons.has(id)){
-    const shut = el("span","badge"); shut.textContent = "\u{1F512} Being marked";
+    const shut = el("span","badge"); shut.innerHTML = (window.hubIcons ? window.hubIcons.icon("lock", 13) + " " : "") + "Being marked";
     body.appendChild(shut);
   }
   const st = el("span","st");
@@ -1599,9 +2212,18 @@ async function fetchResults(){
     const fbComing = fetch(API + "/api/work?feedback=1", auth)
       .then(r => r.ok ? r.json() : null).catch(() => null);
     const r = await fetch(API + "/api/results", auth);
+    if (staleSession(r, token)) return;
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Could not load results.");
     const fb = await fbComing;
+    /* Every result is placed by the lesson list: its unit, its title,
+       whether it is an assessment at all. Pressed before that list had
+       arrived, each one looked like a lesson no longer published and went
+       under "Other" by its id, and stayed there, since this tab is only
+       loaded once. So the dots stay up until the list is here. */
+    if (!lessonsLoaded && lessonsArriving) await lessonsArriving;
+    /* signed out, or somebody else signed in, while this was on its way */
+    if (localStorage.getItem("hub_token") !== token) return;
     resultsLoaded = true;
     myResults = { results: d.results || [], feedback: (fb && fb.feedback) || [] };
     markAssessmentsTab();
@@ -1683,6 +2305,8 @@ async function openProfile(){
   if (!myResults && ready && !OFFLINE){
     try{ await fetchResults(); }catch(e){}
   }
+  /* the latest feedback is named from the lesson list */
+  if (!lessonsLoaded && lessonsArriving){ try{ await lessonsArriving; }catch(e){} }
   const res = (myResults && myResults.results) || [];
   markedNum.textContent = String(res.filter(r => typeof r.score === "number" || r.grade).length);
   const fbRows = ((myResults && myResults.feedback) || [])

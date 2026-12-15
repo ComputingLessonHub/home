@@ -1,0 +1,106 @@
+/* The new builder layout (author-canvas.js). Everything is under
+   html[data-ui=canvas], so the old layout is untouched while both exist.
+   Loaded after style.css and look.css: the grid it replaces is set late in
+   style.css (.build at the split), so it is beaten here by being later and
+   at least as specific, not by !important. */
+
+html[data-ui=canvas] .build-palette,
+html[data-ui=canvas] .build-split,
+html[data-ui=canvas] .prevfloat{display:none}
+
+/* Pages are gone between on the preview's progress bar and the page's title
+   and subtitle are typed at the top of it, so the strip of pages and the
+   page's title box are not drawn here. The page's other settings (its lock,
+   its ⋯ menu, its switches) show in the panel when the page title is picked. */
+html[data-ui=canvas] #pageStrip{display:none}
+html[data-ui=canvas]:not(.cv-pagemode) .build-list .pv-top{display:none}
+html[data-ui=canvas].cv-pagemode .build-list .pageview > :not(.pv-top){display:none}
+html[data-ui=canvas] .build-list .pv-top .pv-title,
+html[data-ui=canvas] .build-list .pv-top .pv-sub,
+html[data-ui=canvas] .build-list .pv-top .pv-sublabel,
+html[data-ui=canvas] .build-list .pv-top > .optrow{display:none}
+/* The page's panel lays its ⋯ menu out as a column of the panel's own
+   buttons, under a heading, rather than two bare icons with a menu behind one. */
+html[data-ui=canvas].cv-pagemode .build-list .pv-eyebrow{font:700 var(--text-lg)/1.2 var(--body); color:var(--text);
+  letter-spacing:0; text-transform:none; margin:0 0 12px}
+html[data-ui=canvas].cv-pagemode .build-list .pv-row{display:block}
+html[data-ui=canvas].cv-pagemode .build-list .pv-tools{display:flex; flex-direction:column; align-items:stretch; gap:6px}
+html[data-ui=canvas].cv-pagemode .build-list .pv-tools button.pv-morebtn{display:none}
+html[data-ui=canvas].cv-pagemode .build-list .menuwrap{display:block; width:100%}
+html[data-ui=canvas].cv-pagemode .build-list .pv-menu{display:flex !important; flex-direction:column; gap:6px;
+  position:static; box-shadow:none; border:none; padding:0; background:none; min-width:0; width:100%}
+html[data-ui=canvas].cv-pagemode .build-list .pv-tools button{display:flex; align-items:center; gap:8px; width:100%;
+  justify-content:flex-start; text-align:left; font:600 13px/1.2 var(--body); padding:7px 10px; min-height:0;
+  border:1.5px solid var(--line-2); border-radius:var(--rad-sm); background:var(--panel); color:var(--text)}
+html[data-ui=canvas].cv-pagemode .build-list .pv-tools button:hover{border-color:var(--amber); color:var(--amber-dark)}
+html[data-ui=canvas].cv-pagemode .build-list .pv-tools button.danger{color:var(--red, #c0392b)}
+html[data-ui=canvas].cv-pagemode .build-list .lockbtn::after{content:attr(title)}
+html[data-ui=canvas].cv-pagemode .build-list .pv-menu-note{margin:4px 0 0; font-size:13px; color:var(--muted)}
+
+/* The preview fills the room and the panel waits at zero width. Opening it
+   is a change of two widths, which is the quick shrink: 200ms, so it reads
+   as the page making room rather than as an animation to sit through. */
+html[data-ui=canvas] .build{display:flex; grid-template-columns:none; overflow:hidden}
+html[data-ui=canvas] .build-preview{order:1; flex:1 1 auto; min-width:0; border-left:none;
+  background:var(--panel-2); transition:flex-basis .2s ease}
+html[data-ui=canvas] .prev-head{justify-content:center}
+/* min-width as well as width: a flex item's least width is otherwise its
+   content's, and the shut panel still holds every folded card. */
+html[data-ui=canvas] .build-list{order:2; flex:0 0 0; width:0; min-width:0; padding:0; overflow:hidden;
+  background:var(--panel); position:relative;
+  transition:flex-basis .2s ease, padding .2s ease}
+html[data-ui=canvas].cv-open .build-list{flex-basis:40%; border-left:1px solid var(--line); padding:44px 20px 24px; overflow-y:auto}
+html[data-ui=canvas].cv-open .build-preview{flex-basis:60%}
+/* A narrower window gives the panel a little more of itself, or the
+   settings are squeezed into a strip too thin to type in. */
+@media (max-width:1100px){
+  html[data-ui=canvas].cv-open .build-list{flex-basis:46%}
+  html[data-ui=canvas].cv-open .build-preview{flex-basis:54%}
+}
+/* The compact builder pins its preview along the bottom as a scaled strip,
+   and hides it on a short screen. Here the preview is the page being built,
+   so it stays where the wide layout has it. Three attributes, to beat the
+   compact rules' two whatever order the files load in. */
+html[data-ui=canvas][data-build=compact] .build-preview{position:static; display:flex; height:auto;
+  border-top:none; box-shadow:none; z-index:auto}
+html[data-ui=canvas][data-build=compact] .prev-hold{flex:1 1 auto}
+html[data-ui=canvas][data-build=compact] .build-list{padding-bottom:24px}
+/* On a phone there is no room for two halves, so the panel comes over the
+   preview, the whole width, and ✕ or Esc goes back to the page. */
+@media (max-width:760px){
+  html[data-ui=canvas] .build{position:relative}
+  html[data-ui=canvas].cv-open .build-list{position:absolute; inset:0; z-index:20; width:auto;
+    flex-basis:auto; border-left:none; background:var(--bg, var(--panel)); padding:48px 14px 24px}
+  html[data-ui=canvas].cv-open .build-preview{flex-basis:100%}
+}
+/* Motion that carries meaning has to survive reduced motion, which is on
+   across the school's machines; this one only eases a width, so it may go. */
+@media (prefers-reduced-motion: reduce){
+  html[data-ui=canvas] .build-list, html[data-ui=canvas] .build-preview{transition:none}
+}
+
+html[data-ui=canvas] .build-list .cv-hide{display:none !important}
+html[data-ui=canvas] .build-list .pageview,
+html[data-ui=canvas] .build-list .bcard:has(.bcard){border:none; box-shadow:none; background:none; padding:0; margin:0}
+html[data-ui=canvas] .bcard.cv-onpage > .bbody > .bfield{display:none}
+.cv-note{margin:0; font-size:13px}
+.cv-close{position:absolute; top:8px; right:10px; width:30px; height:30px; padding:0;
+  border:1.5px solid var(--line-2); border-radius:var(--rad-sm); background:var(--panel); color:var(--text);
+  font-size:14px; line-height:1; cursor:pointer}
+.cv-close:hover{border-color:var(--amber); color:var(--amber-dark)}
+
+/* Settings controls are quiet: small type, a small box and a little
+   rounding, so the panel full of them does not shout over the task being set
+   up. They are still the site's own buttons, only smaller: the soft line
+   round them, the body font, amber when pointed at and when switched on. */
+html[data-ui=canvas] .build-list .bcard .bbody button:not(.btn-primary):not(.cv-close),
+html[data-ui=canvas] .build-list .bcard .bbody select{
+  font:600 13px/1.2 var(--body); padding:5px 10px; min-height:0;
+  border:1.5px solid var(--line-2); border-radius:var(--rad-sm); background:var(--panel);
+  color:var(--text); box-shadow:none}
+html[data-ui=canvas] .build-list .bcard .bbody button:not(.btn-primary):not(.cv-close):hover{
+  border-color:var(--amber); color:var(--amber-dark); background:var(--panel)}
+html[data-ui=canvas] .build-list .bcard .bbody button.on,
+html[data-ui=canvas] .build-list .bcard .bbody button.right,
+html[data-ui=canvas] .build-list .bcard .bbody button[aria-pressed=true]{
+  background:color-mix(in srgb, var(--amber) 14%, var(--panel)); border-color:var(--amber); color:var(--amber-dark)}

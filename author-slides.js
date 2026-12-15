@@ -109,7 +109,6 @@ async function slidePicture(blob){
 let picked = 0;
 let busy = false;
 function openSlides(){
-  if (typeof bankOpen !== "undefined" && bankOpen) return;
   openModal(build);
 }
 window.openSlidesEditor = openSlides;

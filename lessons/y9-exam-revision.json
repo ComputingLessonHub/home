@@ -1,0 +1,114 @@
+{
+  "title": "Year 9 Exam Revision",
+  "intro": "Get ready for your Year 9 Computing exam. Read the knowledge organiser, then make a revision resource from it.",
+  "year": "Year 9",
+  "homework": true,
+  "blocks": [
+    {
+      "type": "page",
+      "id": "p1",
+      "title": "Revise for your exam",
+      "task": "",
+      "startLocked": false,
+      "blocks": [
+        {
+          "type": "pdfview",
+          "id": "p1_1",
+          "heading": "Year 9 Exam Knowledge Organiser",
+          "task": "There is one page for each topic in the exam. Read through them all.",
+          "pages": [
+            {
+              "src": "images/ko/y9-exam/page-1.png",
+              "w": 1440,
+              "h": 810
+            },
+            {
+              "src": "images/ko/y9-exam/page-2.png",
+              "w": 1440,
+              "h": 810
+            },
+            {
+              "src": "images/ko/y9-exam/page-3.png",
+              "w": 1440,
+              "h": 810
+            },
+            {
+              "src": "images/ko/y9-exam/page-4.png",
+              "w": 1440,
+              "h": 810
+            },
+            {
+              "src": "images/ko/y9-exam/page-5.png",
+              "w": 1440,
+              "h": 810
+            },
+            {
+              "src": "images/ko/y9-exam/page-6.png",
+              "w": 1440,
+              "h": 810
+            },
+            {
+              "src": "images/ko/y9-exam/page-7.png",
+              "w": 1440,
+              "h": 810
+            },
+            {
+              "src": "images/ko/y9-exam/page-8.png",
+              "w": 1440,
+              "h": 810
+            }
+          ],
+          "name": "Year 9 Exam Knowledge Organiser.pdf",
+          "url": "",
+          "alt": "The Year 9 exam knowledge organiser"
+        },
+        {
+          "type": "revise",
+          "id": "p1_2",
+          "title": "Make a revision resource",
+          "task": "Use the knowledge organiser to make a revision resource for your exam: 20 flashcards, a mind map with 20 branches, or 20 quiz questions. Try to cover every topic. You can also do it on paper and upload a photo.",
+          "kinds": [
+            "cards",
+            "mindmap",
+            "quiz",
+            "photo"
+          ],
+          "target": 20,
+          "branches": 20,
+          "words": [
+            "selection",
+            "iteration",
+            "variable",
+            "keyframe",
+            "polygon",
+            "vertex",
+            "extrude",
+            "render",
+            "layers",
+            "opacity",
+            "bitmap",
+            "vector",
+            "CPU",
+            "RAM",
+            "byte",
+            "binary",
+            "AND gate",
+            "phishing",
+            "DDoS",
+            "firewall",
+            "encryption",
+            "Computer Misuse Act",
+            "bias",
+            "plagiarism",
+            "cell reference",
+            "SUM",
+            "IF",
+            "conditional formatting",
+            "hyperlink",
+            "styling"
+          ]
+        }
+      ]
+    }
+  ]
+}

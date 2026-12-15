@@ -108,6 +108,7 @@
     hero.appendChild(words);
     const acts = el("div","prof-acts");
     acts.appendChild(btn("Practice programs", "btn-ghost bmini2", () => openPrograms(st)));
+    acts.appendChild(btn("One-time code", "btn-ghost bmini2", () => giveSigninCode(st)));
     acts.appendChild(btn("Reset password", "btn-ghost bmini2", () => confirmReset(st, () => { if (who === st) paint(); })));
     acts.appendChild(btn("Edit", "btn-ghost bmini2", () => editStudent(st)));
     hero.appendChild(acts);

@@ -259,7 +259,7 @@ function viewer(o){
     const id = o.docForPage ? o.docForPage(i) : null;
     const at = id ? list.findIndex(d => d.id === id) : -1;
     if (at >= 0 && at !== cur) choose(at);
-    if (at >= 0 && !shown && !narrow()) show();
+    if (at >= 0 && !shown && !narrow() && !o.quiet) show();
     open.classList.toggle("sl-hint", at >= 0 && !shown);
   }
 

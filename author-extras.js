@@ -77,7 +77,6 @@ function builderSaved(){
 let draftTimer = null;
 function draftKey(k){ return "hub_draft:" + (k || historyKey()); }
 function writeDraft(){
-  if (typeof bankOpen !== "undefined" && bankOpen) return;
   const json = lessonJson();
   if (!json || json === savedJson) { dropDraft(); return; }
   try{
@@ -150,7 +149,6 @@ function historyStore(){
 function historyNote(now){
   clearTimeout(histTimer);
   const take = () => {
-    if (typeof bankOpen !== "undefined" && bankOpen) return;
     if (hist.key !== historyKey()){
       /* first saved: the same lesson under its new name, history and all */
       hist.key = historyKey();
@@ -180,7 +178,6 @@ function openTaskPath(){
   return out[0] || null;
 }
 function historyGo(delta){
-  if (typeof bankOpen !== "undefined" && bankOpen) return false;
   historyNote(true);                                   // whatever was typed last counts
   const to = hist.pos + delta;
   if (to < 0 || to >= hist.stack.length) return false;
@@ -254,7 +251,6 @@ document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (key === "s"){
     e.preventDefault();
-    if (typeof bankOpen !== "undefined" && bankOpen) return;
     const b = document.getElementById("saveSite");
     if (b && !b.disabled) b.click();
     return;

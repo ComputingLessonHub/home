@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="icon" href="images/logo-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="images/logo-180.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student view</title>
+<script>try{var _p=JSON.parse(localStorage.getItem("hub_prefs")||"{}");document.documentElement.dataset.look="new";if(_p.bg)document.documentElement.dataset.bg=_p.bg;if(_p.font)document.documentElement.dataset.font=_p.font;}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="motion.css">
+<script src="motion.js"></script>
+<script src="icons.js"></script>
+<script src="config.js"></script>
+<script src="teacher.js"></script>
+</head>
+<body class="lpvpage">
+
+<div class="homebar lpv-bar" data-console-back>
+  <div class="title">Student view</div>
+  <button class="btn-ghost" id="svReset" title="Put every example back as it started">Start again</button>
+  <button class="btn-ghost iconbtn" id="svHelp" title="What is this page?" aria-label="What is this page?">?</button>
+</div>
+
+<div class="lpv-stage" id="svStage">
+  <div class="loading lpv-wait" id="svWait">
+    <div class="load-dots"><span></span><span></span><span></span></div>
+    <p class="loadmsg" id="svWaitMsg">Getting the examples ready</p>
+  </div>
+</div>
+
+<div class="modal-back" id="mBack" hidden><div class="modal" id="mBox"></div></div>
+
+<script>
+/* The whole site as a student meets it, for a teacher to look round.
+
+   The lesson Preview (lessonpreview.html) shows one real lesson to a
+   pretend student. This shows the student side as a whole: a home page
+   with something in every place a student looks, so a teacher can see what
+   an open lesson, a finished one, a marked test, a practical with feedback,
+   home learning and the Revision tab look like without a class of their own
+   having done any of it.
+
+   It works the same way. The real home page runs in a frame, config.js
+   calls hubSandbox.enter() below, and the page is given storage of its own
+   and has its calls to the server answered from here. So nothing a teacher
+   does here reaches the database, and nothing a real student left in this
+   browser is read or written.
+
+   The lessons are the example files in lessons/, which ship with the site,
+   so this needs neither a sign-in nor a server, and looks the same offline.
+   The work, marks and feedback on them are made up below. */
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+/* The address the frame believes the server is at. The real one where there
+   is one, so pictures fetched by an <img> still arrive; offline, an address
+   that cannot exist. Every fetch to it is answered here. */
+const SERVER = (function(){
+  const real = (window.HUB && window.HUB.API) || "";
+  try{ return new URL(real || "https://preview.invalid").origin; }catch(e){ return "https://preview.invalid"; }
+})();
+const STUDENT = { username: "example.student", name: "Example Student", group: "7X Example" };
+
+/* A date a few weeks back, the school's own day, for anything closed. */
+function daysAgo(n){
+  const d = new Date(Date.now() - n * 864e5);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function stamp(daysBack){
+  return new Date(Date.now() - (daysBack || 0) * 864e5).toISOString().slice(0, 19).replace("T", " ");
+}
+
+/* Units are named without their codes and filed in no year. The Revision
+   tab offers a real class the notes for every unit up to the furthest one
+   it has a lesson in, read from those codes and years; with neither, it
+   offers every unit's notes, which is what a teacher looking round wants. */
+const UNITS = [
+  { name: "Intro & E-safety", year: "", position: 0 },
+  { name: "Programming with Scratch", year: "", position: 1 },
+  { name: "How Computers Work", year: "", position: 2 }
+];
+const YEARS = [{ name: "Year 7", position: 0, level: "KS3" }];
+
+/* One of everything a student can be given, each in the state the button
+   in the bar promises. `file` is in lessons/; `title` and `extra` are laid
+   over it, so one file can stand for something it was not written as. */
+const EXAMPLES = [
+  { id: "example-open", file: "data-types", unit: "How Computers Work",
+    title: "Data types", what: "A lesson that is open, part way through" },
+  { id: "example-finished", file: "cyber-escape", unit: "Intro & E-safety",
+    title: "Escape the Hacker", what: "A lesson they have finished, with feedback", close: 20 },
+  { id: "example-practical", file: "scratch-driving-practical-y7", unit: "Programming with Scratch",
+    title: "7.1.5 Practical: Driving Game", what: "A practical, marked, with feedback" },
+  { id: "example-test", file: "scratch-assessment-y7", unit: "Programming with Scratch",
+    title: "7.1.6 Assessment: Programming with Scratch", what: "An assessment, marked" },
+  { id: "example-homework", file: "python-intro", unit: "How Computers Work",
+    title: "Python: printing and variables", what: "Home learning still to do", extra: { homework: true } },
+  { id: "example-homework-done", file: "y9-exam-revision", unit: "How Computers Work",
+    title: "Exam revision", what: "Home learning handed in and closed", close: 6,
+    extra: { homework: true, intro: "Read the knowledge organiser, then make a revision resource from it." } }
+];
+
+/* ---------------- what the pretend server holds ----------------
+   Kept as text, so nothing the page is handed is an object this page also
+   holds. */
+const lessons = new Map();   // id -> lesson JSON
+let work, results;           // id -> row, filled by seed()
+
+function blocksOf(l){
+  const out = [];
+  const walk = (list) => (list || []).forEach(b => { if (!b) return; out.push(b); walk(b.blocks); });
+  walk(l.blocks);
+  return out;
+}
+
+/* Made up work for each example, in the shapes lesson.html saves:
+   { task id: value, __step, __done }. Only the kinds of task that are
+   quick to fill believably are filled; the rest are left as a student who
+   skipped them would leave them, which is also true to life. */
+function seed(){
+  work = new Map(); results = new Map();
+  const L = (id) => JSON.parse(lessons.get(id));
+
+  /* Open, part way: on its third page, a little written. */
+  work.set("example-open", { data: JSON.stringify({ __step: 2, __done: false }), feedback: "", updated_at: stamp(1) });
+
+  /* Finished, with feedback. */
+  {
+    const l = L("example-finished"), d = { __step: 99, __done: true };
+    blocksOf(l).forEach(b => {
+      if (b.type === "question") d[b.id] = "Phishing emails and guessing weak passwords. I think phishing is easiest because people click links without checking who sent them.";
+    });
+    work.set("example-finished", { data: JSON.stringify(d), updated_at: stamp(18),
+      feedback: JSON.stringify({ strength: "You explained clearly why phishing works, with a good example.",
+        target: "Say how a strong password is made, not just that it should be strong.", comment: "Well done, a really good effort." }) });
+  }
+
+  /* The practical: handed in, ticked against its rubric, with the
+     Strength and Target a teacher would give. */
+  {
+    const l = L("example-practical");
+    const t = l.topics || {};
+    const first = (k) => (t[k] && t[k].strength) || "";
+    const keys = Object.keys(t);
+    const strength = first(keys[0]) || "You made a game you can control with the arrow keys.";
+    const target = (keys[2] && t[keys[2]].target) || "Add a second level and use selection to send the car back when it leaves the track.";
+    work.set("example-practical", { data: JSON.stringify({ __step: 99, __done: true }), updated_at: stamp(10),
+      feedback: JSON.stringify({ strength, target, comment: "Great driving game. Your levels are well designed." }) });
+  }
+
+  /* The test: answered, mostly right. Its mark is not written here but
+     worked out by the lesson page itself (markTest), because a mark counted
+     any other way disagreed with the paper the student opens. */
+  {
+    const l = L("example-test"), d = { __step: 99, __done: true };
+    let n = 0;
+    blocksOf(l).forEach(b => {
+      if (b.type === "mc" && typeof b.answer === "number"){
+        /* every fourth one wrong, so the marked paper has something to show */
+        const wrong = ++n % 4 === 0;
+        d[b.id] = wrong ? (b.answer + 1) % (b.options || [0, 0]).length : b.answer;
+      } else if (b.type === "short" && Array.isArray(b.answers) && b.answers.length){
+        d[b.id] = b.model || b.answers[0];
+      } else if (b.type === "blanks" && b.text){
+        d[b.id] = (b.text.match(/\[\[([^\]]+)\]\]/g) || []).map(s => s.slice(2, -2));
+      } else if (b.type === "hotspot" && typeof b.x === "number"){
+        d[b.id] = { x: b.x, y: b.y };
+      }
+    });
+    work.set("example-test", { data: JSON.stringify(d), feedback: "", updated_at: stamp(4) });
+  }
+
+  /* Home learning, handed in: a set of flashcards from its Revision task,
+     which is what puts something under My revision resources. */
+  {
+    const l = L("example-homework-done"), d = { __step: 99, __done: true };
+    const CARDS = [
+      ["Sprite", "A character or object your code controls"], ["Algorithm", "A set of steps to solve a problem"],
+      ["Selection", "Choosing what to do with if"], ["Iteration", "Repeating instructions with a loop"],
+      ["Variable", "A named box that holds a value"], ["Input", "Data going into a computer"],
+      ["Output", "Data coming out of a computer"], ["CPU", "The part that carries out instructions"],
+      ["RAM", "Memory that holds what is running now"], ["Binary", "Numbers written with only 0 and 1"],
+      ["Phishing", "A message that tricks you into giving details"], ["Firewall", "Blocks traffic that is not allowed"]
+    ];
+    blocksOf(l).forEach(b => {
+      if (b.type === "revise") d[b.id] = { kind: "cards", cards: CARDS.map(([f, bk]) => ({ f, b: bk })) };
+    });
+    work.set("example-homework-done", { data: JSON.stringify(d), feedback: "", updated_at: stamp(7) });
+  }
+}
+
+function catalogueRows(){
+  return EXAMPLES.map((x, i) => {
+    let l = {};
+    try{ l = JSON.parse(lessons.get(x.id)); }catch(e){}
+    const practical = !!(l.assessment && l.practical);
+    return {
+      lesson_id: x.id, unit: x.unit, position: i, published: 1, title: x.title,
+      description: l.intro || "", assessment: l.assessment ? 1 : 0,
+      close_on: x.close ? daysAgo(x.close) : "", subunit: "", point: "",
+      version_of: "", version_name: "", version_note: "", version_code: "",
+      practical, practice: !!(practical && (l.practiceAssessment || l.marking === "rubric")),
+      homework: !!(l.homework && !l.assessment), released_at: ""
+    };
+  });
+}
+
+/* Revision resources, the way /api/work?revision=1 finds them: any value
+   in finished work that says which kind of resource it is. */
+function revisionList(){
+  const out = [];
+  work.forEach((w, id) => {
+    let d = {};
+    try{ d = JSON.parse(w.data) || {}; }catch(e){}
+    if (!d.__done) return;
+    Object.keys(d).forEach(k => {
+      const v = d[k];
+      if (v && typeof v === "object" && ["cards","quiz","mindmap","poster","photo"].indexOf(v.kind) >= 0)
+        out.push({ lesson_id: id, task: k, kind: v.kind });
+    });
+  });
+  return out;
+}
+
+/* Answers what the home page and the lesson page ask of the real server,
+   in the same shapes (copied from backend/api, as lessonpreview.html's
+   are). Anything else gets a plain refusal, said in the console. */
+function route(method, path, q, b){
+  const id = q.get("lesson") || "";
+  if (method === "GET"){
+    if (path === "/api/catalog"){
+      if (id) return lessons.has(id) ? [200, { lesson: JSON.parse(lessons.get(id)) }] : [404, { error: "No such lesson." }];
+      return [200, { units: UNITS, years: YEARS, lessons: catalogueRows() }];
+    }
+    if (path === "/api/release"){
+      if (q.get("all") === "1") return [200, { rows: [] }];
+      return [200, { locks: [], released: 9999, managed: true, lessonLocked: false, markingLocked: false }];
+    }
+    if (path === "/api/work"){
+      if (q.get("done") === "1"){
+        const done = [];
+        work.forEach((w, k) => { try{ if (JSON.parse(w.data).__done) done.push(k); }catch(e){} });
+        return [200, { done }];
+      }
+      if (q.get("feedback") === "1"){
+        const feedback = [];
+        work.forEach((w, k) => { if (w.feedback) feedback.push({ lesson_id: k, feedback: w.feedback, updated_at: w.updated_at }); });
+        return [200, { feedback }];
+      }
+      if (q.get("revision") === "1") return [200, { revision: revisionList() }];
+      const w = work.get(id);
+      return [200, w ? { data: JSON.parse(w.data), feedback: w.feedback || "", updatedAt: w.updated_at }
+                     : { data: null, feedback: "" }];
+    }
+    if (path === "/api/results"){
+      const rows = [];
+      results.forEach((r, k) => rows.push({ lesson_id: k, score: r.score, out_of: r.out_of,
+        strength: r.strength, target: r.target, grade: r.grade, kind: r.kind, updated_at: r.updated_at }));
+      return [200, { results: rows }];
+    }
+  }
+  if (method === "POST"){
+    if (path === "/api/login") return [200, { token: "preview", name: STUDENT.name, group: STUDENT.group }];
+    if (path === "/api/submit"){
+      const lesson = String(b.lesson || "");
+      if (!lesson || !b.data || typeof b.data !== "object") return [400, { error: "Nothing to hand in." }];
+      const had = work.get(lesson) || {};
+      work.set(lesson, { data: JSON.stringify(b.data), feedback: had.feedback || "", updated_at: stamp() });
+      return [200, { ok: true }];
+    }
+    if (path === "/api/assessment"){
+      const lesson = String(b.lesson || "");
+      const had = results.get(lesson) || {};
+      /* A marked test keeps the mark it was given here, as the real one
+         keeps a teacher's: only a lesson with nothing yet takes this. */
+      if (!had.updated_at) results.set(lesson, {
+        score: parseInt(b.score, 10) || 0, out_of: parseInt(b.outOf, 10) || 1,
+        strength: String(b.strength || ""), target: String(b.target || ""),
+        grade: "", kind: b.kind === "exam" ? "exam" : "", breakdown: JSON.stringify(b.breakdown || {}),
+        seconds: parseInt(b.seconds, 10) || 0, overrides: "", updated_at: stamp()
+      });
+      return [200, { ok: true }];
+    }
+  }
+  console.info("Student view: nothing answers " + method + " " + path + " here.");
+  return [404, { error: "That is not part of the student view." }];
+}
+
+/* ---------------- storage for the frame ---------------- */
+function memoryStorage(seedValues){
+  const map = new Map(Object.entries(seedValues || {}));
+  return {
+    getItem(k){ k = String(k); return map.has(k) ? map.get(k) : null; },
+    setItem(k, v){ map.set(String(k), String(v)); },
+    removeItem(k){ map.delete(String(k)); },
+    clear(){ map.clear(); },
+    key(i){ const keys = Array.from(map.keys()); return i >= 0 && i < keys.length ? keys[i] : null; },
+    get length(){ return map.size; }
+  };
+}
+let store = null;
+function freshStore(){
+  const prefs = {};
+  try{ const p = localStorage.getItem("hub_prefs"); if (p) prefs.hub_prefs = p; }catch(e){}
+  store = {
+    local: memoryStorage(Object.assign(prefs, {
+      hub_token: "preview", hub_name: STUDENT.name, hub_group: STUDENT.group, hub_user: STUDENT.username
+    })),
+    session: memoryStorage()
+  };
+}
+
+/* ---------------- the frame ---------------- */
+let frame = null;
+function frameOf(win){
+  let w = win;
+  try{ while (w.parent && w.parent !== window && w.parent !== w) w = w.parent; }catch(e){ return null; }
+  return w.parent === window ? w.frameElement : null;
+}
+
+window.hubSandbox = {
+  enter(win){
+    const f = frameOf(win);
+    if (!f) return;
+    try{
+      Object.defineProperty(win, "localStorage", { value: store.local, configurable: true });
+      Object.defineProperty(win, "sessionStorage", { value: store.session, configurable: true });
+    }catch(e){ console.error("Student view could not give the page storage of its own.", e); }
+
+    const realFetch = win.fetch.bind(win);
+    win.fetch = function(input, init){
+      init = init || {};
+      let url = null;
+      try{ url = new URL((input && typeof input === "object" && input.url) ? input.url : String(input), win.location.href); }catch(e){}
+      if (!url || url.origin !== SERVER) return realFetch(input, init);
+      const method = String(init.method || "GET").toUpperCase();
+      let body = {};
+      try{ if (init.body) body = JSON.parse(init.body); }catch(e){}
+      let answer;
+      try{ answer = route(method, url.pathname, url.searchParams, body || {}); }
+      catch(e){ console.error(e); answer = [500, { error: "The student view could not answer that." }]; }
+      return Promise.resolve(new win.Response(JSON.stringify(answer[1]),
+        { status: answer[0], headers: { "Content-Type": "application/json" } }));
+    };
+    win.HUB.OFFLINE = false;
+    win.HUB.API = SERVER;
+
+    const realAdd = win.addEventListener.bind(win);
+    win.addEventListener = function(type){
+      if (type === "beforeunload") return;
+      return realAdd.apply(null, arguments);
+    };
+    /* A tab of its own would be outside the view and read the real
+       browser, so anything of the site's is opened in the frame instead. */
+    const realOpen = win.open ? win.open.bind(win) : null;
+    win.open = function(url, name, features){
+      let u = null;
+      try{ u = new URL(String(url || ""), win.location.href); }catch(e){}
+      if (u && u.origin === location.origin){ frame.src = u.pathname.split("/").pop() + u.search + u.hash; return null; }
+      return realOpen ? realOpen(url, name, features) : null;
+    };
+    if (win !== f.contentWindow) return;
+    /* Signing out, or a page of the teacher's side, would leave the view
+       with nothing to show, so it comes back to the home page. */
+    const page = win.location.pathname.split("/").pop();
+    if (page === "admin.html" || page === "author.html" || page === "work.html")
+      setTimeout(goHome, 0);
+  }
+};
+
+/* The home page, freshly signed in. The teacher moves round the student
+   side from there, by its own tabs, as a student would. */
+function goHome(){ frame.src = "index.html"; }
+
+$("svReset").addEventListener("click", async () => {
+  seed(); freshStore();
+  await markTest();
+  goHome();
+});
+
+/* ---------------- the pop-up ---------------- */
+function scrollBody(box){
+  if (!box || box.querySelector(".modal-scroll")) return;
+  const middle = Array.from(box.children).filter(n =>
+    !n.classList.contains("modal-x") && !n.classList.contains("modal-cta") && !n.classList.contains("modal-stay"));
+  if (middle.length < 2) return;
+  const scroller = el("div","modal-scroll");
+  box.insertBefore(scroller, middle[0]);
+  middle.forEach(n => scroller.appendChild(n));
+}
+function openModal(build){
+  const box = $("mBox");
+  box.className = "modal";
+  box.innerHTML = "";
+  build(box);
+  scrollBody(box);
+  $("mBack").hidden = false;
+}
+function closeModal(){ $("mBack").hidden = true; }
+
+function explain(){
+  openModal(box => {
+    box.appendChild(el("h2","","What is this page?"));
+    box.appendChild(el("p","modal-text",
+      "The site as a student sees it, signed in as a pretend student called " + STUDENT.name +
+      ". They have been given one of everything:"));
+    const list = el("ul","modal-steps lpv-intro-list");
+    EXAMPLES.forEach(x => {
+      const li = el("li");
+      li.appendChild(el("b","", x.title));
+      li.appendChild(document.createTextNode(": " + x.what.charAt(0).toLowerCase() + x.what.slice(1) + "."));
+      list.appendChild(li);
+    });
+    const rev = el("li");
+    rev.appendChild(el("b","", "Revision"));
+    rev.appendChild(document.createTextNode(": the notes, and the flashcards made in their home learning."));
+    list.appendChild(rev);
+    box.appendChild(list);
+    box.appendChild(el("p","modal-text",
+      "Try anything. Nothing here reaches a class, and Start again puts it all back."));
+    const ok = el("button","btn-primary modal-cta","Okay");
+    ok.addEventListener("click", closeModal);
+    box.appendChild(ok);
+  });
+}
+$("svHelp").addEventListener("click", explain);
+
+/* The example test's mark, added up by lesson.html from the answers seed()
+   gave it, as it is when a real student finishes. The page is opened out of
+   sight as the pretend student and asked; it is the one place that knows
+   what each question is worth. */
+async function markTest(){
+  const hidden = document.createElement("iframe");
+  hidden.className = "lpv-frame";
+  hidden.setAttribute("aria-hidden", "true");
+  hidden.src = "lesson.html?id=example-test";
+  $("svStage").appendChild(hidden);
+  let res = null;
+  for (let i = 0; i < 100 && !res; i++){
+    await new Promise(r => setTimeout(r, 150));
+    try{
+      const w = hidden.contentWindow;
+      if (w.eval("typeof restoreDone !== 'undefined' && restoreDone") && typeof w.computeAssessment === "function")
+        res = w.computeAssessment();
+    }catch(e){}
+  }
+  hidden.remove();
+  /* Nothing to say if it never answered: the test then shows as handed in
+     and not yet marked, which is still something a student can meet. */
+  if (!res || !res.outOf) return;
+  results.set("example-test", { score: res.score, out_of: res.outOf, grade: "",
+    strength: "You know the parts of the Scratch screen well.",
+    target: "Read each question twice before picking an answer.", kind: "", breakdown: "{}",
+    seconds: 1500, overrides: "", updated_at: stamp(3) });
+}
+
+/* ---------------- getting the examples ---------------- */
+async function boot(){
+  try{
+    await Promise.all(EXAMPLES.map(async x => {
+      const r = await fetch("lessons/" + x.file + ".json", { cache: "no-store" });
+      if (!r.ok) throw new Error("lessons/" + x.file + ".json is missing.");
+      const l = Object.assign(await r.json(), x.extra || {});
+      l.title = x.title;
+      l.unit = x.unit;
+      lessons.set(x.id, JSON.stringify(l));
+    }));
+  }catch(e){
+    $("svWaitMsg").textContent = "The example lessons could not be loaded. " + e.message;
+    $("svWait").querySelector(".load-dots").hidden = true;
+    return;
+  }
+  seed();
+  freshStore();
+  $("svWaitMsg").textContent = "Marking the example test";
+  await markTest();
+  frame = document.createElement("iframe");
+  frame.className = "lpv-frame on";
+  frame.title = "The site as a student sees it";
+  frame.setAttribute("allow", "fullscreen");
+  $("svStage").appendChild(frame);
+  $("svWait").hidden = true;
+  /* No "What is this page?" on the way in: a teacher who pressed the
+     button knows what they asked for, and it stays on the question mark. */
+  goHome();
+}
+boot();
+</script>
+</body>
+</html>

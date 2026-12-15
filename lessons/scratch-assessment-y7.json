@@ -1,0 +1,358 @@
+{
+  "title": "7.1.6 - Assessment: Programming with Scratch",
+  "intro": "Answer every question about programming in Scratch. You get your score at the end, and you cannot change your answers after you finish.",
+  "unit": "7.1 Programming with Scratch",
+  "year": "Year 7",
+  "assessment": true,
+  "star": false,
+  "blocks": [
+    {
+      "type": "text",
+      "id": "text1",
+      "heading": "Before you start",
+      "html": "<p>This assessment covers everything from your Scratch lessons: sprites and backdrops, moving a sprite, if blocks, forever blocks and variables.</p><ul><li>There are <b>30 questions</b>. Some are worth more than one mark.</li><li>Many questions show Scratch blocks. Read the words on each block carefully.</li><li>Two questions show the Scratch screen. Click on the picture to answer them.</li><li>For the typed answers, the question tells you how many words to use.</li><li>Press <b>Finish</b> at the end to see your score.</li></ul>"
+    },
+    {
+      "id": "q1",
+      "type": "mc",
+      "prompt": "What is a sprite in Scratch?",
+      "options": [
+        "The picture behind everything on the stage",
+        "A character or object that your code can control",
+        "A block that repeats other blocks",
+        "The name of a saved Scratch project"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "q2",
+      "type": "mc",
+      "prompt": "What do we call the picture behind the sprites?",
+      "options": [
+        "A sprite",
+        "A costume",
+        "A backdrop",
+        "A variable"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "q3",
+      "type": "hotspot",
+      "title": "This is the Scratch screen. Click on the stage, where your project is shown when it runs.",
+      "task": "",
+      "image": "images/scratch/scratch-screen.svg",
+      "alt": "The Scratch screen",
+      "x": 82.2,
+      "y": 35.1,
+      "r": 12,
+      "ratio": 0.625
+    },
+    {
+      "id": "q4",
+      "type": "short",
+      "prompt": "Which button do you click to start a Scratch project?",
+      "answers": [
+        "green flag",
+        "the flag",
+        "flag"
+      ],
+      "note": "<b>Answer with just 2 words.</b>",
+      "model": "green flag"
+    },
+    {
+      "id": "q5",
+      "type": "blanks",
+      "prompt": "Choose the right word for each gap.",
+      "text": "The character your code controls is a [[sprite]]. The picture behind it is a [[backdrop]]. Sprites and backdrops are shown on the [[stage]].",
+      "distractors": [
+        "variable",
+        "costume",
+        "forever"
+      ]
+    },
+    {
+      "id": "q6",
+      "type": "order",
+      "prompt": "You want to paint a new backdrop. Put the steps in order. Step 1 goes at the top.",
+      "items": [
+        "Click on the Stage, in the bottom right of the screen",
+        "Click the Backdrops tab at the top left",
+        "Click the paintbrush to paint a new backdrop",
+        "Draw your backdrop in the paint editor"
+      ]
+    },
+    {
+      "id": "q7",
+      "type": "mc",
+      "prompt": "Which block moves a sprite to the right?",
+      "options": [
+        "<img src=\"images/scratch/change-y-10.svg\" alt=\"change y by 10\">",
+        "<img src=\"images/scratch/change-x-minus-10.svg\" alt=\"change x by -10\">",
+        "<img src=\"images/scratch/change-y-minus-10.svg\" alt=\"change y by -10\">",
+        "<img src=\"images/scratch/change-x-10.svg\" alt=\"change x by 10\">"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "q8",
+      "type": "mc",
+      "prompt": "Which block moves a sprite up?",
+      "options": [
+        "<img src=\"images/scratch/change-y-10.svg\" alt=\"change y by 10\">",
+        "<img src=\"images/scratch/change-y-minus-10.svg\" alt=\"change y by -10\">",
+        "<img src=\"images/scratch/change-x-10.svg\" alt=\"change x by 10\">",
+        "<img src=\"images/scratch/change-x-minus-10.svg\" alt=\"change x by -10\">"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "q9",
+      "type": "mc",
+      "prompt": "A sprite runs this block. Which way does it move?<img src=\"images/scratch/change-y-minus-10.svg\" alt=\"change y by -10\">",
+      "options": [
+        "Down",
+        "Up",
+        "Left",
+        "Right"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "q10",
+      "type": "blanks",
+      "prompt": "Choose the right word or number for each gap.",
+      "text": "[[x]] is how far left or right a sprite is. [[y]] is how far up or down it is. To move a sprite up, use change y by [[10]]. To move a sprite left, use change x by [[-10]].",
+      "distractors": [
+        "z",
+        "100"
+      ]
+    },
+    {
+      "id": "q11",
+      "type": "short",
+      "prompt": "A sprite is at x: 50. It runs this block:<img src=\"images/scratch/change-x-10.svg\" alt=\"change x by 10\">What is the sprite's x position now?",
+      "answers": [
+        "60"
+      ],
+      "note": "<b>Answer with just a number.</b>",
+      "model": "60"
+    },
+    {
+      "id": "q12",
+      "type": "short",
+      "prompt": "A sprite runs this block:<img src=\"images/scratch/change-x-minus-10.svg\" alt=\"change x by -10\">Which way does it move?",
+      "answers": [
+        "left"
+      ],
+      "note": "<b>Answer with just 1 word.</b>",
+      "model": "left"
+    },
+    {
+      "id": "q13",
+      "type": "mc",
+      "prompt": "Which block moves a sprite straight to the middle of the stage?",
+      "options": [
+        "<img src=\"images/scratch/go-to-x0-y0.svg\" alt=\"go to x: 0 y: 0\">",
+        "<img src=\"images/scratch/change-x-10.svg\" alt=\"change x by 10\">",
+        "<img src=\"images/scratch/next-backdrop.svg\" alt=\"next backdrop\">",
+        "<img src=\"images/scratch/forever.svg\" alt=\"forever\">"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "q14",
+      "type": "mc",
+      "prompt": "What does this block do?<img src=\"images/scratch/if-touching-edge.svg\" alt=\"if touching edge? then\">",
+      "options": [
+        "Runs the blocks inside it again and again",
+        "Runs the blocks inside it only when its check is true",
+        "Runs the blocks inside it in a random order",
+        "Stops every script in the project"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "q15",
+      "type": "mc",
+      "prompt": "Look at this script. When does the sprite say Ouch!?<img src=\"images/scratch/script-keeps-checking.svg\" alt=\"when green flag clicked, forever: if touching edge? then say Ouch!\">",
+      "options": [
+        "Only when it is touching the edge",
+        "All the time",
+        "Never",
+        "Only once, when the green flag is clicked"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "q16",
+      "type": "mc",
+      "prompt": "Which block changes the stage to the next backdrop?",
+      "options": [
+        "<img src=\"images/scratch/next-costume.svg\" alt=\"next costume\">",
+        "<img src=\"images/scratch/next-backdrop.svg\" alt=\"next backdrop\">",
+        "<img src=\"images/scratch/change-x-10.svg\" alt=\"change x by 10\">",
+        "<img src=\"images/scratch/stop-all.svg\" alt=\"stop all\">"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "q17",
+      "type": "mc",
+      "prompt": "The sprite is NOT touching the edge. What happens when this block runs?<img src=\"images/scratch/if-touching-edge-say-ouch.svg\" alt=\"if touching edge? then say Ouch!\">",
+      "options": [
+        "Nothing happens",
+        "The sprite says Ouch!",
+        "The project stops",
+        "The sprite moves to the edge"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "q18",
+      "type": "blanks",
+      "prompt": "Choose the right word for each gap.",
+      "text": "An [[if]] block lets a program make a decision. Making a decision is called [[selection]]. The blocks inside an if block only run when its check is [[true]].",
+      "distractors": [
+        "forever",
+        "iteration",
+        "false"
+      ]
+    },
+    {
+      "id": "q19",
+      "type": "short",
+      "prompt": "What is the computing word for when a program makes a decision, like an if block does?",
+      "answers": [
+        "selection"
+      ],
+      "note": "<b>Answer with just 1 word.</b>",
+      "model": "selection"
+    },
+    {
+      "id": "q20",
+      "type": "short",
+      "prompt": "This script should make the sprite say Ouch! every time it touches the edge. But it only checks once, at the start.<img src=\"images/scratch/script-checks-once.svg\" alt=\"when green flag clicked, go to x: 0 y: 0, if touching edge? then say Ouch!\">Which block should the if block go inside, so it keeps checking?",
+      "answers": [
+        "forever"
+      ],
+      "note": "<b>Answer with just 1 word.</b>",
+      "model": "forever"
+    },
+    {
+      "id": "q21",
+      "type": "order",
+      "prompt": "Put these blocks in order to make a script that keeps checking if the sprite is touching the edge. Block 1 goes at the top.",
+      "items": [
+        "<img src=\"images/scratch/when-flag-clicked.svg\" alt=\"when green flag clicked\">",
+        "<img src=\"images/scratch/forever.svg\" alt=\"forever\">",
+        "<img src=\"images/scratch/if-touching-edge.svg\" alt=\"if touching edge? then\">",
+        "<img src=\"images/scratch/say-ouch.svg\" alt=\"say Ouch!\">"
+      ]
+    },
+    {
+      "id": "q22",
+      "type": "mc",
+      "prompt": "How many times does this block run the blocks inside it?<img src=\"images/scratch/forever.svg\" alt=\"forever\">",
+      "options": [
+        "Again and again, until the project stops",
+        "Once",
+        "Twice",
+        "Only when a key is pressed"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "q23",
+      "type": "mc",
+      "prompt": "Doing something again and again in a program has a special name. What is it?",
+      "options": [
+        "Selection",
+        "Sequence",
+        "A variable",
+        "Iteration"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "q24",
+      "type": "hotspot",
+      "title": "This is the Scratch screen. Click on the group of blocks where you find the forever block.",
+      "task": "",
+      "image": "images/scratch/scratch-screen.svg",
+      "alt": "The Scratch screen",
+      "x": 4,
+      "y": 61.6,
+      "r": 3.5,
+      "ratio": 0.625
+    },
+    {
+      "id": "q25",
+      "type": "mc",
+      "prompt": "What is a variable?",
+      "options": [
+        "A sprite that moves on its own",
+        "A block that checks if something is true",
+        "A named store for a value that can change while the program runs",
+        "A backdrop that changes colour"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "q26",
+      "type": "order",
+      "prompt": "You want to make a variable called score. Put the steps in order. Step 1 goes at the top.",
+      "items": [
+        "Click the Variables group of blocks",
+        "Click Make a Variable",
+        "Type the name score and click OK",
+        "Use the new score variable in your code"
+      ]
+    },
+    {
+      "id": "q27",
+      "type": "blanks",
+      "prompt": "A project has a variable called score. Choose the right word or number for each gap.",
+      "text": "When the green flag is clicked, the project uses [[set]] score to 0, so it always starts with no points. Each time the player gets a point, it uses [[change]] score by [[1]].",
+      "distractors": [
+        "show",
+        "hide",
+        "10"
+      ]
+    },
+    {
+      "id": "q28",
+      "type": "mc",
+      "prompt": "What is the difference between these two blocks?<img src=\"images/scratch/set-score-1.svg\" alt=\"set score to 1\"><img src=\"images/scratch/change-score-1.svg\" alt=\"change score by 1\">",
+      "options": [
+        "The first makes score equal 1. The second adds 1 to score.",
+        "They do exactly the same thing.",
+        "The first adds 1 to score. The second makes score equal 1.",
+        "The first deletes score. The second makes a new variable."
+      ],
+      "answer": 0
+    },
+    {
+      "id": "q29",
+      "type": "short",
+      "prompt": "A project has a variable called lives. At the start, lives is 3. Each time the sprite is hit, it runs this block:<img src=\"images/scratch/change-lives-minus-1.svg\" alt=\"change lives by -1\">The sprite is hit 2 times. What is lives now?",
+      "answers": [
+        "1",
+        "one"
+      ],
+      "note": "<b>Answer with just a number.</b>",
+      "model": "1"
+    },
+    {
+      "id": "q30",
+      "type": "short",
+      "prompt": "A variable called score is 4. Then this block runs:<img src=\"images/scratch/change-score-3.svg\" alt=\"change score by 3\">What is score now?",
+      "answers": [
+        "7",
+        "seven"
+      ],
+      "note": "<b>Answer with just a number.</b>",
+      "model": "7"
+    }
+  ]
+}

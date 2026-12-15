@@ -17,7 +17,7 @@
 <script src="worklink.js"></script>
 <script src="teacher.js"></script>
 <script src="ui.js"></script>
-<script src="settings.js"></script>
+<script src="settings.js?v=19.9.3"></script>
 <!-- for the one thing it names: the lesson id a practice sandbox is kept
      under, which has to be the same word here as in the sandbox itself -->
 <script src="practice.js"></script>
@@ -25,7 +25,7 @@
 <body class="workpage">
 
 <div class="homebar" data-console-back>
-  <div class="title" id="barTitle">Computing Lesson Hub</div>
+  <div class="title" id="barTitle">Student work</div>
   <span class="grow"></span>
   <div class="subtabs worktabs">
     <!-- At a glance is first so that, on revision home learning, it sits
@@ -177,7 +177,7 @@
 <div class="modal-back" id="mBack" hidden><div class="modal" id="mBox"></div></div>
 
 <script src="menus.js"></script>
-<script src="settings.js"></script>
+<script src="settings.js?v=19.9.3"></script>
 <script src="shortmatch.js"></script>
 <script src="coverwork.js"></script>
 <script src="ordermarks.js"></script>
@@ -354,6 +354,7 @@ async function boot(){
       document.title = "Student work \u00b7 " + (lessonJson && lessonJson.title ? lessonJson.title : lessonId);
     }
     if (!PRACTICE) paintSecondTab();
+    if (!PRACTICE && lessonJson && lessonJson.assessment) markingLockTick(!!lessonJson.practical);
     if (hwMode()){
       $("hwCol").hidden = false;
       $("workPane").classList.add("hw");
@@ -446,6 +447,62 @@ async function bootFromLink(){
   $("loadPane").hidden = true;
   tab("work");
   showStudent(0);
+}
+
+/* ---------- lock for marking, a practical only ----------
+   A tick box in the top bar of Mark work, because this is where the marking
+   happens. Ticked, the class can still open the practical and read their
+   work but nothing they hand in is accepted: the server refuses the write
+   (refuseIfMarking), so a page left open from last lesson cannot slip a
+   change in either. Per class, like every other lock. */
+/* A standard assessment no longer offers it, but one locked before that
+   changed would stay locked with no way off, so it shows there only while
+   it is on, to be unticked. */
+async function markingLockTick(offer){
+  if (OFFLINE || !cls || $("markLockTick")) return;
+  const label = el("label","marklock-tick");
+  label.id = "markLockTick";
+  const box = el("input");
+  box.type = "checkbox";
+  box.disabled = true;
+  const words = el("span","","Lock for marking");
+  label.appendChild(box); label.appendChild(words);
+  const show = (on) => {
+    box.checked = on;
+    label.classList.toggle("on", on);
+    label.title = on ? cls + " can see their work but cannot change it. Untick when you have finished marking."
+                     : "Stop " + cls + " changing their work while you mark it. They can still see it.";
+  };
+  try{
+    const r = await fetch(API + "/api/release?lesson=" + encodeURIComponent(lessonId) +
+                          "&group=" + encodeURIComponent(cls) + "&t=" + Date.now(), { cache:"no-store" });
+    const d = await r.json();
+    if (!offer && !d.markingLocked) return;
+    const bar = document.querySelector(".homebar .grow");
+    bar.parentNode.insertBefore(label, bar.nextSibling);
+    show(!!d.markingLocked);
+    box.disabled = false;
+  }catch(e){ words.textContent = "Lock for marking (could not check)"; return; }
+  box.addEventListener("change", async () => {
+    const want = box.checked;
+    box.disabled = true;
+    try{
+      const r = await fetch(API + "/api/release", { method:"POST", headers: HJ(),
+        body: JSON.stringify({ lesson: lessonId, group: cls, markingLocked: want }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Could not change that.");
+      show(!!d.markingLocked);
+    }catch(e){
+      show(!want);
+      openModal(m => {
+        m.appendChild(el("h2","", want ? "Could not lock it" : "Could not unlock it"));
+        m.appendChild(el("p","modal-text", e.message));
+        const ok = el("button","btn-primary modal-cta","OK");
+        ok.addEventListener("click", closeModal);
+        m.appendChild(ok);
+      });
+    }finally{ box.disabled = false; }
+  });
 }
 
 async function fetchLesson(){
@@ -704,84 +761,12 @@ function paintGlance(){
   setTimeout(fitMiniMaps, 0);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMiniMaps);
 }
-/* Shrinks each miniature mind map to its card and centres it. Measured
-   with offset sizes, which ignore the scale already applied, so it can run
-   again whenever the card or the words change size. */
-function fitMiniMaps(){
-  document.querySelectorAll("#glanceGrid .glance-mapmini").forEach(frame => {
-    const inner = frame.firstChild, sizer = frame.querySelector(".map-sizer");
-    const fw = frame.clientWidth, fh = frame.clientHeight;
-    if (!inner || !sizer || !fw || !fh || !sizer.offsetWidth) return;
-    const sw = sizer.offsetWidth, sh = sizer.offsetHeight;
-    const s = Math.min(1, (fw - 8) / sw, (fh - 8) / sh);
-    const x = fw / 2 - (sizer.offsetLeft + sw / 2) * s;
-    const y = fh / 2 - (sizer.offsetTop + sh / 2) * s;
-    inner.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
-  });
-}
+/* The shrunk previews are drawn by revision.js (reviseKit.preview), which
+   the student's Revision tab shares, so both look the same. */
+function fitMiniMaps(){ if (window.reviseKit) window.reviseKit.fitPreviews($("glanceGrid")); }
 window.addEventListener("resize", () => { if (!$("glancePane").hidden) fitMiniMaps(); });
-/* Small enough for a class to fit on a screen or two: the thing itself,
-   shrunk, rather than a description of it. */
 function glancePreview(v){
-  const kind = v && v.kind;
-  const kit = window.reviseKit;
-  if (kind === "photo" && Array.isArray(v.photos) && v.photos.length){
-    const box = el("div","glance-pics");
-    v.photos.forEach(src => { const im = el("img"); im.src = src; im.alt = "Their photo"; box.appendChild(im); });
-    return box;
-  }
-  if (kind === "photo" && v.binned)
-    return el("p","glance-words", "These photos were cleared away " + niceSaved(v.binned) + ".");
-  if (kind === "poster" && v.poster && v.poster.img){
-    const box = el("div","glance-pics");
-    const im = el("img"); im.src = v.poster.img; im.alt = "Their poster"; box.appendChild(im);
-    return box;
-  }
-  if ((kind === "cards" || kind === "quiz") && kit && kit.items(v).length){
-    const fan = kit.fan(v);
-    fan.classList.add("glance-fan");
-    /* the fan is made to fly in on the student's finished screen; here it
-       is one of thirty and should simply be there */
-    fan.querySelectorAll("*").forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.finish()));
-    return fan;
-  }
-  if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes) && v.map.nodes.length > 1 && window.rMindmap){
-    /* The student's own map, drawn as they see it and shrunk to the card.
-       It is drawn 900px wide because under 620px the map lays itself out
-       as the tree a phone gets, then scaled down by fitMiniMaps() once it
-       is on the page and can be measured. No pictures: at this size they
-       are specks that crowd the words. */
-    const frame = el("div","glance-mapmini");
-    const inner = el("div","glance-mapmini-in");
-    inner.inert = true;
-    const made = window.rMindmap({ type: "mindmap", centre: "", readOnly: true, icons: false },
-                                 { changed(){}, icon: () => "", iconSvg: () => "", pickIcon(){} });
-    made.set(v.map);
-    inner.appendChild(made.section);
-    frame.appendChild(inner);
-    /* At this size the shape reads and the words do not, so how big it is
-       is said underneath rather than left to be counted. */
-    const nodes = v.map.nodes, root = nodes.find(n => n.parent === null);
-    const branches = nodes.filter(n => root && n.parent === root.id).length;
-    const box = el("div","glance-mapwrap");
-    box.appendChild(frame);
-    box.appendChild(el("p","glance-mapsize", branches + (branches === 1 ? " branch, " : " branches, ") +
-                       (nodes.length - 1) + (nodes.length === 2 ? " box in all" : " boxes in all")));
-    return box;
-  }
-  if (kind === "mindmap" && v.map && Array.isArray(v.map.nodes) && v.map.nodes.length > 1){
-    /* until tasks-extra.js has arrived: the middle and its branches */
-    const nodes = v.map.nodes;
-    const root = nodes.find(n => n.parent === null);
-    const box = el("div","glance-map");
-    box.appendChild(el("span","glance-map-mid", (root && root.text) || "Mind map"));
-    const twigs = el("div","glance-map-twigs");
-    nodes.filter(n => root && n.parent === root.id && String(n.text || "").trim()).slice(0, 8)
-      .forEach(n => twigs.appendChild(el("span","glance-map-twig", n.text)));
-    box.appendChild(twigs);
-    return box;
-  }
-  return el("p","glance-words", kind ? "Started, nothing in it yet" : "Nothing handed in yet");
+  return window.reviseKit.preview(v, { binned: (when) => "These photos were cleared away " + niceSaved(when) + "." });
 }
 function glanceCard(st, t, v){
   const card = el("article","glance-card");
@@ -3754,6 +3739,15 @@ window.addEventListener("beforeunload", (e) => {
   e.preventDefault();
   e.returnValue = "";
 });
+
+/* Asked by the console when this page is open inside it (onepage-teacher.js):
+   what is open, and whether closing it would lose anything. Marking typed
+   and not saved counts, whichever student it was for. */
+window.teacherPageState = () => {
+  let typed = false;
+  try{ stashDraft(); typed = Object.keys(drafts).length > 0; }catch(e){}
+  return { unsaved: typed || savesQueued.length > 0, name: $("barTitle").textContent };
+};
 
 /* Save on its own waits and says so; Save and next does not wait at all. */
 async function saveFeedback(andNext){

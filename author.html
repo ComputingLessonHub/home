@@ -9,6 +9,7 @@
 <title>Lesson builder · Computing KS3</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="canvas.css">
 <link rel="stylesheet" href="motion.css">
 <script src="motion.js"></script>
 <script src="icons.js"></script>
@@ -32,8 +33,10 @@
 <script src="scratchhub.js"></script>
 <script src="teacher.js"></script>
 <script src="menus.js"></script>
+<script src="versionmenu.js"></script>
 <script src="dragline.js"></script>
 <script src="author-editors.js"></script>
+<script src="puzzles.js"></script>
 <script src="author-extras.js"></script>
 <script src="slides.js"></script>
 <script src="slides-import.js"></script>
@@ -44,7 +47,8 @@
 <script src="author-pictures.js"></script>
 <script src="author-pdf.js"></script>
 <script src="ui.js"></script>
-<script src="settings.js"></script>
+<script src="settings.js?v=19.9.3"></script>
+<script src="author-canvas.js"></script>
 </head>
 <body>
 
@@ -79,20 +83,17 @@
 </script>
 
 <div class="homebar" data-console-back>
-  <!-- Which of the two things this page is. They were a strip of their own
-       under the title, which put two rows of switching above the work; the
-       title was already a word saying where you are, so it became the
-       button that says it instead. Task builder is hidden for a KS3 year
-       group, and then this reads as the plain title it always was. -->
+  <!-- Once the switch between Lesson builder and Task builder. The Task
+       builder has gone, so this is the page's title. -->
   <div class="buildswitch">
     <button class="buildtab on" id="tabBuild" type="button">
       <span class="bt-long">Lesson builder</span><span class="bt-short">Lesson</span>
     </button>
-    <button class="buildtab" id="tabBank" type="button" hidden>
-      <span class="bt-long">Task builder</span><span class="bt-short">Tasks</span>
-    </button>
   </div>
-  <div class="title"><span id="titleShow"></span></div>
+  <div class="title"><span id="titleShow"></span>
+    <!-- Which version is open, and the way to another one. Only once the
+         lesson is on the site, because a version is made from a saved one. -->
+    <button class="verline-btn builder-ver" id="verChip" type="button" title="Change the version" hidden></button></div>
   <!-- Which kind of work this is. It used to be a row of tabs under the
        title, which made a lesson and an assessment one click apart; they are
        not things to flick between, so the kind is chosen in Lesson options
@@ -172,46 +173,12 @@
            made of pages whichever key stage it is for, and having to open
            the custom tasks to find the one button that makes a page put a
            KS4 lesson's own shape behind a flap. -->
-      <button class="pal strong" id="palNewPage" data-add="page" hidden><b>+ New page</b><span>Students see one page at a time</span></button>
-      <div id="palPoint" hidden>
-        <div class="pal-pointhead">
-          <b id="palPointName"></b>
-          <span id="palPointNote"></span>
-        </div>
-        <div id="palPointList"></div>
-        <!-- The rest of the bank, and then the ways of finding your way
-             around it. Same funnel as the task builder's, so the two
-             screens are filtered the same way. -->
-        <div class="pal-allrow">
-          <button class="btn-ghost toggle pal-allbtn" id="palAllBtn" type="button" aria-pressed="false">All tasks</button>
-          <span class="menuwrap" id="palFilterWrap" hidden>
-            <button class="btn-ghost iconbtn" id="palFilterBtn" type="button" title="Narrow the list" aria-label="Narrow the list">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3.5 5.5h17l-6.6 7.7v5.3l-3.8 1.9v-7.2z"/>
-              </svg>
-            </button>
-            <span class="menu filtermenu" id="palFilterMenu" hidden>
-              <label for="palComponent">Component</label>
-              <select id="palComponent"></select>
-              <label for="palStrand">Part of the specification</label>
-              <select id="palStrand"></select>
-              <label for="palPointSel">Point</label>
-              <select id="palPointSel"></select>
-            </span>
-          </span>
-        </div>
-        <div id="palAllList" hidden></div>
-      </div>
-      <button class="btn-ghost toggle pal-morebtn" id="palMoreBtn" type="button" aria-pressed="false" hidden>+ Add custom task</button>
       <div id="palStandard">
       <button class="pal strong" data-add="page"><b>+ New page</b><span>Students see one page at a time</span></button>
-      <!-- Both of these are hidden for a KS3 year group. The bank button is
-           not a task: it opens the picker, and what comes back is a copy. -->
+      <!-- Hidden for a KS3 year group. -->
       <div class="palgroup" data-group="spec" id="palSpec" hidden>
         <button class="pal-head" type="button">Exam</button>
         <div class="palbody" hidden>
-          <button class="pal" id="palFromBank"><b>From the task bank</b><span>A task you have already built</span></button>
           <button class="pal" data-add="exam"><b>Exam question</b><span>Worth marks, with a mark scheme</span></button>
         </div>
       </div>
@@ -234,7 +201,21 @@
           <button class="pal" data-add="label"><b>Label a picture</b><span>Drag words onto a picture, or beside words</span></button>
           <button class="pal" data-add="pick"><b>Pick one</b><span>They choose a card: a picture, words or both</span></button>
           <button class="pal" data-add="hotspot"><b>Click the right spot</b><span>They click a place on a picture</span></button>
+        </div>
+      </div>
+      <!-- Games: practice that plays. Every one of these is questions or key
+           words the teacher writes, in a shape that is fun to answer. -->
+      <div class="palgroup" data-group="games">
+        <button class="pal-head" type="button">Games</button>
+        <div class="palbody" hidden>
           <button class="pal" data-add="boss"><b>Boss battle</b><span>A quiz where right answers beat a boss</span></button>
+          <button class="pal" data-add="boardgame"><b>Board game</b><span>Roll a dice round an island, answering questions</span></button>
+          <button class="pal" data-add="quest"><b>Quest</b><span>Run and jump through worlds, answering robots</span></button>
+          <button class="pal" data-add="swipe"><b>Swipe</b><span>Sort cards left or right, with a streak</span></button>
+          <button class="pal" data-add="hangman"><b>Hangman</b><span>Guess a key word letter by letter, with a clue</span></button>
+          <button class="pal" data-add="noughts"><b>Noughts and crosses</b><span>Answer a question to take a square</span></button>
+          <button class="pal" data-add="wordsearch"><b>Word search</b><span>Find the key words hidden in a grid of letters</span></button>
+          <button class="pal" data-add="crossword"><b>Crossword</b><span>Key words and clues, laid out for you</span></button>
         </div>
       </div>
       <div class="palgroup" data-group="media">
@@ -249,7 +230,7 @@
         </div>
       </div>
       <div class="palgroup" data-group="thinking">
-        <button class="pal-head" type="button">Thinking and notes</button>
+        <button class="pal-head" type="button">Notes and making</button>
         <div class="palbody" hidden>
           <button class="pal" data-add="notes"><b>Notes</b><span>Their own notes, with formatting</span></button>
           <button class="pal" data-add="mindmap"><b>Mind map</b><span>A middle idea with branches</span></button>
@@ -258,16 +239,13 @@
           <button class="pal" data-add="storyboard"><b>Storyboard</b><span>Plan an animation, panel by panel</span></button>
           <button class="pal" data-add="poster"><b>Poster</b><span>Make a poster in an easy photo editor</span></button>
           <button class="pal" data-add="pixels"><b>Pixel studio</b><span>Colour a grid square by square, or animate it</span></button>
-          <button class="pal" data-add="boardgame"><b>Board game</b><span>Roll a dice round an island, answering questions</span></button>
-          <button class="pal" data-add="swipe"><b>Swipe</b><span>Sort cards left or right, with a streak</span></button>
-          <button class="pal" data-add="quest"><b>Quest</b><span>Run and jump through worlds, answering robots</span></button>
-          <button class="pal" data-add="helper"><b>Photoshop help</b><span>A help chat they can ask</span></button>
         </div>
       </div>
       <div class="palgroup" data-group="coding">
         <button class="pal-head" type="button">Coding</button>
         <div class="palbody" hidden>
           <button class="pal" data-add="code"><b>Coding task</b><span>Python, a web page, or blocks</span></button>
+          <button class="pal" data-add="trace"><b>Trace table</b><span>Follow a program line by line and fill in the values</span></button>
         </div>
       </div>
       <div class="palgroup" data-group="cyber">
@@ -278,19 +256,20 @@
         </div>
       </div>
       <div class="palgroup" data-group="binary">
-        <button class="pal-head" type="button">Binary</button>
+        <button class="pal-head" type="button">Binary and logic</button>
         <div class="palbody" hidden>
           <button class="pal" data-add="binary"><b>Binary conversion</b><span>Binary to denary and back</span></button>
           <button class="pal" data-add="binadd"><b>Binary addition</b><span>Column addition with carries</span></button>
+          <button class="pal" data-add="logic"><b>Logic gates</b><span>Build a circuit from gates and test it with a truth table</span></button>
         </div>
       </div>
       <div class="palgroup" data-group="extra" id="palExtra">
         <button class="pal-head" type="button">Extra</button>
         <div class="palbody" hidden>
           <button class="pal" data-add="choice" id="palChoiceBtn"><b>Choice</b><span>They pick, and get the task that follows</span></button>
+          <button class="pal" data-add="helper"><b>Help and shortcuts</b><span>Photoshop or Blender shortcuts, with a QR code</span></button>
           <button class="pal" data-add="extension" id="palExtensionBtn"><b>Extension tasks</b><span>Only once the page is finished</span></button>
-          <!-- GCSE and A Level only, the same as the task bank it is for.
-               Nothing about a KS3 lesson changes. -->
+          <!-- GCSE and A Level only. Nothing about a KS3 lesson changes. -->
           <button class="pal" data-add="group" id="palGroupBtn" hidden><b>Group</b><span>Several tasks kept together as one</span></button>
         </div>
       </div>
@@ -311,12 +290,6 @@
            it; in a test it would be the answers on screen during the test.
            An assessment is still built from the questions below, which mark
            themselves properly. -->
-      <div class="palgroup" data-group="aspec" id="palSpecAssess" hidden>
-        <button class="pal-head" type="button">Exam</button>
-        <div class="palbody" hidden>
-          <button class="pal" id="palFromBankAssess"><b>From the task bank</b><span>A task you have already built</span></button>
-        </div>
-      </div>
       <div class="palgroup" data-group="aq">
         <button class="pal-head" type="button">Questions</button>
         <div class="palbody" hidden>
@@ -367,61 +340,6 @@
     <div class="prev-hold"><iframe id="prev" title="Lesson preview"></iframe></div>
   </section>
 </div>
-
-<!-- The task bank. Only a GCSE or A Level year group has one, so this stays
-     hidden entirely for KS3 and the builder is what it always was. -->
-<section class="bank" id="bankView" hidden>
-  <!-- One row, and it opens out rather than starting open. Making a task is
-       the thing most often wanted, so it is first. The builder is opened
-       from one point of the specification and the list starts as the tasks
-       written for that point, so searching and filtering are only worth
-       their room once All tasks has widened it. -->
-  <div class="bank-filter">
-    <button class="btn-primary" id="bankNew">+ New task</button>
-    <!-- A group is made in the list on the left and filled from there. It is
-         not a kind of task, so it never opens the task editor. -->
-    <button class="btn-ghost" id="bankNewGroup" type="button">+ New group</button>
-    <button class="btn-ghost toggle" id="bankAllBtn" type="button" aria-pressed="false">All tasks</button>
-    <span class="searchbox" id="bankSearchWrap" hidden><span class="searchicon">&#128269;</span><input id="bankSearch" placeholder="Search tasks"></span>
-    <!-- Three dropdowns side by side are wider than the bar and dropped onto
-         a line of their own, so they live in a menu off this button. -->
-    <span class="menuwrap" id="bankFilterWrap" hidden>
-      <button class="btn-ghost iconbtn" id="bankFilterBtn" type="button" title="Narrow the list" aria-label="Narrow the list">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3.5 5.5h17l-6.6 7.7v5.3l-3.8 1.9v-7.2z"/>
-        </svg>
-      </button>
-      <span class="menu filtermenu" id="bankFilterMenu" hidden>
-        <label for="bankComponent">Component</label>
-        <select id="bankComponent"></select>
-        <label for="bankStrand">Part of the specification</label>
-        <select id="bankStrand"></select>
-        <label for="bankPoint">Point</label>
-        <select id="bankPoint"></select>
-      </span>
-    </span>
-    <span class="bank-spacer"></span>
-    <span class="bank-said" id="bankSaid"></span>
-    <button class="btn-ghost" id="bankImport" type="button">Import</button>
-  </div>
-  <div class="bank-cols">
-    <div class="bank-list" id="bankList"></div>
-    <div class="bank-edit" id="bankEdit"></div>
-    <!-- What a student will see. The same lesson page the lesson builder
-         previews with, given one task instead of a whole lesson. -->
-    <section class="bank-preview" id="bankPreview">
-      <div class="prev-head">
-        <b>Preview</b>
-        <span class="hint" id="bankPrevMsg"></span>
-        <button class="btn-ghost iconbtn" id="bankPrevBtn" title="Refresh the preview">&#8635;</button>
-        <button class="btn-ghost iconbtn" id="bankPrevPop" title="Open the preview in a new tab">&#10696;</button>
-        <button class="btn-ghost iconbtn" id="bankPrevFull" title="Full screen preview">&#9974;</button>
-      </div>
-      <div class="prev-hold"><iframe id="bankPrev" title="Task preview"></iframe></div>
-    </section>
-  </div>
-</section>
 
 <div class="modal-back no-print" id="mBack" hidden>
   <div class="modal wide" id="mBox"></div>
@@ -675,6 +593,19 @@ const BLANK = {
   pixels:   () => ({ type:"pixels", title:"", task:"", w:8, h:8, depth:1 }),
   boardgame:() => ({ type:"boardgame", title:"", task:"", squares:36,
                      questions:[{ q:"", options:["True","False"], answers:[0], hint:"", why:"" }] }),
+  hangman:  () => ({ type:"hangman", title:"", task:"Guess the key word one letter at a time.",
+                     words:[{ word:"", clue:"" }] }),
+  wordsearch: () => ({ type:"wordsearch", title:"", task:"Find every key word in the grid. Drag from the first letter to the last, or click both ends.",
+                     words:[], backwards:false }),
+  crossword: () => ({ type:"crossword", title:"", task:"", entries:[{ word:"", clue:"" }, { word:"", clue:"" }] }),
+  trace:    () => ({ type:"trace", title:"", task:"Complete the trace table for this program.",
+                     code:"total = 0\nfor i in range(3):\n    total = total + i\nprint(total)",
+                     columnsText:"Line, i, total, Output",
+                     rowsText:"[1] | | 0 |\n[2] | 0 | |\n[3] | | 0 |\n[2] | 1 | |\n[3] | | 1 |\n[2] | 2 | |\n[3] | | 3 |\n[4] | | | 3" }),
+  logic:    () => ({ type:"logic", title:"", task:"Build a circuit that matches the truth table.",
+                     inputs:2, target:"A AND NOT B", gates:["AND","OR","NOT"], maxGates:6 }),
+  noughts:  () => ({ type:"noughts", title:"", task:"", mode:"choose",
+                     questions:[{ q:"", options:["",""], answers:[0], hint:"", why:"" }] }),
   quest:    () => ({ type:"quest", title:"", task:"", theme:"islands", goal:30,
                      worlds:[{ name:"", questions:[{ q:"", options:["",""], answers:[0], why:"" }] }] }),
   swipe:    () => ({ type:"swipe", title:"", task:"", left:"No", right:"Yes",
@@ -775,9 +706,33 @@ function codeTaskLabel(entry){
 
 const LABEL = { text:"Paragraph", picture:"Image", pastelink:"Paste a link", ide:"Python task", question:"Written answer", quiz:"Quiz", image:"Screenshot",
                 embed:"Video", video:"Video file", link:"Link to a site", mc:"Multiple choice", blanks:"Fill the gaps", order:"Put in order",
-                short:"Short answer", page:"Page", extension:"Extension tasks", group:"Group", choice:"Choice", frame:"Embedded page", pdfview:"PDF", binary:"Binary conversion", binadd:"Binary addition", notes:"Notes", helper:"Photoshop help", mindmap:"Mind map", revise:"Revision", board:"Whiteboard", storyboard:"Storyboard", poster:"Poster", pixels:"Pixel studio", boardgame:"Board game", swipe:"Swipe", quest:"Quest", boss:"Boss battle", label:"Label a picture", keywords:"Keyword definitions", code:"Coding task", web:"Web page", scratch:"Block coding",
+                short:"Short answer", page:"Page", extension:"Extension tasks", group:"Group", choice:"Choice", frame:"Embedded page", pdfview:"PDF", binary:"Binary conversion", binadd:"Binary addition", notes:"Notes", helper:"Help and shortcuts", mindmap:"Mind map", revise:"Revision", board:"Whiteboard", storyboard:"Storyboard", poster:"Poster", pixels:"Pixel studio", boardgame:"Board game", swipe:"Swipe", hangman:"Hangman", noughts:"Noughts and crosses", wordsearch:"Word search", crossword:"Crossword", trace:"Trace table", logic:"Logic gates", quest:"Quest", boss:"Boss battle", label:"Label a picture", keywords:"Keyword definitions", code:"Coding task", web:"Web page", scratch:"Block coding",
                 password:"Password checker", caesar:"Caesar cipher", exam:"Exam question",
                 table:"Table", hotspot:"Click the right spot", pick:"Pick one" };
+
+/* A trace table is typed as text in the builder: columns split by commas,
+   one row a line, cells split by |, and a cell in [brackets] shown to the
+   class already filled in. The saved lesson holds the table itself, and
+   tableToText() turns it back into the same text when it is reopened. */
+function traceLines(text){ return String(text || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean); }
+function traceFromText(b){
+  if (b.rowsText === undefined && Array.isArray(b.rows)) return { columns: b.columns || [], rows: b.rows };
+  const columns = String(b.columnsText || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8);
+  const rows = traceLines(b.rowsText).slice(0, 40).map(line => {
+    const parts = line.split("|").map(x => x.trim());
+    return columns.map((c, i) => {
+      const raw = parts[i] || "";
+      const m = raw.match(/^\[(.*)\]$/);
+      return m ? { a: m[1].trim(), given: true } : { a: raw };
+    });
+  });
+  return { columns, rows };
+}
+function traceToText(b){
+  if (b.rowsText !== undefined) return;
+  b.columnsText = (b.columns || []).join(", ");
+  b.rowsText = (b.rows || []).map(r => r.map(c => c.given ? "[" + (c.a || "") + "]" : (c.a || "")).join(" | ")).join("\n");
+}
 
 /* The lesson page hashes what a student types and compares it with this, so
    the answer is never sitting in the lesson file for anyone to read. Same
@@ -815,30 +770,27 @@ function joinWords(list){
    or with the lesson you asked to edit. Instead, the tab warns before it is
    closed with work that has not been saved to the site. */
 let dirty = false;
-/* Typing in an editor. On the lesson side it only has to mark the tab as
-   holding unsaved work; on the task bank it starts that task's own save,
-   since the bank is not part of the lesson and Save to the site would not
-   write it. */
+/* Typing in an editor marks the tab as holding unsaved work. */
 function saveDraft(){
-  /* Only when there is a bank task open to save. Switching what kind of
-     work a lesson is calls this too, and with the bank on screen and
-     nothing being edited that put "Saving..." up over an empty pane. */
-  if (bankOpen && bankTask && bankTask.block){ bankTouch(); return; }
   dirty = true;
   builderChanged();                    // undo, the draft and the save status
 }
 function loadDraft(){ /* deliberately empty, see the note above */ }
 try{
   window.addEventListener("beforeunload", (e) => {
-    /* A task typed into the bank in the last couple of seconds has not
-       reached its save yet, and it is not part of the lesson, so `dirty`
-       says nothing about it. */
-    if (!dirty && !bankDirtyAt) return;
+    if (!dirty) return;
     e.preventDefault();
     e.returnValue = "";        // browsers show their own wording
     return "";
   });
 }catch(e){}
+/* Asked by the console when the builder is open inside it (onepage-teacher.js):
+   what is open, and whether closing it would lose anything. Compared with
+   the lesson as it was opened, the way the words beside Save are, because
+   dirty is also set by a lesson being tidied as it opens. For the first
+   second there is nothing to compare with yet (builderRendered), and going
+   straight back then asked about changes nobody had made. */
+window.teacherPageState = () => ({ unsaved: savedJson !== null && lessonJson() !== savedJson, id: lesson.savedAs || "", name: lesson.title || "New lesson" });
 /* clear any draft left by an older version */
 try{ localStorage.removeItem("hub_builder"); }catch(e){}
 /* Older drafts kept tasks loose at the top level, and quizzes had a single
@@ -979,7 +931,7 @@ function fitsQuestions(b){
 /* Drafts written by the older builder had one question per quiz. */
 function migrate(arr){
   (arr || []).forEach(b => {
-      if ((b.type === "quiz" || b.type === "boss" || b.type === "boardgame") && b.questions){
+      if ((b.type === "quiz" || b.type === "boss" || b.type === "boardgame" || b.type === "noughts") && b.questions){
       b.questions.forEach(q => { if (!q.answers) q.answers = [q.answer === undefined ? 0 : q.answer]; });
     }
     if (b.type === "text" && b.body !== undefined && b.html === undefined){
@@ -1027,6 +979,19 @@ function optionHtml(x){
 function hotspotShape(b){ return b && b.shape === "rect" ? "rect" : "circle"; }
 /* the picture's height over its width, 1 until the picture has been seen */
 function hotspotRatio(b){ return Number(b && b.ratio) > 0 ? Number(b.ratio) : 1; }
+/* Step by step instructions beside a coding task (steps.js). Steps with
+   nothing in them are dropped, and nothing is written at all when none are
+   left, so a task with no steps saves exactly as it always did. */
+function compileSteps(list){
+  if (!Array.isArray(list)) return null;
+  const out = list.map(st => {
+    const one = { text: String(st && st.text || "").trim() };
+    if (String(st && st.code || "").trim()) one.code = String(st.code).replace(/\s+$/, "");
+    if (String(st && st.tip || "").trim()) one.tip = String(st.tip).trim();
+    return one;
+  }).filter(st => st.text || st.code);
+  return out.length ? out : null;
+}
 function keepArrays(o){
   Object.keys(o).forEach(k => {
     const v = o[k];
@@ -1358,6 +1323,8 @@ function compileOne(b, id, target){
          code box is when there is no starter to size it from, and saving the
          lesson again must not quietly put it back to the small default. */
       if (Number(b.height) > 0) blk.height = Number(b.height);
+      const ideSteps = compileSteps(b.steps);
+      if (ideSteps) blk.steps = ideSteps;
       push(blk);
     }
     else if (b.type === "question")
@@ -1435,6 +1402,8 @@ function compileOne(b, id, target){
       if (blk.checks && b.checksHidden === true) blk.checksHidden = true;      // kept off the page, still marked
       if (blk.checks && b.checksLive === false) blk.checksLive = false;
       blk.required = false;
+      const scratchSteps = compileSteps(b.steps);
+      if (scratchSteps) blk.steps = scratchSteps;
       push(blk);
     }
     else if (b.type === "code"){ /* not chosen yet, nothing to build */ }
@@ -1453,7 +1422,10 @@ function compileOne(b, id, target){
       push(keepArrays({ type:"notes", id, title: b.title || "", task: b.task || "",
         starter: b.starter || "" }));
     else if (b.type === "helper")
-      push(keepArrays({ type:"helper", id, title: b.title || "", task: b.task || "", topic: "photoshop",
+      push(keepArrays({ type:"helper", id, title: b.title || "", task: b.task || "",
+             topic: b.topic === "blender" ? "blender" : "photoshop",
+             /* the helper chat is on unless turned off, and Blender has none */
+             bot: (b.topic !== "blender" && b.bot === false) ? false : undefined,
              floating: b.floating === true ? true : undefined }));
     else if (b.type === "mindmap")
       push(keepArrays({ type:"mindmap", id, title: b.title || "", task: b.task || "",
@@ -1519,6 +1491,39 @@ function compileOne(b, id, target){
           return { q: q.q || "", options: opts.filter(x => x !== ""),
                    answers: answers.length ? answers : [0], hint: q.hint || "", why: q.why || "" };
         }).filter(q => q.q && q.options.length > 1) });
+    else if (b.type === "noughts")
+      push({ type:"noughts", id, title: b.title || "", task: b.task || "",
+        mode: b.mode === "computer" || b.mode === "partner" ? b.mode : "choose",
+        /* the same shape as a quiz's questions, because the editor is the quiz's */
+        questions: (b.questions || []).map(q => {
+          const opts = (q.options || []);
+          const answers = (q.answers !== undefined ? q.answers : [q.answer || 0])
+            .map(Number).filter(x => !isNaN(x) && x >= 0 && x < opts.length);
+          return { q: q.q || "", options: opts.filter(x => x !== ""),
+                   answers: answers.length ? answers : [0], hint: q.hint || "", why: q.why || "" };
+        }).filter(q => q.q && q.options.length > 1) });
+    else if (b.type === "wordsearch")
+      push({ type:"wordsearch", id, title: b.title || "", task: b.task || "",
+        words: traceLines(b.wordsText !== undefined ? b.wordsText : (b.words || []).join("\n")).map(w => w.slice(0, 20)).slice(0, 20),
+        backwards: b.backwards === true ? true : undefined });
+    else if (b.type === "crossword")
+      push({ type:"crossword", id, title: b.title || "", task: b.task || "",
+        entries: (b.entries || []).map(x => ({ word: String(x.word || "").trim().slice(0, 30), clue: String(x.clue || "").trim() }))
+                                  .filter(x => /[a-z].*[a-z]/i.test(x.word)).slice(0, 24) });
+    else if (b.type === "trace"){
+      const t = traceFromText(b);
+      push({ type:"trace", id, title: b.title || "", task: b.task || "", code: b.code || "",
+             columns: t.columns, rows: t.rows });
+    }
+    else if (b.type === "logic")
+      push({ type:"logic", id, title: b.title || "", task: b.task || "",
+        inputs: b.inputs === 3 ? 3 : 2, target: String(b.target || "").trim(),
+        gates: (Array.isArray(b.gates) && b.gates.length ? b.gates : ["AND","OR","NOT"]),
+        maxGates: Math.max(1, Math.min(12, parseInt(b.maxGates, 10) || 6)) });
+    else if (b.type === "hangman")
+      push({ type:"hangman", id, title: b.title || "", task: b.task || "",
+        words: (b.words || []).map(x => ({ word: String(x.word || "").trim().slice(0, 40), clue: String(x.clue || "").trim() }))
+                              .filter(x => /[a-z]/i.test(x.word)) });
     else if (b.type === "quest")
       push({ type:"quest", id, title: b.title || "", task: b.task || "",
         theme: ["islands","space","city","snow"].includes(b.theme) ? b.theme : "islands",
@@ -1859,10 +1864,6 @@ function previewStepOf(at){
    how the column crept back to being forty screens of editors, and the pages
    themselves fold instead. */
 function isShut(b){
-  /* The task builder has one task on screen, so that one is always open.
-     A page of tasks has tasks inside it, and those fold the way they do
-     anywhere else; viewAll belongs to the lesson and says nothing here. */
-  if (bankRoot) return b !== bankRoot && b.folded === true;
   if (b.type === "page") return viewAll && b.collapsed === true;
   return viewAll || b.folded === true;
 }
@@ -1982,7 +1983,7 @@ function wireDropList(box, arr){
     return at < 0 ? -1 : at;
   };
   box.addEventListener("dragover", (e) => {
-    if (!dragFrom && !newTask && !newBank) return;
+    if (!dragFrom && !newTask) return;
     const list = arr();
     if (!canDropOn(list)) return;
     e.preventDefault(); e.stopPropagation();
@@ -2016,10 +2017,6 @@ function firstPageOpen(){
    new card is scrolled to instead. */
 let scrollToBlock = null;
 function render(){
-  /* Every editor calls render() when a button on it is pressed. On the task
-     bank that has to redraw the bank: rebuilding the lesson list instead
-     would throw away the card being typed into and leave the pane blank. */
-  if (bankOpen){ renderBank(); return; }
   const list = $("list");
   const keepList = list ? list.scrollTop : 0;
   const keepPage = window.scrollY;
@@ -2141,19 +2138,15 @@ function renderNow(){
     first.addEventListener("click", () => openTaskPicker(null));
     empty.appendChild(first);
     empty.addEventListener("dragover", (e) => {
-      if (!newTask && !newBank) return;
+      if (!newTask) return;
       e.preventDefault(); empty.classList.add("over");
     });
     empty.addEventListener("dragleave", () => empty.classList.remove("over"));
     empty.addEventListener("drop", (e) => {
       e.preventDefault(); empty.classList.remove("over");
-      const group = (newBank && newBank.kind === "group") ? newBank : null;
-      const bank = newBank, kind = newTask;
-      newTask = null; newBank = null;
-      /* No page yet, so there is nowhere to put these but a new one, and
-         bankGroupAdd makes it the same way clicking any other task does. */
-      if (group){ bankGroupAdd(group, null, -1); return; }
-      addBlock(bank ? bankCopy(bank) : (kind ? newBlock(kind) : null));
+      const kind = newTask;
+      newTask = null;
+      addBlock(kind ? newBlock(kind) : null);
     });
     list.appendChild(empty);
     saveDraft();
@@ -2217,7 +2210,7 @@ function pageStrip(){
     chip.addEventListener("click", () => { viewAll = false; tellPreview(p); render(); });
     chip.draggable = true;
     chip.addEventListener("dragstart", (e) => {
-      pageDrag = p; newTask = null; newBank = null; dragFrom = null;
+      pageDrag = p; newTask = null; dragFrom = null;
       chip.classList.add("dragging");
       if (e.dataTransfer){ e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain","page"); }
     });
@@ -2342,7 +2335,6 @@ function movePagePicker(b, arr){
   });
 }
 let newTask = null;          // a task being dragged in from the palette
-let newBank = null;          // a task being dragged in from the task bank
 
 /* pages only live at the top; everything else only lives on a page */
 /* the list of tasks currently on screen */
@@ -2367,11 +2359,9 @@ function holdsList(b, arr){
   return false;
 }
 function canDropOn(arr){
-  /* Three things can be dropped: a kind off the palette, a task out of the
-     bank, and a task already in the lesson being moved. What a bank task
-     may land on depends on what it is, the same as anything else. */
-  const kind = newTask || (newBank && newBank.block && newBank.block.type)
-                       || (dragFrom && dragFrom.type);
+  /* Two things can be dropped: a kind off the palette, and a task already
+     in the lesson being moved. */
+  const kind = newTask || (dragFrom && dragFrom.type);
   if (!kind) return false;
   if (dragFrom && holdsList(dragFrom.arr[dragFrom.i], arr)) return false;
   /* a page only makes sense at the top of a lesson */
@@ -2388,8 +2378,7 @@ function canDropOn(arr){
   /* The questions page is marked, so it takes what the question palette
      offers and nothing else. With every page on screen a written answer
      could otherwise be dragged off a start page onto it, or a lesson task
-     off the palette, and sit there counting for nothing. A bank task is
-     let through: bankInsert already turns away the one kind it must. */
+     off the palette, and sit there counting for nothing. */
   if (isQuestionsList(arr)){
     if (newTask) return questionKinds().has(newTask);
     if (dragFrom) return fitsQuestions(dragFrom.arr[dragFrom.i]);
@@ -2401,18 +2390,9 @@ function dropInto(arr, at){
   /* Refusing must leave the drag alone: another list may still be about to
      accept it, and clearing here would take the task away from it. */
   if (!canDropOn(arr)) return;
-  if (newTask || newBank){
-    /* A group is not one block to splice in here. It is several tasks, and
-       a group of groups may be several pages' worth, so it takes itself
-       where it is going rather than handing back something to insert. */
-    if (newBank && newBank.kind === "group"){
-      const group = newBank;
-      newTask = null; newBank = null;
-      bankGroupAdd(group, arr, at);
-      return;
-    }
-    const made = newBank ? bankCopy(newBank) : newBlock(newTask);
-    newTask = null; newBank = null;
+  if (newTask){
+    const made = newBlock(newTask);
+    newTask = null;
     if (!made) return;
     arr.splice(at < 0 ? arr.length : at, 0, made);
     if (made.type === "page"){ viewAll = false; tellPreview(made); }
@@ -2763,7 +2743,7 @@ function card(b, i, arr){
       paintPaletteChoice();     // an assessment's palette follows the page picked
     });
   }
-  if (b !== bankRoot){
+  {
     const grip = el("span","bgrip","\u2630"); grip.title = "Drag to move";
     grip.addEventListener("mousedown", () => { c.draggable = true; });
     grip.addEventListener("mouseup", () => { c.draggable = false; });
@@ -2777,7 +2757,7 @@ function card(b, i, arr){
      Which things fold depends on the view, and it is never both at once.
      Editing one page, the page is the workbench and its tasks fold; looking at
      all of them, the tasks are already shut and the pages fold instead. */
-  const canFold = (b === bankRoot) ? false : (b.type === "page" ? viewAll : !viewAll);
+  const canFold = b.type === "page" ? viewAll : !viewAll;
   if (canFold){
     const fold = el("button","btn-ghost bmini foldbtn", shut ? "▸" : "▾");
     fold.title = b.type === "page"
@@ -2791,9 +2771,7 @@ function card(b, i, arr){
     });
     head.appendChild(fold);
   }
-  /* Numbered by where it sits in a lesson. A bank task sits nowhere, so it
-     says what it is and nothing else. */
-  const btype = el("b","btype", (b === bankRoot) ? (LABEL[b.type] || b.type) : headLabel(b, i));
+  const btype = el("b","btype", headLabel(b, i));
   head.appendChild(btype);
   /* Shut, the line has to say enough to pick the task out by, so it carries
      the first thing the task itself says and not only what kind it is. */
@@ -2822,10 +2800,7 @@ function card(b, i, arr){
   }
   const paintHead = () => { btype.textContent = headLabel(b, i); };
   const tools = el("span","btools");
-  /* A page in the task builder is a shape to fill in, not a page of a
-     lesson: there is nothing for it to be locked against and no class to
-     release it to. Those buttons appear when it is put into a lesson. */
-  if (b.type === "page" && b !== bankRoot) pageLockTools(b, tools);
+  if (b.type === "page") pageLockTools(b, tools);
   /* Dragging a task onto another page needs both pages on screen, which only
      the All pages view has. Everywhere else this is the way across. */
   const onAPage = b.type !== "page"
@@ -2847,7 +2822,7 @@ function card(b, i, arr){
      the levels below mean nothing there, so its eye is on every task and
      asks only whether the next task waits for this one. Extension tasks
      already sit apart from the rest, so they have none. */
-  if (lesson.cover && onAPage && b !== bankRoot && b.type !== "extension"){
+  if (lesson.cover && onAPage && b.type !== "extension"){
     const waits = b.coverHold !== false;
     const gb = el("button","btn-ghost bmini gatebtn" + (waits ? " on" : ""));
     gb.type = "button";
@@ -2858,7 +2833,7 @@ function card(b, i, arr){
     gb.addEventListener("click", (e) => { e.stopPropagation(); askCoverHold(b, arr); });
     tools.appendChild(gb);
   }
-  else if (onAPage && b !== bankRoot && GATE_TYPES.includes(b.type)
+  else if (onAPage && GATE_TYPES.includes(b.type)
       && !(lesson.assessment && !lesson.practical)){
     const level = gateLevel(b);
     const gb = el("button","btn-ghost bmini gatebtn" + (level === "none" ? "" : " on"));
@@ -2871,10 +2846,7 @@ function card(b, i, arr){
     gb.addEventListener("click", (e) => { e.stopPropagation(); askGate(b); });
     tools.appendChild(gb);
   }
-  /* Moving, copying and deleting are about a task's place in a lesson. The
-     bank has one task on screen and its own bin beside it in the list. */
-  const acts = (b === bankRoot) ? [] :
-               [["\u2191","Move up", () => move(arr, i, -1)],
+  const acts = [["\u2191","Move up", () => move(arr, i, -1)],
                 ["\u2193","Move down", () => move(arr, i, 1)],
                   ["duplicate","Duplicate: add a copy just below", () => {
                     const copy = JSON.parse(JSON.stringify(b));
@@ -2905,17 +2877,14 @@ function card(b, i, arr){
   head.appendChild(tools);
   c.appendChild(head);
 
-  /* Dragging is how a task is moved about a lesson. There is nowhere to move
-     one to in the bank, so none of it is wired up there. */
-  const draggable = b !== bankRoot;
-  if (draggable) c.addEventListener("dragstart", (e) => {
+  c.addEventListener("dragstart", (e) => {
     e.stopPropagation();                     // a task inside a page is not the page
     dragFrom = { arr: arr, i: i, type: b.type };
-    newTask = null; newBank = null;
+    newTask = null;
     c.classList.add("dragging");
     if (e.dataTransfer){ e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "task"); }
   });
-  if (draggable){
+  {
     /* A card is something to drag, not somewhere to drop. The box it sits in
        takes the drop and says with a line which gap it is going into. Each
        card taking its own put the thing above itself with nothing on screen
@@ -4556,10 +4525,8 @@ function addBlock(made){
 }
 function showTitle(){
   const t = (lesson.title || "").trim();
-  /* A tab that has just become a version still shows the title it was made
-     from, so the version's name goes up here too. */
-  const v = lesson.versionOf ? " \u2022 " + (lesson.versionName || "Version") : "";
-  $("titleShow").textContent = t ? " \u2022 " + t + v : v;
+  $("titleShow").textContent = t ? " \u2022 " + t : "";
+  paintVerChip();
   $("optionsBtn").textContent = t ? "Options" : "Set a title";
 }
 /* Everything that belongs to the lesson rather than to a page: what it is
@@ -4885,6 +4852,46 @@ function versionField(){
   w.appendChild(el("p","bhelp","This is the original. It is the one that goes out unless somebody picks another version."));
   return w;
 }
+
+/* The version drop-down beside the title. Choosing another opens it in
+   this tab, the same as Edit on its card would; making one copies what is
+   on the screen now, exactly as Make another version always has. */
+function verFamily(){
+  const root = lesson.versionOf || lesson.savedAs;
+  const all = (cat && cat.lessons) || [];
+  const fam = all.filter(l => (l.lesson_id || l.id) === root)
+    .concat(all.filter(l => (l.version_of || "") === root));
+  /* A version just made in this tab is not in the catalogue yet. */
+  if (lesson.savedAs && !fam.some(l => (l.lesson_id || l.id) === lesson.savedAs))
+    fam.push({ lesson_id: lesson.savedAs, version_of: lesson.versionOf, version_name: lesson.versionName });
+  return fam;
+}
+function paintVerChip(){
+  const b = $("verChip"); if (!b) return;
+  b.hidden = !lesson.savedAs;
+  b.innerHTML = "";
+  b.appendChild(document.createTextNode("Version "));
+  b.appendChild(el("b","", lesson.versionOf ? (lesson.versionName || "Version") : "Original"));
+  b.appendChild(el("span","caret"));
+}
+on("verChip", "click", (e) => {
+  const fam = verFamily();
+  window.versionMenu.open(e, {
+    title: "Version",
+    current: lesson.savedAs,
+    family: fam.map(l => ({ id: l.lesson_id || l.id,
+      name: l.version_of ? (l.version_name || "Version") : "Original",
+      sub: l.version_of ? (l.version_code || "") : "The lesson as it was written" })),
+    taken: fam.filter(l => l.version_of).map(l => String(l.version_name || "").trim().toLowerCase()),
+    onPick: (id) => { location.href = "author.html?edit=" + encodeURIComponent(id); },
+    onCreate: async (name, note) => {
+      await makeVersion(name, note, lastTeacher());
+      if (cat && cat.lessons) cat.lessons.push({ lesson_id: lesson.savedAs, title: lesson.title,
+        version_of: lesson.versionOf, version_name: lesson.versionName });
+      showTitle();
+    }
+  });
+});
 
 /* Everything that turns this tab into a new version of the lesson it is
    holding: pointed at the right lesson, given an id of its own, and saved.
@@ -5326,11 +5333,6 @@ function specPoints(strandId){
   return (cat.points || []).filter(p => p.parent === strandId);
 }
 /* "1.1.1 Architecture of the CPU", for a list. */
-function specLabel(id){
-  const p = specPointOf(id);
-  if (!p) return "";
-  return p.code + " " + p.title;
-}
 /* Which strand of the specification this lesson sits under. The point it is
    filed against says so, and where nothing is filed yet the unit already
    written is the only clue: a GCSE lesson saved before this picker existed
@@ -5466,1703 +5468,20 @@ function paintPickers(){
   paintSpecUI();
 }
 
-/* The task bank and the exam questions appear and disappear with the year
+/* The exam question and the group appear and disappear with the year
    group, which is chosen here and can be changed at any point. A new lesson
    has no year group at all until one is picked, so this runs on every change
    rather than once at start-up. */
 function paintSpecUI(){
   const on = !!specLevel();
-  const tab = $("tabBank");
-  if (tab) tab.hidden = !on;
-  ["palSpec", "palSpecAssess", "palGroupBtn"].forEach(id => { const e = $(id); if (e) e.hidden = !on; });
-  /* Moving to a KS3 year group with the task builder open would leave a
-     teacher on a screen with no way back to their lesson. */
-  if (!on && bankOpen) showBank(false);
-  paintPointPalette();
+  ["palSpec", "palGroupBtn"].forEach(id => { const e = $(id); if (e) e.hidden = !on; });
   if (typeof paintBuildBar === "function") paintBuildBar();
 }
-
-/* ---------------- the left column, for a lesson on one point ----------
-   A lesson started from a point of the specification is built out of the
-   tasks written for it, so those come first and nothing else is in the
-   way. Behind them, in order of how often they are wanted:
-
-     All tasks          the rest of the bank, with a funnel to narrow it
-     Add a custom task  the standard task types, for the odd thing the
-                        bank has no task for
-
-   The whole task comes down with each list, not just its name: one
-   dragged onto a page has to be ready when it lands, and fetching it at
-   that moment is a round trip in the middle of a drag. */
-let pointTasks = [];
-let pointTasksFor = null;          // which point the list in hand belongs to
-let showEverything = false;        // "Add a custom task" has been pressed
-let palAll = false;                // "All tasks" has been pressed
-let palAllTasks = [];
-let palAllFor = null;              // the filter the list in hand was fetched for
-let palAllCapped = false;
-let palFind = { component:0, strand:"", point:"" };
-
-/* The filter menu, on both screens.
-
-   menus.js decides whether a menu has room below or above and turns it into
-   a pop-up when nothing fits, but it measures height: a menu hanging off a
-   button in a 190px column has room below it and still runs off the left of
-   the screen, because .menu is anchored by its right edge. So it is opened,
-   measured where it actually landed, and anchored the other way round if it
-   went off. Measured rather than assumed: which way it needs to go depends
-   on the column, the pane width and which of the two screens it is on. */
-function openFilterMenu(btn, menu){
-  menu.classList.remove("anchor-left");
-  if (window.placeMenu) window.placeMenu(btn, menu);
-  menu.hidden = false;
-  const box = menu.getBoundingClientRect();
-  if (box.left < 8) menu.classList.add("anchor-left");
-}
-
-/* One task in the column: draggable onto a page, or click to add it. Both
-   lists draw with this, so there is one of them to keep working. */
-function bankTaskButton(t){
-  const btn = el("button","pal pal-bank" + (t.kind === "group" ? " pal-group" : ""));
-  btn.appendChild(el("b","", t.title || (t.kind === "group" ? "Untitled group" : "Untitled task")));
-  /* A group says how many tasks come with it, because that is the thing a
-     teacher is deciding about when they drag one onto a page. */
-  const inside = t.kind === "group" ? bankGroupSize(t, bankKnown()) : 0;
-  const meta = [t.kind === "group" ? "Group" : (LABEL[t.kind] || t.kind),
-                t.kind === "group" ? inside + " task" + (inside === 1 ? "" : "s") : "",
-                specLabel(t.point),
-                t.marks ? t.marks + (t.marks === 1 ? " mark" : " marks") : ""].filter(Boolean);
-  btn.appendChild(el("span","", meta.join("  ·  ")));
-  btn.draggable = true;
-  btn.addEventListener("dragstart", (e) => {
-    newBank = t; newTask = null; dragFrom = null;
-    btn.classList.add("dragging");
-    if (e.dataTransfer){ e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", t.id); }
-  });
-  btn.addEventListener("dragend", () => { btn.classList.remove("dragging"); newBank = null; });
-  btn.addEventListener("click", () => {
-    if (t.kind === "group"){ bankGroupAdd(t, null, -1); return; }
-    const made = bankCopy(t);
-    if (made) addBlock(made);
-  });
-  return btn;
-}
-
-/* How many tasks a group holds, counting the ones in the groups inside it. */
-function bankGroupSize(t, all, seen){
-  seen = seen || new Set();
-  if (seen.has(t.id)) return 0;
-  seen.add(t.id);
-  let n = 0;
-  all.filter(x => (x.group_id || "") === t.id).forEach(x => {
-    n += (x.kind === "group") ? bankGroupSize(x, all, seen) : 1;
-  });
-  return n;
-}
-/* What the palette lists: the groups, and then the tasks that are not in one
-   of them. A task inside a group comes with the group, so listing it again on
-   its own would offer the same question twice. A task whose group is not in
-   this list, because the list is one point's worth and the group is filed
-   under another, is still offered on its own rather than lost. */
-function bankTopLevel(rows){
-  const have = new Set((rows || []).map(t => t.id));
-  return (rows || []).filter(t => !(t.group_id && have.has(t.group_id)));
-}
-function paintPointPalette(){
-  const list = $("palPointList");
-  if (!list) return;
-  const point = lesson.point || "";
-  const wanted = !!point && !!specLevel() && !lesson.assessment;
-  $("palPoint").hidden = !wanted;
-  $("palMoreBtn").hidden = !wanted;
-  /* New page stands on its own above everything, so the palette's own copy
-     inside the standard list is taken out to leave one of it. */
-  $("palNewPage").hidden = !wanted;
-  const inList = $("palStandard").querySelector('.pal[data-add="page"]');
-  if (inList) inList.hidden = wanted;
-  const more = $("palMoreBtn");
-  more.classList.toggle("on", showEverything);
-  more.setAttribute("aria-pressed", showEverything ? "true" : "false");
-  /* Without a point there is nothing to narrow the column down to, so it is
-     the full palette exactly as it has always been. */
-  $("palStandard").hidden = wanted && !showEverything;
-  if (!wanted) return;
-  const p = specPointOf(point);
-  $("palPointName").textContent = p ? p.code + " " + p.title : "This lesson";
-  list.innerHTML = "";
-  if (pointTasksFor !== point){
-    $("palPointNote").textContent = "Loading…";
-    loadPointTasks(point);
-    return;
-  }
-  $("palPointNote").textContent = pointTasks.length
-    ? "Drag one onto the page, or click it."
-    : "No tasks written for this part yet.";
-  if (!pointTasks.length){
-    const make = el("button","btn-ghost bmini2","Write one in the Task builder");
-    make.addEventListener("click", () => showBank(true));
-    list.appendChild(make);
-  }
-  bankTopLevel(pointTasks).forEach(t => list.appendChild(bankTaskButton(t)));
-  paintAllPalette();
-}
-
-/* Everything else in the bank. Off by default: the point's own tasks are
-   what this lesson is being built from, and a column of every question the
-   department has ever written is not a shortlist. */
-function paintAllPalette(){
-  const btn = $("palAllBtn");
-  if (!btn) return;
-  btn.classList.toggle("on", palAll);
-  btn.setAttribute("aria-pressed", palAll ? "true" : "false");
-  $("palFilterWrap").hidden = !palAll;
-  if (!palAll) $("palFilterMenu").hidden = true;
-  const box = $("palAllList");
-  box.hidden = !palAll;
-  if (!palAll) return;
-  paintPalFilter();
-  const key = palFind.component + "|" + palFind.strand + "|" + palFind.point;
-  box.innerHTML = "";
-  if (palAllFor !== key){
-    box.appendChild(el("p","bhelp","Loading…"));
-    loadAllTasks(key);
-    return;
-  }
-  /* The ones already offered above are not offered again, and neither is
-     anything sitting inside a group that is offered here: it comes with the
-     group. */
-  const shown = bankTopLevel(palAllTasks).filter(t => !pointTasks.some(p => p.id === t.id));
-  if (!shown.length){
-    box.appendChild(el("p","bhelp", palAllTasks.length
-      ? "Nothing here beyond the tasks above."
-      : "No tasks match that."));
-    return;
-  }
-  if (palAllCapped)
-    box.appendChild(el("p","bhelp warn","The first 150. Narrow it down with the funnel."));
-  shown.forEach(t => box.appendChild(bankTaskButton(t)));
-}
-function paintPalFilter(){
-  const level = specLevel();
-  const fill = (sel, first, options, value) => {
-    sel.innerHTML = "";
-    const none = document.createElement("option");
-    none.value = ""; none.textContent = first;
-    sel.appendChild(none);
-    options.forEach(o => {
-      const opt = document.createElement("option");
-      opt.value = String(o[0]); opt.textContent = o[1];
-      if (String(value) === String(o[0])) opt.selected = true;
-      sel.appendChild(opt);
-    });
-  };
-  fill($("palComponent"), "Every component",
-       specComponents(level).map(n => [n, "Component " + n]), palFind.component || "");
-  fill($("palStrand"), "Every part",
-       specStrands(level, palFind.component).map(s => [s.id, s.code + " " + s.title]), palFind.strand);
-  const ps = $("palPointSel");
-  fill(ps, palFind.strand ? "Every point in it" : "Pick a part first",
-       specPoints(palFind.strand).map(p => [p.id, p.code + " " + p.title]), palFind.point);
-  ps.disabled = !palFind.strand;
-}
-async function loadAllTasks(key){
-  if (OFFLINE){ palAllTasks = []; palAllFor = key; paintAllPalette(); return; }
-  const API = (window.HUB && window.HUB.API) || "";
-  const qs = new URLSearchParams({ full:"1", level: specLevel() });
-  if (palFind.component) qs.set("component", String(palFind.component));
-  if (palFind.point) qs.set("point", palFind.point);
-  else if (palFind.strand) qs.set("strand", palFind.strand);
-  try{
-    const r = await fetch(API + "/api/teacher/tasks?" + qs.toString(),
-                          { headers: window.teacherAuth.headers(), cache:"no-store" });
-    if (authFailed(r.status, () => loadAllTasks(key))) return;
-    const d = await r.json();
-    palAllTasks = readBankTasks(d.tasks);
-    palAllCapped = (d.tasks || []).length >= 150;
-  }catch(e){ palAllTasks = []; palAllCapped = false; }
-  palAllFor = key;
-  paintAllPalette();
-}
-on("palAllBtn", "click", () => {
-  palAll = !palAll;
-  /* Opened for the first time, it starts where the lesson is rather than
-     at the whole specification: the part this lesson belongs to is the
-     likeliest place the next task is coming from. */
-  if (palAll && palAllFor === null){
-    const p = specPointOf(lesson.point || "");
-    palFind.component = p ? (Number(p.component) || 0) : 0;
-    palFind.strand = p ? (p.parent || p.id) : "";
-    palFind.point = "";
-  }
-  paintAllPalette();
-});
-on("palFilterBtn", "click", (e) => {
-  e.stopPropagation();
-  const m = $("palFilterMenu"), btn = $("palFilterBtn");
-  if (!m.hidden){ m.hidden = true; return; }
-  openFilterMenu(btn, m);
-});
-document.addEventListener("pointerdown", (e) => {
-  const m = $("palFilterMenu"), b = $("palFilterBtn");
-  if (!m || m.hidden) return;
-  if (e.target === b || (b.contains && b.contains(e.target))) return;
-  if (m.contains && m.contains(e.target)) return;
-  m.hidden = true;
-});
-on("palComponent", "change", () => {
-  palFind.component = parseInt($("palComponent").value, 10) || 0;
-  palFind.strand = ""; palFind.point = "";
-  paintAllPalette();
-});
-on("palStrand", "change", () => {
-  palFind.strand = $("palStrand").value;
-  palFind.point = "";
-  paintAllPalette();
-});
-on("palPointSel", "change", () => { palFind.point = $("palPointSel").value; paintAllPalette(); });
-
-/* What comes back from the tasks route, with each task's contents read out
-   of the JSON it travels as. Anything that will not parse is dropped: a
-   button that adds nothing is worse than no button. */
-function readBankTasks(rows){
-  return (rows || []).map(t => {
-    let block = null;
-    try{ block = JSON.parse(t.data || "null"); }catch(e){ block = null; }
-    return { id:t.id, title:t.title, kind:t.kind, marks:t.marks, point:t.point,
-             group_id: t.group_id || "", block: block };
-  }).filter(t => t.block && t.block.type);
-}
-async function loadPointTasks(point){
-  if (OFFLINE || !point){ pointTasks = []; pointTasksFor = point; paintPointPalette(); return; }
-  const API = (window.HUB && window.HUB.API) || "";
-  const p = specPointOf(point);
-  const qs = new URLSearchParams({ full:"1", level: specLevel() });
-  /* A lesson on 1.1.1 wants what was written for 1.1.1 and what was written
-     for the whole of 1.1, because the hub files both under the same part
-     and both are about the thing being taught. */
-  if (p && p.parent) qs.set("strand", p.parent);
-  else qs.set("strand", point);
-  try{
-    const r = await fetch(API + "/api/teacher/tasks?" + qs.toString(),
-                          { headers: window.teacherAuth.headers(), cache:"no-store" });
-    if (authFailed(r.status, () => loadPointTasks(point))) return;
-    pointTasks = readBankTasks((await r.json()).tasks);
-  }catch(e){ pointTasks = []; }
-  pointTasksFor = point;
-  paintPointPalette();
-}
-/* Every task the two palette lists are holding, so a group can find what is
-   inside it without another trip to the server. Both lists come down with
-   each task's contents attached, for exactly this reason. */
-function bankKnown(){
-  const seen = new Map();
-  (pointTasks || []).concat(palAllTasks || []).forEach(t => { if (!seen.has(t.id)) seen.set(t.id, t); });
-  return Array.from(seen.values());
-}
-/* A group, as the one block a lesson holds: the tasks in it, in order, with
-   the groups inside it built the same way.
-
-   A lesson still knows nothing about the bank, so what goes in is a copy,
-   and every part of it keeps the task it was copied from: that is what gives
-   each one the same id in this lesson and in every version of it, which is
-   what the coverage screen adds up. */
-function bankGroupBlock(t, all, seen){
-  seen = seen || new Set();
-  if (seen.has(t.id)) return null;            // a group inside itself, somehow
-  seen.add(t.id);
-  const own = t.block || {};
-  const made = { type:"group", title: own.title || t.title || "", task: own.task || "", blocks: [] };
-  (all || []).filter(x => (x.group_id || "") === t.id).forEach(x => {
-    const kid = (x.kind === "group") ? bankGroupBlock(x, all, seen)
-                                     : (x.block ? JSON.parse(JSON.stringify(x.block)) : null);
-    if (!kid) return;
-    delete kid.folded;
-    kid.fromTask = x.id;
-    made.blocks.push(kid);
-  });
-  return made;
-}
-/* A copy to put in the lesson, remembering which bank task it came from.
-
-   One task, one block. A group is not one block any more: its tasks go
-   into the lesson on their own, which bankGroupAdd does, so every caller
-   asks what kind it is before it gets here. */
-function bankCopy(t){
-  if (!t || t.kind === "group" || !t.block) return null;
-  const made = JSON.parse(JSON.stringify(t.block));
-  delete made.folded;
-  made.fromTask = t.id;
-  return made;
-}
-
-/* ---------- a group of tasks landing in a lesson ----------
-
-   A group keeps several tasks together, so what it means on a page is
-   those tasks: dropping one adds them to the page exactly as though they
-   had been dragged over one at a time, rather than putting one more box
-   around them. A group of groups is more than that, because each group
-   inside it is a piece of work in its own right and may well be a page's
-   worth, so where those go is asked rather than guessed.
-
-   The group block itself is not kept. Every task inside it still carries
-   the fromTask it was copied with, which is what gives it the same id in
-   this lesson as in every other version of it, so nothing the coverage
-   screen adds up changes. A group built by hand in the lesson builder is
-   untouched, and so is every lesson already holding one. */
-
-/* A group taken apart into the runs of tasks it means. A group with no
-   groups in it is one run under its own heading. A group of groups is one
-   run for each group inside it, however deep they go, and loose tasks
-   sitting beside those groups are a run of their own under the outer
-   group's name. */
-function groupRuns(b, inherited){
-  const kids = (b && b.blocks) || [];
-  const name = String((b && b.title) || "").trim() || inherited || "";
-  const said = String((b && b.task) || "").trim();
-  if (!kids.some(k => k && k.type === "group"))
-    return kids.length ? [{ title:name, task:said, blocks: kids.slice() }] : [];
-  const runs = [];
-  let loose = null, named = false;
-  kids.forEach(k => {
-    if (!k) return;
-    if (k.type === "group"){
-      loose = null;                     // what follows a group is not part of what came before it
-      groupRuns(k, name).forEach(r => runs.push(r));
-      return;
-    }
-    if (!loose){
-      /* Only the first of these wears the outer group's name. Tasks either
-         side of a group are two runs, and heading both with the same words
-         would read as the same thing said twice. */
-      loose = { title: named ? "" : name, task: named ? "" : said, blocks: [] };
-      named = true;
-      runs.push(loose);
-    }
-    loose.blocks.push(k);
-  });
-  return runs.filter(r => r.blocks.length);
-}
-/* The heading that stands at the start of a run when the whole group goes
-   on one page. An ordinary paragraph, so the lesson page, the builder and
-   the hand-in all already know what to do with it and a teacher can edit
-   or delete it like anything else. A group with neither a heading nor a
-   subtitle gets nothing: its tasks simply follow one another, which is
-   what they did inside the group. */
-function runHeading(run){
-  if (!run.title && !run.task) return null;
-  return { type:"text", heading: run.title || "", html: run.task || "" };
-}
-/* Where the tasks go when they all land together: the list they were
-   dropped on, or, when the group was clicked rather than dragged, wherever
-   a task clicked in the palette would have gone. A lesson with no pages
-   yet gets one, the same as clicking any other task does. */
-function runList(arr){
-  if (arr) return arr;
-  if (respEditing) return respEditing === "__ext" ? lesson.extensions : lesson.responses[respEditing];
-  let page = targetPage();
-  if (!page){
-    page = BLANK.page();
-    page.title = "New page";
-    lesson.blocks.push(page);
-    openPageRef = page;
-  }
-  return page.blocks;
-}
-/* All of it where it was dropped, each run behind its own heading. */
-function putRunsHere(runs, arr, at){
-  const into = runList(arr);
-  if (!into) return;
-  const made = [];
-  runs.forEach(run => {
-    const head = runHeading(run);
-    if (head) made.push(head);
-    run.blocks.forEach(x => made.push(x));
-  });
-  if (!made.length) return;
-  const where = (at === undefined || at === null || at < 0) ? into.length : at;
-  into.splice.apply(into, [where, 0].concat(made));
-  /* The first of them opens and the rest fold, the same as adding any one
-     task. Eight editors springing open at once is the wall of boxes the
-     builder shows one page at a time to avoid. */
-  openOnly(into, made[0]);
-  viewAll = false;
-  lastAddedAt = -1;
-  scrollToBlock = made[0];
-  render(); schedulePreview();
-}
-/* One page for each run, after the page being worked on. */
-function putRunsOnPages(runs){
-  const pages = runs.map(run => {
-    const p = BLANK.page();
-    p.title = run.title || "Tasks";
-    p.task = run.task || "";
-    p.blocks = run.blocks;
-    p.blocks.forEach(x => { x.folded = true; });
-    return p;
-  });
-  const at = pageIndex();
-  lesson.blocks.splice.apply(lesson.blocks,
-    [(at < 0 ? lesson.blocks.length : at + 1), 0].concat(pages));
-  viewAll = false;
-  tellPreview(pages[0]);            // the first of the new ones is the one to look at
-  scrollToBlock = pages[0];
-  render(); schedulePreview();
-}
-/* Where several groups' worth of tasks should go. Only a teacher can say:
-   one page per group reads as the lesson it was written as, and all of it
-   on one page is the right answer when the groups are short. */
-function askGroupShape(runs, arr, at){
-  const tasks = runs.reduce((n, r) => n + r.blocks.length, 0);
-  openModal(box => {
-    box.appendChild(el("h2","","Do you want to add these tasks..."));
-    box.appendChild(el("p","modal-text",
-      "There are " + runs.length + " groups of tasks in here, " + tasks +
-      " task" + (tasks === 1 ? "" : "s") + " altogether."));
-    const split = el("button","btn-primary modal-cta","On separate pages, one page per group");
-    split.addEventListener("click", () => { closeModal(); putRunsOnPages(runs); });
-    box.appendChild(split);
-    const here = el("button","btn-ghost modal-cta","All on this page");
-    here.addEventListener("click", () => { closeModal(); putRunsHere(runs, arr, at); });
-    box.appendChild(here);
-    const no = el("button","btn-ghost modal-stay","Cancel");
-    no.addEventListener("click", closeModal);
-    box.appendChild(no);
-  });
-}
-/* A group block on its way into the lesson, from wherever it came. */
-function addGroupBlock(block, arr, at){
-  const runs = groupRuns(block);
-  if (!runs.length) return;
-  /* Pages only exist in a lesson, and only the top of a page can be
-     followed by another page. Inside an extension, a choice, a response
-     set or an assessment there is nowhere for a page to go, so there is
-     nothing to ask and it all lands where it was dropped. */
-  const onPage = !arr || lesson.blocks.some(x => x.type === "page" && x.blocks === arr);
-  if (runs.length < 2 || !onPage || respEditing || lesson.assessment){
-    putRunsHere(runs, arr, at);
-    return;
-  }
-  askGroupShape(runs, arr, at);
-}
-/* The same, starting from a row in one of the palette lists. Both lists
-   come down with each task's contents attached, so what is in the group is
-   already in hand and a drag does not stop for a round trip. */
-function bankGroupAdd(t, arr, at){
-  const block = bankGroupBlock(t, bankKnown());
-  if (!block || !block.blocks.length){
-    say("There is nothing in that group yet",
-        "Open it on the Task bank tab and put some tasks in it first.");
-    return;
-  }
-  addGroupBlock(block, arr, at);
-}
-on("palMoreBtn", "click", () => {
-  showEverything = !showEverything;
-  paintPointPalette();
-});
-
-
-/* ====================================================================
-   THE TASK BANK
-
-   A task built once and used in as many lessons as you like. It is a tab
-   on this page rather than a page of its own so that the editors are the
-   same ones: a task in the bank is drawn by card(), exactly as a task in
-   a lesson is, and there is one set of boxes to keep working rather than
-   two that drift apart.
-
-   Adding a bank task to a lesson COPIES it. The lesson still saves as one
-   blob of JSON that the lesson page reads without knowing the bank
-   exists, which is what keeps students, offline mode and the eight
-   serverless functions all as they were. What the copy keeps is fromTask,
-   the id it came from, and that is what gives it a stable id in the
-   compiled lesson.
-   ==================================================================== */
-/* What can be built here. The whiteboard, the screenshot and the label are
-   left out on purpose: they are KS3 tasks and none of them belongs in a
-   bank of GCSE and A Level work. */
-/* A page of tasks is not offered here. A bank task is one task, and a page
-   is the lesson builder's job: it is where the tasks on a page are ordered
-   against the page they sit on. card() can still draw one, so a task saved
-   as a page before this still opens and still works. */
-const BANK_TYPES = [
-  ["exam","Exam question","Worth marks, with a mark scheme"],
-  ["table","Table","They fill in the blank cells"],
-  ["question","Written answer","They type a response"],
-  ["short","Short answer","Matched to the answers you set"],
-  ["mc","Multiple choice","One right answer"],
-  ["quiz","Quiz","Questions with hints"],
-  ["blanks","Fill the gaps","Dropdown answers"],
-  ["order","Put in order","Drag to sort"],
-  ["keywords","Keyword definitions","They write what each word means"],
-  ["code","Coding task","Python, or HTML + CSS + JS"],
-  ["binary","Binary conversion","Binary to denary and back"],
-  ["binadd","Binary addition","Column addition with carries"],
-  ["text","Paragraph","Words, with formatting"],
-  ["picture","Image","Show a picture from a link"],
-  ["embed","Video","Embed a clip"],
-  ["video","Video file","Play an .mp4 on the page"],
-  ["pdfview","PDF","Show a PDF, such as a knowledge organiser"],
-  ["notes","Notes","Their own notes, with formatting"],
-  ["helper","Photoshop help","A help chat they can ask"]
-];
-
-let bankOpen = false;        // the Task bank tab is the one on screen
-let bankRoot = null;         // the one task card() is drawing for the task builder
-let bankList = [];           // the filtered list, without the tasks themselves
-let bankTask = null;         // { id, title, point, component, block } being edited
-let bankDirtyAt = 0;         // when it was last typed in, for the autosave
-let bankSaveTimer = null;
-let bankBusy = false;
-let bankFind = { component:0, strand:"", point:"", search:"" };
-/* Whether the list has been widened to the whole bank. Off means the
-   lesson's own point, which is what a teacher who came in through 1.1.1
-   wants to see; on shows everything and brings out the search box and the
-   filter button to narrow it again. */
-let bankAll = false;
-
-function bankId(){
-  return "k" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-}
-/* The line beside the buttons. `state` is nothing for an ordinary word,
-   true for something that went wrong, and "warn" for work that has not
-   been saved, which is neither of those: nothing is broken, but a teacher
-   about to close the tab needs to see it. */
-function bankSay(words, state){
-  const e = $("bankSaid");
-  if (!e) return;
-  e.textContent = words || "";
-  e.dataset.bad = state === true ? "yes" : "";
-  e.dataset.warn = state === "warn" ? "yes" : "";
-}
-function showBank(on){
-  bankOpen = !!on;
-  /* Everything the lesson side owns goes away together, so there is never
-     half of one view showing behind the other. */
-  const hide = (sel, yes) => document.querySelectorAll(sel).forEach(e => { e.hidden = yes; });
-  hide(".build", bankOpen);
-  /* the row under the bar is empty now its buttons are in the bar */
-  hide(".build-top", true);
-  /* Options, Slides, Save and the menu live in the top bar now, and they
-     are the lesson's, not a bank task's. */
-  hide(".homebar .build-titles, .homebar .build-actions", bankOpen);
-  $("bankView").hidden = !bankOpen;
-  if (bankOpen) $("assessTabs").hidden = true;
-  else setMode(!!lesson.assessment, !!lesson.practical);
-  $("tabBuild").classList.toggle("on", !bankOpen);
-  $("tabBank").classList.toggle("on", bankOpen);
-  document.documentElement.dataset.bank = bankOpen ? "yes" : "";
-  if (bankOpen){
-    /* Opened from a lesson that belongs to a point of the specification,
-       the builder starts on that point. Coming in from the hub through
-       1.1.1 and then having to find 1.1.1 again in three dropdowns is the
-       thing this is meant to save. */
-    const p = specPointOf(lesson.point || "");
-    if (p && bankFind.point !== p.id && !bankTask){
-      bankFind.component = Number(p.component) || 0;
-      bankFind.strand = p.parent || p.id;
-      bankFind.point = p.id;
-    }
-    /* With no point to start from the list is already the whole bank, so
-       there is nothing behind the button and the dropdowns are the only way
-       to find anything. */
-    if (!p) bankAll = true;
-    bankLoad();
-  } else {
-    /* Coming back to the lesson, the column on the left is out of date: a
-       task written and saved while the task builder was open is exactly
-       the task somebody now wants to drag onto the page, and it was not
-       in the list that was fetched before they went. Thrown away and
-       fetched again rather than added to, because tasks can also have
-       been renamed, refiled or deleted over there. */
-    pointTasksFor = null;
-    palAllFor = null;
-    paintPointPalette();
-    /* Both previews are the same lesson page reading the same key, and only
-       one of them is ever on screen. Leaving the task builder therefore has
-       to put the lesson back, or the preview beside the lesson is still
-       showing the last task that was written. */
-    schedulePreview();
-  }
-  if (typeof paintBuildBar === "function") paintBuildBar();
-}
-on("tabBuild", "click", () => { if (bankOpen) bankLeave(() => showBank(false)); });
-on("tabBank", "click", () => { if (!bankOpen) showBank(true); });
-
-/* Is there something written here that Save has not had? */
-function bankUnsaved(){ return !!(bankTask && bankTask.block && bankDirtyAt); }
-/* About to leave the task, or the whole screen, with work that has not
-   been saved. Nothing writes itself now, so this is the one place that
-   stands between a written question and losing it. */
-function bankLeave(then){
-  if (!bankUnsaved()){ then(); return; }
-  openModal(box => {
-    box.appendChild(el("h2","","Save this task first?"));
-    box.appendChild(el("p","modal-text",
-      "“" + (bankTask.title || "This task") + "” has changes that have not been saved. "
-      + "Tasks are only saved when you press Save task."));
-    const save = el("button","btn-primary modal-cta","Save it");
-    save.addEventListener("click", async () => {
-      closeModal();
-      await bankSaveNow(true);
-      then();
-    });
-    const drop = el("button","btn-ghost modal-cta","Leave it unsaved");
-    drop.addEventListener("click", () => {
-      closeModal();
-      bankDirtyAt = 0;
-      then();
-    });
-    const no = el("button","btn-ghost modal-stay","Stay here");
-    no.addEventListener("click", closeModal);
-    box.appendChild(save); box.appendChild(drop); box.appendChild(no);
-  });
-}
-
-/* ---------- the list ---------- */
-async function bankLoad(){
-  const level = specLevel();
-  if (!level){ bankList = []; renderBank(); return; }
-  if (OFFLINE){
-    /* There is no bank without a server: the tasks live in the database.
-       Saying so is better than an empty list that looks like a bank with
-       nothing in it. */
-    bankList = null;
-    renderBank();
-    return;
-  }
-  const API = (window.HUB && window.HUB.API) || "";
-  const qs = new URLSearchParams({ level: level });
-  if (bankFind.component) qs.set("component", String(bankFind.component));
-  if (bankFind.point) qs.set("point", bankFind.point);
-  try{
-    const r = await fetch(API + "/api/teacher/tasks?" + qs.toString(),
-                          { headers: window.teacherAuth.headers(), cache:"no-store" });
-    if (authFailed(r.status, bankLoad)) return;
-    const d = await r.json();
-    bankList = Array.isArray(d.tasks) ? d.tasks : [];
-  }catch(e){ bankList = []; }
-  renderBank();
-}
-
-function bankMatches(t){
-  const words = bankFind.search.trim().toLowerCase();
-  if (!words) return true;
-  return (String(t.title || "") + " " + specLabel(t.point)).toLowerCase().indexOf(words) >= 0;
-}
-/* Everything under a strand, so picking "1.1 Systems architecture" shows the
-   questions filed against the strand itself and against its points. */
-function bankUnderStrand(t){
-  if (!bankFind.strand) return true;
-  if (t.point === bankFind.strand) return true;
-  const p = specPointOf(t.point);
-  return !!(p && p.parent === bankFind.strand);
-}
-
-/* ---------- groups, in the list ----------
-   A group is a row in the tasks table like any other, with kind "group",
-   and the tasks in it name it in group_id. One group inside another is the
-   same column pointing at that one, so the depth costs nothing and there is
-   no second table to keep in step.
-
-   None of it opens the task editor. A group is filing, and filing is done in
-   the list: made here, named here, filled from here. Whatever the pane
-   beside it is showing is left exactly as it was. */
-const isGroupRow = (t) => !!t && t.kind === "group";
-/* Which groups are folded away. Kept while the tab is open, so shutting one
-   and going back to a task does not open it again. */
-let bankShut = new Set();
-
-/* The list as the tree it really is.
-
-   Everything matching the filter is in it, and so is every group above
-   something that matches: a task must never be hidden because the folder
-   holding it did not match the words typed. A task whose group is not in
-   the list at all, because the filter asked for one point and the group is
-   filed under another, is shown at the top rather than lost. */
-function bankTree(){
-  const all = bankList || [];
-  const byId = new Map(all.map(t => [t.id, t]));
-  const keep = new Set();
-  const everythingUnder = (id) => all.forEach(x => {
-    if (x.group_id !== id || keep.has(x.id)) return;
-    keep.add(x.id);
-    everythingUnder(x.id);
-  });
-  all.forEach(t => {
-    if (!bankMatches(t) || !bankUnderStrand(t)) return;
-    keep.add(t.id);
-    /* A group whose name was searched for brings what is in it with it. */
-    if (isGroupRow(t)) everythingUnder(t.id);
-    let up = byId.get(t.group_id);
-    while (up && !keep.has(up.id)){ keep.add(up.id); up = byId.get(up.group_id); }
-  });
-  const kids = {};
-  all.forEach(t => {
-    if (!keep.has(t.id)) return;
-    const up = keep.has(t.group_id) ? t.group_id : "";
-    (kids[up] = kids[up] || []).push(t);
-  });
-  /* The order a teacher has dragged them into. Everything starts at nought,
-     and while two rows are still level the older arrangement decides: groups
-     above loose tasks, so the shape of the bank reads before the contents of
-     it do, and the server's newest-first within that. A bank nobody has
-     dragged anything in therefore looks exactly as it always did. */
-  Object.keys(kids).forEach(k => {
-    kids[k].sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0)
-                        || (isGroupRow(b) ? 1 : 0) - (isGroupRow(a) ? 1 : 0));
-  });
-  return { kids, count: keep.size };
-}
-/* How many tasks are in a group, counting the ones in the groups inside it.
-   That is the number a teacher wants: "4 tasks", not "2 tasks and a group". */
-function bankCountIn(id){
-  let n = 0;
-  (bankList || []).forEach(t => {
-    if (t.group_id !== id) return;
-    if (isGroupRow(t)) n += bankCountIn(t.id); else n++;
-  });
-  return n;
-}
-
-function renderBank(){
-  if (!bankOpen) return;
-  const level = specLevel();
-  paintBankFilter(level);
-  const list = $("bankList");
-  wireBankList(list);
-  list.innerHTML = "";
-  if (bankList === null){
-    list.appendChild(el("p","hint","The task bank needs the server. It is not there in offline mode."));
-  } else {
-    const tree = bankTree();
-    if (!tree.count){
-      list.appendChild(el("p","hint",
-        bankList.length ? "Nothing matches that." : "No tasks yet. Press “+ New task”."));
-    }
-    bankRows(list, tree, "", 0);
-    /* The foot of the list is where something dragged out of a group lands,
-       which is the only way back to the top of it. */
-    dropOutOfGroups(list);
-  }
-  paintBankEditor();
-}
-function bankRows(into, tree, parent, depth){
-  (tree.kids[parent] || []).forEach(t => {
-    into.appendChild(isGroupRow(t) ? bankGroupRow(t, depth) : bankTaskRow(t, depth));
-    if (isGroupRow(t) && !bankShut.has(t.id)) bankRows(into, tree, t.id, depth + 1);
-  });
-}
-function bankTaskRow(t, depth){
-  const row = el("div","bank-row" + (bankTask && bankTask.id === t.id ? " on" : ""));
-  if (depth) row.style.marginLeft = (depth * 16) + "px";
-  const main = el("button","bank-open");
-  const code = specPointOf(t.point);
-  main.appendChild(el("b","", t.title || "Untitled task"));
-  const where = el("span","bank-meta");
-  where.appendChild(el("span","bank-kind", LABEL[t.kind] || t.kind || "Task"));
-  if (code) where.appendChild(el("span","bank-code", code.code + " " + code.title));
-  if (t.marks) where.appendChild(el("span","bank-marks", t.marks + (t.marks === 1 ? " mark" : " marks")));
-  main.appendChild(where);
-  main.addEventListener("click", () => bankEdit(t.id));
-  row.appendChild(main);
-  /* Dragging is the quick way and the picker is the sure one. A touch screen
-     has no drag, and nor has a teacher working down a list of past paper
-     questions with one hand on a trackpad. */
-  const mv = el("button","btn-ghost bmini","⇄");
-  mv.title = "Put this in a group";
-  mv.addEventListener("click", () => bankMovePicker(t));
-  row.appendChild(mv);
-  const del = el("button","btn-ghost bmini","✕");
-  del.title = "Delete this task";
-  del.addEventListener("click", () => askDelete("task", () => bankDelete(t.id)));
-  row.appendChild(del);
-  bankDraggable(row, t);
-  return row;
-}
-function bankGroupRow(g, depth){
-  const row = el("div","bank-row bank-group");
-  if (depth) row.style.marginLeft = (depth * 16) + "px";
-  /* Two lines, not one. There is more to do with a folder than with a task,
-     and five small buttons beside the name in a 300px column left the name
-     eighty pixels to wrap in: "Binary conversion practice" came out one word
-     to a line. The name gets the first line to itself. */
-  const top = el("div","bg-top");
-  const acts = el("div","bg-acts");
-  row.appendChild(top); row.appendChild(acts);
-  const shut = bankShut.has(g.id);
-  const fold = el("button","btn-ghost bmini foldbtn", shut ? "▸" : "▾");
-  fold.title = shut ? "Open this group" : "Fold this group away";
-  top.appendChild(fold);
-  const main = el("button","bank-open");
-  main.appendChild(el("b","", g.title || "Untitled group"));
-  const where = el("span","bank-meta");
-  const n = bankCountIn(g.id);
-  where.appendChild(el("span","bank-kind","Group"));
-  where.appendChild(el("span","", n + " task" + (n === 1 ? "" : "s")));
-  /* Where it is filed is left off on purpose. Every task inside it says so
-     already, and the wording of a point runs to several words: on a row this
-     narrow it took two more lines for something the rows underneath repeat. */
-  main.appendChild(where);
-  /* Pressing a group opens and shuts it and does nothing else. It is a
-     folder, not a task, so the editor beside it is not disturbed. */
-  const toggle = () => {
-    if (bankShut.has(g.id)) bankShut.delete(g.id); else bankShut.add(g.id);
-    renderBank();
-  };
-  main.addEventListener("click", toggle);
-  fold.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
-  top.appendChild(main);
-  const add = el("button","btn-ghost bmini2","+ Task");
-  add.title = "New task in this group";
-  add.addEventListener("click", () => bankNew(g.id));
-  acts.appendChild(add);
-  const pen = el("button","btn-ghost bmini","✎");
-  pen.title = "Rename this group";
-  pen.addEventListener("click", () => bankGroupEdit(g));
-  acts.appendChild(pen);
-  const mv = el("button","btn-ghost bmini","⇄");
-  mv.title = "Put this group inside another";
-  mv.addEventListener("click", () => bankMovePicker(g));
-  acts.appendChild(mv);
-  const del = el("button","btn-ghost bmini","✕");
-  del.title = "Delete this group";
-  del.addEventListener("click", () => askDeleteGroup(g));
-  acts.appendChild(del);
-  bankDraggable(row, g);
-  return row;
-}
-/* Whatever is being dragged about the list, so the row under the pointer
-   knows whether it may take it. */
-let bankDragging = null;
-function bankDraggable(row, t){
-  row.draggable = true;
-  /* The list works out where a drop lands from the rows themselves, so each
-     one has to be able to say which task it is drawing. */
-  row.__task = t;
-  row.addEventListener("dragstart", (e) => {
-    bankDragging = t;
-    row.classList.add("dragging");
-    if (e.dataTransfer){ e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); }
-  });
-  row.addEventListener("dragend", () => {
-    row.classList.remove("dragging"); bankDragging = null;
-    document.querySelectorAll("#bankList .over").forEach(x => x.classList.remove("over"));
-  });
-}
-/* ---------- one drop target for the whole list ----------
-   Every row used to take its own drop, and a group row took the only one
-   that did anything. Measured in a browser, that left a dead band seven or
-   eight pixels deep between every pair of rows, where the pointer is over
-   the list and nothing else: letting go there threw the drop away without a
-   word, and it is most of the width of the gap a teacher is aiming at when
-   they mean "between these two". Every task row was dead the same way.
-
-   So the list takes the drop and works out from the pointer which row was
-   meant. There are no gaps in it to fall down. */
-let bankListWired = false;
-function wireBankList(list){
-  if (bankListWired) return;
-  bankListWired = true;
-  const rows = () => Array.from(list.querySelectorAll(".bank-row"));
-  const lit = (row) => {
-    list.querySelectorAll(".bank-row.over").forEach(x => { if (x !== row) x.classList.remove("over"); });
-    if (row) row.classList.add("over");
-  };
-  /* A group can take something inside it, unless it is the thing being
-     dragged or somewhere under it: a group made its own parent draws itself
-     until the tab gives up. */
-  const holds = (row) => {
-    const t = row.__task;
-    return !!t && isGroupRow(t) && bankDragging
-        && t.id !== bankDragging.id && !bankHoldsRow(t.id, bankDragging.id);
-  };
-  list.addEventListener("dragover", (e) => {
-    if (!bankDragging) return;
-    const all = rows();
-    if (!all.length) return;
-    e.preventDefault();
-    const hit = window.dragLine.mark(list, all, e, { into: holds });
-    lit(hit.into);
-  });
-  list.addEventListener("dragleave", (e) => {
-    if (!window.dragLine.left(list, e)) return;
-    window.dragLine.hide(); lit(null);
-  });
-  list.addEventListener("drop", (e) => {
-    e.preventDefault();
-    window.dragLine.hide(); lit(null);
-    const moved = bankDragging;
-    if (!moved) return;
-    const all = rows();
-    const hit = window.dragLine.mark(list, all, e, { into: holds });
-    window.dragLine.hide();
-    if (hit.into){ bankFile(moved, hit.into.__task.id); return; }
-    /* The line is drawn above a row, so that row is the one it joins: same
-       group, same place in it. Past the end of the list there is no row
-       above to follow, so the last one stands in, and the strip underneath
-       is there for anybody who meant the top of the list instead. */
-    const below = all[hit.slot] || all[all.length - 1];
-    const beside = below && below.__task;
-    if (!beside || beside.id === moved.id) return;
-    bankPlace(moved, beside.group_id || "", all[hit.slot] ? beside.id : null);
-  });
-}
-/* Is `id` somewhere inside the group `top`? Dropping a group onto its own
-   insides would make it its own parent, and the list would then draw itself
-   until the tab gave up. */
-function bankHoldsRow(id, top){
-  const all = bankList || [];
-  let up = all.find(t => t.id === id);
-  const seen = new Set();
-  while (up && !seen.has(up.id)){
-    if (up.id === top) return true;
-    seen.add(up.id);
-    up = all.find(t => t.id === up.group_id);
-  }
-  return false;
-}
-function dropOutOfGroups(list){
-  const out = el("div","bank-outzone","Drag a task here to take it out of its group");
-  out.addEventListener("dragover", (e) => {
-    if (!bankDragging || !bankDragging.group_id) return;
-    /* The list behind this takes every drop that reaches it and draws a line
-       in the nearest gap. Over this strip there is no gap being aimed at, so
-       the list is not told about it. */
-    e.preventDefault(); e.stopPropagation();
-    window.dragLine.hide();
-    out.classList.add("over");
-  });
-  out.addEventListener("dragleave", (e) => {
-    if (window.dragLine.left(out, e)) out.classList.remove("over");
-  });
-  out.addEventListener("drop", (e) => {
-    e.preventDefault(); e.stopPropagation();
-    out.classList.remove("over");
-    window.dragLine.hide();
-    if (bankDragging) bankFile(bankDragging, "");
-  });
-  list.appendChild(out);
-}
-
-function paintBankFilter(level){
-  /* Searching and filtering only mean something once the list is more than
-     one point's worth, so they come out with it and go away again. */
-  const btn = $("bankAllBtn");
-  btn.classList.toggle("on", bankAll);
-  btn.setAttribute("aria-pressed", bankAll ? "true" : "false");
-  btn.title = bankAll
-    ? "Back to the tasks for " + (specLabel(lesson.point) || "this lesson")
-    : "Look through every task in the bank";
-  $("bankSearchWrap").hidden = !bankAll;
-  $("bankFilterWrap").hidden = !bankAll;
-  if (!bankAll) $("bankFilterMenu").hidden = true;
-  const comps = specComponents(level);
-  const cs = $("bankComponent");
-  cs.innerHTML = "";
-  const all = document.createElement("option");
-  all.value = "0"; all.textContent = "Every component";
-  cs.appendChild(all);
-  comps.forEach(n => {
-    const o = document.createElement("option");
-    o.value = String(n); o.textContent = "Component " + n;
-    if (Number(bankFind.component) === n) o.selected = true;
-    cs.appendChild(o);
-  });
-  const ss = $("bankStrand");
-  ss.innerHTML = "";
-  const anyS = document.createElement("option");
-  anyS.value = ""; anyS.textContent = "Every part";
-  ss.appendChild(anyS);
-  specStrands(level, bankFind.component).forEach(s => {
-    const o = document.createElement("option");
-    o.value = s.id; o.textContent = s.code + " " + s.title;
-    if (bankFind.strand === s.id) o.selected = true;
-    ss.appendChild(o);
-  });
-  const ps = $("bankPoint");
-  ps.innerHTML = "";
-  const anyP = document.createElement("option");
-  anyP.value = ""; anyP.textContent = bankFind.strand ? "Every point in it" : "Pick a part first";
-  ps.appendChild(anyP);
-  ps.disabled = !bankFind.strand;
-  specPoints(bankFind.strand).forEach(p => {
-    const o = document.createElement("option");
-    o.value = p.id; o.textContent = p.code + " " + p.title;
-    if (bankFind.point === p.id) o.selected = true;
-    ps.appendChild(o);
-  });
-}
-on("bankComponent", "change", () => {
-  bankFind.component = parseInt($("bankComponent").value, 10) || 0;
-  bankFind.strand = ""; bankFind.point = "";
-  bankLoad();
-});
-on("bankStrand", "change", () => {
-  bankFind.strand = $("bankStrand").value;
-  bankFind.point = "";
-  bankLoad();
-});
-on("bankPoint", "change", () => { bankFind.point = $("bankPoint").value; bankLoad(); });
-on("bankSearch", "input", () => { bankFind.search = $("bankSearch").value; renderBank(); });
-on("bankNew", "click", () => bankNew(""));
-on("bankNewGroup", "click", () => bankGroupEdit(null));
-/* All tasks really does mean all of them: the filter is cleared to the whole
-   level, and the search box and the filter button come out to narrow it
-   again. Pressing it again puts the lesson's own point back, so the button
-   says what it does both ways. */
-on("bankAllBtn", "click", () => {
-  bankAll = !bankAll;
-  if (bankAll){ bankFind.component = 0; bankFind.strand = ""; bankFind.point = ""; }
-  else {
-    const p = specPointOf(lesson.point || "");
-    bankFind.component = p ? (Number(p.component) || 0) : 0;
-    bankFind.strand = p ? (p.parent || p.id) : "";
-    bankFind.point = p ? p.id : "";
-    bankFind.search = "";
-    $("bankSearch").value = "";
-  }
-  bankLoad();
-});
-/* The three dropdowns, in a menu off the funnel. menus.js puts it wherever
-   it fits and turns it into a pop-up on a screen with no room at all. */
-on("bankFilterBtn", "click", (e) => {
-  e.stopPropagation();
-  const m = $("bankFilterMenu"), btn = $("bankFilterBtn");
-  if (!m.hidden){ m.hidden = true; return; }
-  openFilterMenu(btn, m);
-});
-document.addEventListener("pointerdown", (e) => {
-  const m = $("bankFilterMenu"), b = $("bankFilterBtn");
-  if (!m || m.hidden) return;
-  if (e.target === b || (b.contains && b.contains(e.target))) return;
-  if (m.contains && m.contains(e.target)) return;
-  m.hidden = true;
-});
-
-/* ---------- the one being edited ---------- */
-function bankNew(inGroup){
-  if (bankUnsaved()){ bankLeave(() => bankNew(inGroup)); return; }
-  /* Filed before it is written. The builder was opened from a point of the
-     specification, so which point this task belongs to is already known and
-     nobody should have to answer it again out of three dropdowns. Whatever
-     the list is narrowed to wins, because that is the teacher looking at
-     one point on purpose. */
-  const home = specPointOf(lesson.point || "");
-  bankTask = { id: bankId(), title:"", point:"", component:0,
-               /* Pressed on a group, it is made in that group. Pressed at the
-                  top of the list it is made at the top of the list. */
-               groupId: String(inGroup || ""),
-               block: null, fresh: true };
-  specFile(bankTask, bankFind.point || bankFind.strand || (home ? home.id : ""));
-  if (!bankTask.component) bankTask.component = bankFind.component || 0;
-  /* A task made inside a group takes the group's filing, because that is
-     almost always what it is for. The picker under the name still moves it. */
-  const box = (bankList || []).find(t => t.id === inGroup);
-  if (box && box.point) specFile(bankTask, box.point);
-  specOpenOn = null;
-  bankShut.delete(String(inGroup || ""));
-  renderBank();
-}
-
-/* ---------- making and naming a group ----------
-   Saved through the same route as a task, because that is what it is: one
-   row with kind "group", whose data is the heading and subtitle a lesson
-   shows above whatever the group holds. */
-function bankGroupSave(g){
-  const API = (window.HUB && window.HUB.API) || "";
-  const block = { type:"group", title: g.title || "", task: g.task || "", blocks: [] };
-  return fetch(API + "/api/teacher/tasks", { method:"POST",
-    headers: window.teacherAuth.json(),
-    body: JSON.stringify({ op:"save", id: g.id, title: g.title || "Untitled group",
-                           level: specLevel(), component: Number(g.component) || 0,
-                           point: g.point || "", kind:"group", marks: 0,
-                           groupId: g.group_id || "", data: JSON.stringify(block) }) })
-    .then(async (r) => {
-      if (authFailed(r.status, () => bankGroupSave(g))) return;
-      if (!r.ok) throw new Error((await r.json()).error || "Could not save that group.");
-      pointTasksFor = null; palAllFor = null;     // the lesson's column has them too
-      await bankLoad();
-    });
-}
-async function bankGroupEdit(g){
-  const making = !g;
-  const row = g || { id: bankId(), title:"", task:"", point:"", component: bankFind.component || 0,
-                     group_id: "" };
-  if (!making){
-    /* The list holds a name and a count and nothing else, so the line the
-       group shows under its heading has to be fetched before it can be put
-       in the box. Without this, opening the rename pop-up and saving would
-       write that line away. */
-    const API = (window.HUB && window.HUB.API) || "";
-    try{
-      const r = await fetch(API + "/api/teacher/tasks?id=" + encodeURIComponent(row.id),
-                            { headers: window.teacherAuth.headers(), cache:"no-store" });
-      if (authFailed(r.status, () => bankGroupEdit(g))) return;
-      const d = await r.json();
-      const held = JSON.parse((d.task && d.task.data) || "{}");
-      row.task = held.task || "";
-      row.title = (d.task && d.task.title) || row.title;
-    }catch(e){ bankSay("Could not open that group.", true); return; }
-  }
-  if (making){
-    /* A new group is made where the list is looking: inside whichever group
-       is open, or at the top when none is. Filed under whatever the filter
-       is set to, the same as a new task. */
-    const home = specPointOf(lesson.point || "");
-    row.point = bankFind.point || bankFind.strand || (home ? home.id : "");
-    const p = specPointOf(row.point);
-    if (p && !row.component) row.component = Number(p.component) || 0;
-  }
-  openModal(box => {
-    box.appendChild(el("h2","", making ? "New group" : "Rename group"));
-    box.appendChild(el("p","modal-text",
-      "A group keeps several tasks together. Added to a lesson it goes in as one "
-      + "thing, with everything in it, and a group can hold other groups."));
-    const w1 = el("div","bfield");
-    w1.appendChild(el("label","","What it is called"));
-    const name = el("input");
-    name.placeholder = "Binary conversion practice";
-    name.value = row.title || "";
-    w1.appendChild(name); box.appendChild(w1);
-    const w2 = el("div","bfield");
-    w2.appendChild(el("label","","A line under it, for the lesson (optional)"));
-    const note = el("input");
-    note.placeholder = "Work through these in order";
-    note.value = row.task || "";
-    w2.appendChild(note); box.appendChild(w2);
-    const msg = el("p","hint","");
-    const go = el("button","btn-primary modal-cta", making ? "Make the group" : "Save");
-    go.addEventListener("click", async () => {
-      if (!name.value.trim()){ msg.textContent = "Give it a name."; return; }
-      if (!specLevel()){ msg.textContent = "Pick a GCSE or A Level year group first."; return; }
-      row.title = name.value.trim();
-      row.task = note.value.trim();
-      const b = hubMotion.busy(go, "Saving");
-      msg.textContent = "";
-      try{ await bankGroupSave(row); await b.done("Saved"); closeModal(); }
-      catch(e){ b.fail(); msg.textContent = e.message; }
-    });
-    box.appendChild(go); box.appendChild(msg);
-    const no = el("button","btn-ghost modal-stay","Cancel");
-    no.addEventListener("click", closeModal);
-    box.appendChild(no);
-    setTimeout(() => name.focus(), 30);
-  });
-}
-/* Deleting a group leaves the tasks in it alone: they move up to wherever
-   the group was. A bin beside a folder should not take a term of question
-   writing with it, which is the same rule the specification screen keeps. */
-function askDeleteGroup(g){
-  const n = bankCountIn(g.id);
-  openModal(box => {
-    box.appendChild(el("h2","", "Delete \u201c" + (g.title || "this group") + "\u201d?"));
-    box.appendChild(el("p","modal-text", n
-      ? "The " + n + " task" + (n === 1 ? "" : "s") + " in it are kept. They move out to "
-        + "where the group was, so nothing is lost."
-      : "There is nothing in it."));
-    const yes = el("button","btn-primary modal-cta","Delete the group");
-    yes.style.background = "var(--red)";
-    yes.addEventListener("click", () => { closeModal(); bankDelete(g.id); });
-    const no = el("button","btn-ghost modal-stay","Keep it");
-    no.addEventListener("click", closeModal);
-    box.appendChild(yes); box.appendChild(no);
-  });
-}
-/* Filing one row under another, for the button and for the drag.
-
-   The row is fetched whole first and its contents are written back exactly as
-   they came. The list carries a title and a kind and nothing else, so saving
-   from what the list is holding would write an empty task over a real one:
-   the first go at this did, and it quietly emptied the line a group shows
-   under its heading in a lesson. */
-function bankFile(row, into){
-  return bankPlace(row, into, null);
-}
-/* The order rows are in at one level of the bank, which is the order the
-   list draws them in. */
-function bankKin(all, into){
-  return all.filter(t => (t.group_id || "") === (into || ""))
-            .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0)
-                          || (isGroupRow(b) ? 1 : 0) - (isGroupRow(a) ? 1 : 0));
-}
-/* Put `row` in group `into`, above `beforeId` or at the end of it.
-
-   It sends the whole of that group's contents in the order they should be
-   in, rather than one row's new place. Written a row at a time, two of them
-   end up claiming the same slot the moment a save is lost; written as a
-   list, the worst that can happen is that the list stays as it was. The
-   hub's tiles are reordered the same way for the same reason.
-
-   It also used to take two round trips. Filing a row meant fetching the
-   whole task back first, because saving from what the list holds would have
-   written an empty task over a real one. Nothing about the task itself is
-   touched here, so neither of those is needed and the wait is halved. */
-async function bankPlace(row, into, beforeId){
-  if (!row) return;
-  into = into || "";
-  if (into === row.id || (into && bankHoldsRow(into, row.id))) return;   // never inside itself
-  const all = bankList || [];
-  const now = bankKin(all, into).map(t => t.id);
-  const kin = bankKin(all, into).filter(t => t.id !== row.id);
-  let at = beforeId ? kin.findIndex(t => t.id === beforeId) : -1;
-  if (at < 0) at = kin.length;
-  kin.splice(at, 0, row);
-  const ids = kin.map(t => t.id);
-  /* It is already there, in that place. Saying so to the server would be a
-     wait and a redraw for nothing. */
-  if ((row.group_id || "") === into && now.join("|") === ids.join("|")) return;
-
-  const wasGroup = row.group_id || "";
-  const wasAt = new Map(kin.map(t => [t, t.position]));
-  row.group_id = into;
-  kin.forEach((t, i) => { t.position = i; });
-  renderBank();                                        // instantly, before anything is sent
-
-  const API = (window.HUB && window.HUB.API) || "";
-  try{
-    const r = await fetch(API + "/api/teacher/tasks", { method:"POST",
-      headers: window.teacherAuth.json(),
-      body: JSON.stringify({ op:"reorder", groupId: into, ids: ids }) });
-    if (authFailed(r.status, () => bankPlace(row, into, beforeId))) return;
-    if (!r.ok) throw new Error((await r.json()).error || "Could not move that.");
-    pointTasksFor = null; palAllFor = null;
-  }catch(e){
-    row.group_id = wasGroup;                           // put it back where it was
-    kin.forEach(t => { t.position = wasAt.get(t); });
-    bankSay(e.message || "Could not move that.", true);
-    renderBank();
-  }
-}
-/* Which group to put something in, for a screen with no drag. */
-function bankMovePicker(row){
-  openModal(box => {
-    box.appendChild(el("h2","","Where does this go?"));
-    box.appendChild(el("p","modal-text",
-      "\u201c" + (row.title || "This") + "\u201d is in "
-      + (bankNameOf(row.group_id) || "no group") + "."));
-    const list = el("div","bankpick");
-    const offer = (id, words, depth) => {
-      const b = el("button","bankpick-row");
-      b.appendChild(el("b","", words));
-      if (depth) b.style.paddingLeft = (14 + depth * 16) + "px";
-      b.disabled = (row.group_id || "") === (id || "");
-      b.addEventListener("click", () => { closeModal(); bankFile(row, id); });
-      list.appendChild(b);
-    };
-    offer("", "The top of the list", 0);
-    const walk = (parent, depth) => {
-      (bankList || []).filter(t => isGroupRow(t) && (t.group_id || "") === parent).forEach(g => {
-        /* A group cannot go inside itself or inside anything it holds. */
-        if (g.id !== row.id && !bankHoldsRow(g.id, row.id)) offer(g.id, g.title || "Untitled group", depth + 1);
-        walk(g.id, depth + 1);
-      });
-    };
-    walk("", 0);
-    box.appendChild(list);
-    const no = el("button","btn-ghost modal-stay","Cancel");
-    no.addEventListener("click", closeModal);
-    box.appendChild(no);
-  });
-}
-function bankNameOf(id){
-  const g = (bankList || []).find(t => t.id === id);
-  return g ? "\u201c" + (g.title || "a group") + "\u201d" : "";
-}
-async function bankEdit(id){
-  if (bankTask && bankTask.id === id) return;
-  if (bankUnsaved()){ bankLeave(() => bankEdit(id)); return; }
-  const API = (window.HUB && window.HUB.API) || "";
-  bankSay("Opening…");
-  try{
-    const r = await fetch(API + "/api/teacher/tasks?id=" + encodeURIComponent(id),
-                          { headers: window.teacherAuth.headers(), cache:"no-store" });
-    if (authFailed(r.status, () => bankEdit(id))) return;
-    const d = await r.json();
-    let block = null;
-    try{ block = JSON.parse(d.task.data); }catch(e){ block = null; }
-    if (!block || !block.type) throw new Error("That task could not be read.");
-    /* Folding belongs to getting about a long lesson. There is one task on
-       screen here, so it is always open. */
-    delete block.folded;
-    bankTask = { id: d.task.id, title: d.task.title || "", point: d.task.point || "",
-                 component: Number(d.task.component) || 0,
-                 groupId: d.task.group_id || "", block: block };
-    bankSay("");
-  }catch(e){
-    bankSay(e.message || "Could not open that task.", true);
-    return;
-  }
-  renderBank();
-}
-async function bankDelete(id){
-  const API = (window.HUB && window.HUB.API) || "";
-  try{
-    const r = await fetch(API + "/api/teacher/tasks", { method:"POST",
-      headers: window.teacherAuth.json(), body: JSON.stringify({ op:"delete", id }) });
-    if (authFailed(r.status, () => bankDelete(id))) return;
-    if (!r.ok) throw new Error((await r.json()).error || "Could not delete that.");
-    if (bankTask && bankTask.id === id) bankTask = null;
-    pointTasksFor = null; palAllFor = null;   // the lesson's column has them too
-    /* Lessons already holding a copy keep it, which is worth saying once
-       rather than leaving a teacher to wonder. */
-    bankSay("Deleted. Lessons using it keep their copy.");
-    bankLoad();
-  }catch(e){ bankSay(e.message, true); }
-}
-
-function paintBankEditor(){
-  const pane = $("bankEdit");
-  pane.innerHTML = "";
-  if (!bankTask){
-    /* Not "on the left": on a phone the list is above this, not beside it. */
-    pane.appendChild(el("p","hint","Pick a task from the list, or press “+ New task”."));
-    return;
-  }
-  /* A new task has no type until one is chosen. */
-  if (!bankTask.block){
-    pane.appendChild(el("h3","bank-head","What kind of task?"));
-    const grid = el("div","bank-types");
-    BANK_TYPES.forEach(t => {
-      const btn = el("button","pal");
-      btn.appendChild(el("b","", t[1]));
-      btn.appendChild(el("span","", t[2]));
-      btn.addEventListener("click", () => {
-        bankTask.block = BLANK[t[0]]();
-        /* A task filed before its kind was chosen keeps where it was filed.
-           An exam question carries the filing on the block itself, because a
-           student is shown the number beside the question. */
-        if (bankTask.block.type === "exam"){
-          specFile(bankTask.block, bankTask.point);
-          if (!bankTask.block.component) bankTask.block.component = bankTask.component;
-        }
-        /* What "untouched" means for this one, filing and all, so a task
-           nobody has written yet is not saved into the list. */
-        bankTask.blank = JSON.stringify(bankTask.block);
-        renderBank();
-      });
-      grid.appendChild(btn);
-    });
-    pane.appendChild(grid);
-    return;
-  }
-
-  const head = el("div","bank-headrow");
-  const nameWrap = el("div","bfield grow");
-  nameWrap.appendChild(el("label","","What this task is called"));
-  const name = el("input");
-  name.placeholder = "Fetch-execute cycle, 4 marks";
-  name.value = bankTask.title || "";
-  name.addEventListener("input", () => { bankTask.title = name.value; bankTouch(); });
-  nameWrap.appendChild(name);
-  head.appendChild(nameWrap);
-  const save = el("button","btn-primary","Save task");
-  save.addEventListener("click", () => bankSaveNow(false));
-  head.appendChild(save);
-  pane.appendChild(head);
-
-  /* Where it is filed. An exam question carries this on the block itself,
-     because a student is shown the number beside the question, and its own
-     editor already has the picker. Everything else is filed here. */
-  if (bankTask.block.type !== "exam"){
-    specPicker(pane, bankTask, () => {
-      bankTask.point = bankTask.point || "";
-      bankTouch();
-    });
-  }
-
-  /* viewAll is the lesson's "show me every page at once", which folds every
-     task away. A page of tasks in the builder is the only thing on screen,
-     so it is drawn open whatever the lesson behind it is set to. */
-  const wasAll = viewAll;
-  bankRoot = bankTask.block;
-  viewAll = false;
-  try{
-    pane.appendChild(card(bankTask.block, 0, [bankTask.block]));
-  } finally {
-    bankRoot = null;
-    viewAll = wasAll;
-  }
-  /* Debounced, not immediate: this runs again on every button pressed
-     anywhere in the editor, and reloading the frame each time would leave a
-     teacher watching it flicker. */
-  scheduleBankPreview();
-}
-
-/* Typed in. Saved two and a half seconds after they stop, the way the
-   lesson saves itself, so a teacher moving down a list of past paper
-   questions never has to think about it. */
-/* Typed in. A task is NOT saved on a timer: a lesson is a thing you leave
-   half written and come back to, and saving it as you go is right, but a
-   bank task is written, looked at in the preview and then either kept or
-   thrown away. Saving every few seconds filled the bank with half-written
-   questions and with the ones somebody changed their mind about. Save task
-   is the only thing that writes one. */
-function bankTouch(){
-  bankDirtyAt = Date.now();
-  bankSay("Not saved yet", "warn");
-  scheduleBankPreview();
-}
-
-/* ---------- the preview ----------
-   A task on its own is not something the lesson page can open, so it is
-   wrapped in the smallest lesson that will hold it: one page, one task.
-   Everything else is the lesson builder's preview exactly, including the
-   localStorage key, because only one of the two is ever on screen. */
-let bankPrevTimer = null;
-function scheduleBankPreview(){
-  clearTimeout(bankPrevTimer);
-  $("bankPrevMsg").textContent = "updating…";
-  bankPrevTimer = setTimeout(refreshBankPreview, 700);
-}
-function bankPreviewLesson(){
-  const blocks = [];
-  idsUsed = new Set();
-  try{ compileOne(bankTask.block, "preview1", blocks); }
-  finally{ idsUsed = null; }
-  /* A page compiles to a page, and anything else wants one putting round
-     it, because a lesson is made of pages and the page is what draws the
-     task bar and the Continue button a student would see. */
-  const page = (blocks[0] && blocks[0].type === "page")
-    ? blocks[0]
-    : { type:"page", id:"preview1", title: bankTask.title || "", task:"",
-        startLocked:false, blocks: blocks };
-  page.startLocked = false;
-  return { title: bankTask.title || "Task preview", blocks: [page] };
-}
-let bankPreviewOf = null;     // the task the panel was last showing
-function refreshBankPreview(){
-  const frame = $("bankPrev");
-  if (!frame) return;
-  if (!bankTask || !bankTask.block){
-    frame.removeAttribute("src");
-    $("bankPrevMsg").textContent = "";
-    return;
-  }
-  try{
-    /* Another task is a fresh start; the same one being edited keeps what
-       has been typed into it, as the lesson's preview does. */
-    const fresh = bankPreviewOf !== bankTask;
-    bankPreviewOf = bankTask;
-    writePreview(bankPreviewLesson(), bankTask, fresh);
-    if (fresh){ try{ sessionStorage.removeItem("hub_preview_step"); }catch(e){} }
-    reloadPreview(frame, fresh, false);
-    $("bankPrevMsg").textContent = "up to date";
-  }catch(e){ $("bankPrevMsg").textContent = e.message; }
-}
-on("bankPrevBtn", "click", refreshBankPreview);
-/* Nothing open is nothing to show, so both say so rather than opening a
-   blank tab or an empty pop-up over the list. */
-on("bankPrevPop", "click", () => {
-  if (!bankTask || !bankTask.block){ $("bankPrevMsg").textContent = "Open a task first."; return; }
-  popOutPreview(bankPreviewLesson, "bankPrevMsg");
-});
-on("bankPrevFull", "click", () => {
-  if (!bankTask || !bankTask.block){ $("bankPrevMsg").textContent = "Open a task first."; return; }
-  /* Written out again first. The panel's frame can be a keystroke or two
-     behind, and the full screen one is the one somebody is about to read
-     properly. */
-  refreshBankPreview();
-  openFullPreview($("bankPrev").src);
-});
-async function bankSaveNow(quiet){
-  clearTimeout(bankSaveTimer);
-  if (!bankTask || !bankTask.block) return;
-  if (!bankDirtyAt && !bankTask.fresh) { if (!quiet) bankSay("Nothing to save."); return; }
-  /* Still exactly the blank it was made from, and with no name on it, is
-     not a task yet. Picking a kind and then changing your mind used to
-     leave an empty "Exam question" in the list for somebody else to tidy
-     away. */
-  if (bankTask.fresh && !String(bankTask.title || "").trim()
-      && bankTask.blank === JSON.stringify(bankTask.block)){
-    if (!quiet) bankSay("Give it a name, or write the question first.");
-    return;
-  }
-  if (bankBusy) return;
-  const level = specLevel();
-  if (!level){ bankSay("Pick a GCSE or A Level year group first.", true); return; }
-  bankBusy = true;
-  const block = bankTask.block;
-  const src = block.type === "exam" ? block : bankTask;
-  const payload = {
-    op: "save",
-    id: bankTask.id,
-    title: bankTask.title || LABEL[block.type] || "Untitled task",
-    level: level,
-    component: Number(src.component) || 0,
-    point: src.point || "",
-    kind: block.type,
-    marks: block.type === "exam" ? (parseInt(block.marks, 10) || 0) : 0,
-    /* Which group of the bank it is filed in. Written on every save, not only
-       when it changes, so a task moved and then edited does not go back to
-       the top of the list the next time it is saved. */
-    groupId: bankTask.groupId || "",
-    data: JSON.stringify(block)
-  };
-  const API = (window.HUB && window.HUB.API) || "";
-  try{
-    const r = await fetch(API + "/api/teacher/tasks", { method:"POST",
-      headers: window.teacherAuth.json(), body: JSON.stringify(payload) });
-    if (authFailed(r.status, () => bankSaveNow(quiet))){ bankBusy = false; return; }
-    if (!r.ok) throw new Error((await r.json()).error || "Could not save that task.");
-    bankDirtyAt = 0;
-    bankTask.fresh = false;
-    bankSay("Saved ✓");
-    bankBusy = false;
-    /* The lesson's left column holds its own copy of the tasks for its
-       point. A task just written is one of those, so it is thrown away
-       here and fetched again rather than turning up only after a reload. */
-    pointTasksFor = null; palAllFor = null;
-    await bankLoad();
-  }catch(e){
-    bankBusy = false;
-    bankSay(e.message || "Could not save that task.", true);
-  }
-}
-
-/* ---------- taking one into a lesson ----------
-   The picker, off the palette. What it puts in the lesson is a copy, with
-   fromTask on it saying where the copy came from. */
-async function bankPicker(){
-  const level = specLevel();
-  if (!level){
-    say("Pick a year group first", "The task bank belongs to a GCSE or A Level year group.");
-    return;
-  }
-  if (OFFLINE){
-    say("The bank needs the server", "Tasks are kept in the database, so there is no bank in offline mode.");
-    return;
-  }
-  const API = (window.HUB && window.HUB.API) || "";
-  let tasks = [];
-  try{
-    const r = await fetch(API + "/api/teacher/tasks?level=" + encodeURIComponent(level),
-                          { headers: window.teacherAuth.headers(), cache:"no-store" });
-    if (authFailed(r.status, bankPicker)) return;
-    tasks = (await r.json()).tasks || [];
-  }catch(e){
-    say("Could not read the task bank", e.message || "Try again in a moment.");
-    return;
-  }
-  openModal(box => {
-    box.classList.add("roomy");
-    box.appendChild(el("h2","","Add a task from the bank"));
-    if (!tasks.length){
-      box.appendChild(el("p","modal-text",
-        "There is nothing in the bank for " + level + " yet. Build one on the Task bank tab."));
-      const shut = el("button","btn-ghost modal-stay","Close");
-      shut.addEventListener("click", closeModal);
-      box.appendChild(shut);
-      return;
-    }
-    const find = el("input","bankpick-find");
-    find.placeholder = "Search";
-    box.appendChild(find);
-    const list = el("div","bankpick");
-    const top = bankTopLevel(tasks);
-    const draw = () => {
-      const words = find.value.trim().toLowerCase();
-      list.innerHTML = "";
-      top.filter(t => !words ||
-          (String(t.title || "") + " " + specLabel(t.point)).toLowerCase().indexOf(words) >= 0)
-        .forEach(t => {
-          const b = el("button","bankpick-row");
-          b.appendChild(el("b","", t.title || (t.kind === "group" ? "Untitled group" : "Untitled task")));
-          const inside = t.kind === "group" ? bankGroupSize(t, tasks) : 0;
-          const meta = [t.kind === "group" ? "Group" : (LABEL[t.kind] || t.kind),
-                        t.kind === "group" ? inside + " task" + (inside === 1 ? "" : "s") : "",
-                        specLabel(t.point),
-                        t.marks ? t.marks + (t.marks === 1 ? " mark" : " marks") : ""].filter(Boolean);
-          b.appendChild(el("span","", meta.join("  ·  ")));
-          b.addEventListener("click", () => { closeModal(); bankInsert(t.id); });
-          list.appendChild(b);
-        });
-      if (!list.childNodes.length) list.appendChild(el("p","hint","Nothing matches that."));
-    };
-    find.addEventListener("input", draw);
-    draw();
-    box.appendChild(list);
-    const shut = el("button","btn-ghost modal-stay","Cancel");
-    shut.addEventListener("click", closeModal);
-    box.appendChild(shut);
-    scrollBody(box);
-  });
-}
-async function bankInsert(id){
-  const API = (window.HUB && window.HUB.API) || "";
-  try{
-    const r = await fetch(API + "/api/teacher/tasks?id=" + encodeURIComponent(id),
-                          { headers: window.teacherAuth.headers(), cache:"no-store" });
-    if (authFailed(r.status, () => bankInsert(id))) return;
-    const d = await r.json();
-    let block;
-    if (d.task && d.task.kind === "group"){
-      /* A group is a row that names its contents rather than holding them,
-         so what goes in the lesson is built from the tasks filed under it.
-         Fetched with their contents, which the plain list leaves out. */
-      const all = await fetch(API + "/api/teacher/tasks?full=1&level="
-                              + encodeURIComponent(specLevel()),
-                              { headers: window.teacherAuth.headers(), cache:"no-store" })
-                        .then(x => x.json()).catch(() => ({}));
-      const rows = readBankTasks(all.tasks);
-      const me = rows.find(x => x.id === id)
-              || { id: id, title: d.task.title, kind:"group", group_id: d.task.group_id || "",
-                   block: JSON.parse(d.task.data || "{}") };
-      block = bankGroupBlock(me, rows);
-      if (!block || !block.blocks.length)
-        throw new Error("There is nothing in that group yet.");
-    } else {
-      block = JSON.parse(d.task.data);
-    }
-    if (!block || !block.type) throw new Error("That task could not be read.");
-    delete block.folded;
-    /* The one kind that cannot go in a test. Its mark scheme is something a
-       student ticks off themselves, which in an assessment would be the
-       answers on screen while they sat it. A group holding one is turned
-       away for the same reason: the rule is about what reaches the screen,
-       not about what the block at the top is called. */
-    if (lesson.assessment && holdsExam(block)){
-      say("Not in an assessment",
-          "An exam question is marked by the student against its scheme, so it would show them "
-          + "the answers during the test. Put it in a lesson instead, or use a short answer or a "
-          + "multiple choice question here.");
-      return;
-    }
-    /* A group is not one block to add: it is the tasks in it, and each of
-       those already remembers the bank task it was copied from. An
-       assessment can take them too, now that they go in as questions of
-       their own. What it could not take was the group itself, which would
-       have put questions inside one of its numbered ones with nowhere for
-       the marks to go. */
-    if (block.type === "group"){ addGroupBlock(block, null, -1); return; }
-    /* The copy remembers where it came from. That is what gives it a stable
-       id when the lesson is compiled, so the same question in a lesson and
-       in three versions of it lines up in the coverage screen. */
-    block.fromTask = d.task.id;
-    addBlock(block);
-  }catch(e){
-    say("Could not add that task", e.message || "Try again in a moment.");
-  }
-}
-/* An exam question, at any depth. A group can hold groups, so this has to
-   look all the way down rather than at the block it is given. */
-function holdsExam(b){
-  if (!b) return false;
-  if (b.type === "exam") return true;
-  const lists = (b.type === "choice") ? (b.options || []).map(o => o.blocks || [])
-                                      : [b.blocks || []];
-  return lists.some(list => list.some(holdsExam));
-}
-on("palFromBank", "click", bankPicker);
-on("palFromBankAssess", "click", bankPicker);
 
 /* ---------------- live preview ---------------- */
 let prevTimer = null;
 let previewReset = true;      // a freshly opened lesson starts at its first page
 function schedulePreview(){
-  /* The preview is the lesson, and the task bank is not in the lesson.
-     Compiling on every keystroke there would be work nobody can see. */
-  if (bankOpen) return;
   clearTimeout(prevTimer);
   $("prevMsg").textContent = "updating\u2026";
   prevTimer = setTimeout(refreshPreview, 900);
@@ -7262,7 +5581,7 @@ on("moreBtn", "click", (e) => {
   $("delLesson").textContent = delWord;
   $("menuDocs").hidden = !$("docsBtn") || $("docsBtn").hidden;
   /* On a narrow screen these three are not in the bar, so they are here. */
-  const narrowOnes = isCompact() && !bankOpen ? [["Options", () => $("optionsBtn").click()],
+  const narrowOnes = isCompact() ? [["Options", () => $("optionsBtn").click()],
                        ["Slides", () => $("slidesBtn").click()],
                        ...($("docsBtn") && !$("docsBtn").hidden ? [["Documents", () => $("docsBtn").click()]] : [])] : [];
   const items = [...narrowOnes,
@@ -7548,7 +5867,7 @@ function pictureSrc(b){
 /* ====================================================================
    IMPORTING FROM A FILE
 
-   A lesson, a page, or tasks for the bank, out of a JSON file. The shape
+   A lesson or a page, out of a JSON file. The shape
    is the one the JSON button writes, because the obvious way to get one
    of these files is to export it from somewhere else.
 
@@ -7558,10 +5877,8 @@ function pictureSrc(b){
    dropped and counted rather than let through: a task type nothing can
    draw is a lesson that breaks in front of a class.
 
-   Nothing imported saves itself, with one exception. A lesson and a page
-   land in the builder for the teacher to look at and then Save; tasks have
-   nowhere to land but the bank, so those are written, and the count says
-   how many.
+   Nothing imported saves itself. A lesson and a page land in the builder
+   for the teacher to look at and then Save.
    ==================================================================== */
 const KNOWN_TYPES = Object.keys(LABEL);
 
@@ -7771,7 +6088,6 @@ function importLessonFile(back){
         lesson.code = "";
       }
       openPageRef = null; viewAll = false;
-      pointTasksFor = null; palAllFor = null;
       tidyIntoPages();
       startFolded();
       showTitle(); paintPickers();
@@ -7836,92 +6152,6 @@ function importPageFile(){
   });
 }
 
-/* ---------- tasks, into the bank ----------
-   These have nowhere to sit but the bank, so they are written to it. Each
-   one needs a level, and that comes from the year group, so the lesson has
-   to be a GCSE or A Level one before this means anything. */
-function importTasksFile(){
-  const level = specLevel();
-  if (!level){
-    say("Pick a year group first", "The task bank belongs to a GCSE or A Level year group.");
-    return;
-  }
-  if (OFFLINE){
-    say("The bank needs the server", "Tasks are kept in the database, so there is no bank in offline mode.");
-    return;
-  }
-  importPopup({
-    title: "Import tasks",
-    help: "One task, a list of tasks, or a file with a tasks list in it. Anything that "
-        + "does not say where it goes is filed where the list is pointing now. They are "
-        + "saved to the bank straight away.",
-    example: '{ "tasks": [\n  { "title": "Fetch-execute", "point": "j277-1.1.1",\n    "task": { "type": "exam", "prompt": "Describe the cycle.", "marks": 4 } }\n] }',
-    take: async (data, msg) => {
-      const wanted = tasksFromImport(data);
-      if (!wanted.length) throw new Error("There are no tasks in there.");
-      msg.textContent = "Saving " + wanted.length + "…";
-      let saved = 0, failed = 0;
-      for (const t of wanted){
-        try{ await saveImportedTask(t, level); saved++; }
-        catch(e){ failed++; }
-      }
-      pointTasksFor = null; palAllFor = null;
-      await bankLoad();
-      closeModal();
-      say(saved + (saved === 1 ? " task imported" : " tasks imported"),
-          failed ? failed + " could not be saved. The rest are in the bank."
-                 : "They are in the bank and ready to use.");
-    }
-  });
-}
-/* The several shapes a task file comes in, as one list. A task can be a
-   bare block, or a block wrapped in something saying what it is called and
-   where it is filed. */
-function tasksFromImport(data){
-  let raw = null;
-  if (Array.isArray(data)) raw = data;
-  else if (data && Array.isArray(data.tasks)) raw = data.tasks;
-  else if (data && data.type) raw = [data];
-  if (!raw) throw new Error("There is nothing in there that looks like a task.");
-  const out = [];
-  raw.forEach(row => {
-    if (!row || typeof row !== "object") return;
-    /* The block itself, wherever it is hiding in this row. */
-    let block = row.type ? row : (row.task || row.data || row.block || null);
-    if (typeof block === "string"){ try{ block = JSON.parse(block); }catch(e){ block = null; } }
-    if (!block || KNOWN_TYPES.indexOf(block.type) < 0) return;
-    const ready = fromCompiled({ blocks: [block] }, {}).blocks[0];
-    if (!ready) return;
-    out.push({
-      title: String(row.title || block.title || plainWords(block.prompt) || LABEL[block.type] || "Untitled task").slice(0, 200),
-      point: String(row.point || block.point || bankFind.point || bankFind.strand || "").trim(),
-      component: parseInt(row.component || block.component, 10) || 0,
-      marks: Math.max(0, parseInt(row.marks !== undefined ? row.marks : block.marks, 10) || 0),
-      block: ready
-    });
-  });
-  return out;
-}
-async function saveImportedTask(t, level){
-  const API = (window.HUB && window.HUB.API) || "";
-  const p = specPointOf(t.point);
-  const block = t.block;
-  /* An exam question is shown its number and the part it belongs to, and
-     the lesson page cannot look those up, so they travel on the task. */
-  if (block.type === "exam" && p){
-    block.point = p.id; block.code = p.code;
-    block.strand = p.parent ? ((specPointOf(p.parent) || {}).title || "") : p.title;
-    if (!block.component) block.component = Number(p.component) || 0;
-  }
-  const r = await fetch(API + "/api/teacher/tasks", { method:"POST",
-    headers: window.teacherAuth.json(),
-    body: JSON.stringify({ op:"save", id: bankId(), title: t.title, level: level,
-                           component: t.component || (p ? Number(p.component) || 0 : 0),
-                           point: p ? p.id : "", kind: block.type,
-                           marks: block.type === "exam" ? (parseInt(block.marks, 10) || 0) : t.marks,
-                           data: JSON.stringify(block) }) });
-  if (!r.ok) throw new Error((await r.json()).error || "Could not save that task.");
-}
 [["menuOptions","optionsBtn"],["menuSlides","slidesBtn"],["menuDocs","docsBtn"]].forEach(([item, real]) =>
   on(item, "click", () => { $("moreMenu").hidden = true; $(real).click(); }));
 on("importLesson", "click", () => { $("moreMenu").hidden = true; importLessonFile(); });
@@ -7929,7 +6159,6 @@ on("importPage", "click", () => { $("moreMenu").hidden = true; importPageFile();
 /* Every uploaded picture, where each is used, and a way to delete the
    ones nothing uses any more: author-pictures.js. */
 on("picLibBtn", "click", () => { $("moreMenu").hidden = true; if (window.pictureLibrary) window.pictureLibrary.open(); });
-on("bankImport", "click", importTasksFile);
 
 /* ---------- publishing straight to the site ----------
    The lesson goes into the school database through the teacher API, so there
@@ -8136,6 +6365,7 @@ async function saveToSite(){
     if (authFailed(r.status, saveToSite)){ busy.reset(); return; }
     if (!r.ok) throw new Error(d.error || "Could not save it.");
     lesson.savedAs = d.id;
+    paintVerChip();                      // a first save is when there is a version to show
     dirty = false;                       // saved, and nothing changed since
     builderSaved();
     /* No pop-up after saving: the button's tick says it, and it keeps saying
@@ -8232,7 +6462,8 @@ async function loadUnitsAndYears(){
       cat = { years: years.map(name => ({ name })), units: file.units.filter(u => u.name),
               lessons: file.lessons.map(l => ({ lesson_id: l.id, title: l.title, unit: l.unit,
                                                 cover: !!l.cover, cover_units: l.coverUnits || [],
-                                                version_of: l.versionOf || "" })) };
+                                                version_of: l.versionOf || "",
+                                                version_name: l.versionName || "" })) };
     }catch(e){ cat = { years: [], units: [], lessons: [] }; }
     paintPickers();
     return;
@@ -8291,9 +6522,8 @@ async function loadUnitsAndMaybeLesson(){
   const wantYear = qs2.get("year"), wantUnit = qs2.get("unit"), wantPoint = qs2.get("point");
   if (wantYear && !lesson.year) lesson.year = wantYear;
   if (wantUnit && !lesson.unit) lesson.unit = wantUnit;
-  /* Started from a point of the specification in the hub. It decides what
-     the left column offers and where the task builder opens, so it is the
-     whole reason for coming in that way. */
+  /* Started from a point of the specification in the hub: the lesson is
+     filed under it. */
   if (wantPoint && !lesson.point) lesson.point = wantPoint;
   if (wantYear || wantUnit || wantPoint) paintPickers();
   if (!editId){ hideLoader(true); return; }
@@ -8596,7 +6826,7 @@ function paintBuildBar(){
   /* The tab strip is moved in beside New page rather than copied, so the
      three buttons keep working exactly as they do on a desktop. */
   const tabs = $("assessTabs");
-  const withTabs = (assess || practical) && !bankOpen;
+  const withTabs = (assess || practical);
   if (withTabs){
     tabs.hidden = false;
     if (tabs.parentNode !== scroll) scroll.appendChild(tabs);
@@ -8782,7 +7012,8 @@ function fitPreview(){
   const frame = $("prev");
   const box = document.querySelector(".build-preview");
   if (!frame || !box) return;
-  const roomy = isCompact() && isRoomy() && !previewFull;
+  /* the new layout keeps the preview as the page itself at every width */
+  const roomy = isCompact() && isRoomy() && !previewFull && document.documentElement.dataset.ui !== "canvas";
   if (!roomy){
     frame.style.removeProperty("width");
     frame.style.removeProperty("height");

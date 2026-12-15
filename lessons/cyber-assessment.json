@@ -1,0 +1,300 @@
+{
+  "title": "Unit 1 Assessment — Cybersecurity",
+  "intro": "Answer every question. You get your score at the end — you can't change answers after finishing.",
+  "assessment": true,
+  "blocks": [
+    {
+      "type": "text",
+      "html": "<h2>📋 Before you start</h2><p>This assessment covers everything from the unit: phishing, passwords and encryption.</p><ul><li>Answer every question — there are 7.</li><li>No hints, no retries: this is the real thing.</li><li>Press <b>Finish &amp; see my score</b> at the end.</li></ul>"
+    },
+    {
+      "type": "mc",
+      "id": "a1",
+      "topic": "phishing",
+      "prompt": "What is phishing?",
+      "options": [
+        "Tricking a person into giving away private details",
+        "A virus that deletes files",
+        "Guessing a password by trying every combination",
+        "Blocking a website with too much traffic"
+      ],
+      "answer": 0
+    },
+    {
+      "type": "mc",
+      "id": "a2",
+      "topic": "phishing",
+      "prompt": "An email says your account will be deleted in ONE HOUR unless you click a link. What is the safest response?",
+      "options": [
+        "Click quickly before time runs out",
+        "Reply and ask if it is real",
+        "Don't click — go to the real website yourself",
+        "Forward it to friends as a warning"
+      ],
+      "answer": 2
+    },
+    {
+      "type": "order",
+      "id": "a3",
+      "topic": "passwords",
+      "prompt": "Put these passwords in order of strength — weakest first",
+      "items": [
+        "password1",
+        "Chelsea2011",
+        "P@ssw0rd99",
+        "correct-horse-battery-42!"
+      ]
+    },
+    {
+      "type": "blanks",
+      "id": "a4",
+      "topic": "encryption",
+      "prompt": "Complete the sentences about encryption",
+      "text": "Encryption scrambles a message so only someone with the [[key]] can read it. A Caesar cipher moves every letter along the [[alphabet]] by the same amount, which is called the [[shift|key]].",
+      "distractors": [
+        "password",
+        "message"
+      ]
+    },
+    {
+      "type": "mc",
+      "id": "a5",
+      "topic": "passwords",
+      "prompt": "Why does two-factor authentication make an account safer?",
+      "options": [
+        "It makes the password longer",
+        "A hacker needs your password AND your phone",
+        "It hides your password from the website",
+        "It stops the website being hacked"
+      ],
+      "answer": 1
+    },
+    {
+      "type": "short",
+      "id": "a6",
+      "topic": "phishing",
+      "prompt": "Give TWO warning signs that an email might be phishing.",
+      "note": "One or two sentences.",
+      "keywords": [
+        [
+          "urgent",
+          "hurry",
+          "panic",
+          "pressure",
+          "deadline",
+          "quickly",
+          "rush",
+          "scare"
+        ],
+        [
+          "sender",
+          "address",
+          "spelling",
+          "password",
+          "details",
+          "link",
+          "attachment",
+          "prize",
+          "too good"
+        ]
+      ],
+      "model": "pressure to act fast, and a suspicious sender address, link, or request for details",
+      "keywordLabels": [
+        "mentions urgency or pressure",
+        "mentions a suspicious sender, link or request"
+      ]
+    },
+    {
+      "type": "short",
+      "id": "a7",
+      "topic": "passwords",
+      "prompt": "Why is a LONG password made of random words stronger than a short one with symbols?",
+      "note": "One or two sentences.",
+      "keywords": [
+        [
+          "combination",
+          "guess",
+          "longer",
+          "crack",
+          "possibilities",
+          "harder",
+          "time"
+        ]
+      ],
+      "model": "length multiplies the possible combinations, so it takes far longer to guess or crack",
+      "keywordLabels": [
+        "explains more combinations / longer to crack"
+      ]
+    }
+  ],
+  "topics": {
+    "phishing": {
+      "label": "spotting phishing",
+      "strength": "You can spot the tricks phishing emails use — pressure, fake senders and dodgy links don't fool you.",
+      "target": "Practise spotting phishing warning signs — check who sent it and what it's really asking for before you act."
+    },
+    "passwords": {
+      "label": "strong passwords",
+      "strength": "You understand what genuinely makes a password strong and why accounts stay safer with it.",
+      "target": "Work on what makes passwords strong — remember that length beats symbols, and reusing one is the biggest risk."
+    },
+    "encryption": {
+      "label": "encryption",
+      "strength": "Encryption makes sense to you — keys, ciphers and shifts hold no mystery.",
+      "target": "Revise how encryption scrambles a message and what the key or shift actually does."
+    }
+  },
+  "perfectTarget": "Full marks! Stretch yourself: use the tasks below to explain the ideas as if teaching Year 7.",
+  "responses": {
+    "phishing": [
+      {
+        "type": "quiz",
+        "id": "rp_quiz",
+        "title": "Phishing drill",
+        "note": "Get both right — you'll get a hint if you slip.",
+        "questions": [
+          {
+            "q": "A message says you've won a prize you never entered. What is it?",
+            "options": [
+              "A phishing scam",
+              "A lucky day",
+              "A harmless advert",
+              "A computer virus"
+            ],
+            "answer": 0,
+            "hint": "Did you actually enter anything?",
+            "why": "Unexpected prizes are classic bait to make you click."
+          },
+          {
+            "q": "What's the best FIRST check on a suspicious email?",
+            "options": [
+              "The sender's real address",
+              "The logo",
+              "The font",
+              "What time it was sent"
+            ],
+            "answer": 0,
+            "hint": "Who is it really from?",
+            "why": "Fake senders give themselves away in the address, not the logo."
+          }
+        ]
+      },
+      {
+        "type": "blanks",
+        "id": "rp_blanks",
+        "prompt": "Fill in the safety rule",
+        "text": "Never click a [[link]] in an unexpected email — go to the real [[website|site]] yourself and log in there.",
+        "distractors": [
+          "password",
+          "attachment"
+        ]
+      },
+      {
+        "type": "question",
+        "id": "rp_write",
+        "prompt": "Write a two-sentence warning for Year 7s about phishing emails.",
+        "minWords": 15
+      }
+    ],
+    "passwords": [
+      {
+        "type": "quiz",
+        "id": "rw_quiz",
+        "title": "Password drill",
+        "note": "Get both right — you'll get a hint if you slip.",
+        "questions": [
+          {
+            "q": "Which password is strongest?",
+            "options": [
+              "three-random-words-99!",
+              "Password123",
+              "qwerty2024",
+              "J@n25"
+            ],
+            "answer": 0,
+            "hint": "Think length, not just symbols.",
+            "why": "Every extra character multiplies the combinations to guess."
+          },
+          {
+            "q": "Why is reusing one password everywhere risky?",
+            "options": [
+              "One leak opens every account",
+              "It wears the password out",
+              "Websites ban it",
+              "It's slower to type"
+            ],
+            "answer": 0,
+            "hint": "What happens if just one site is hacked?",
+            "why": "A single leaked site hands attackers all your accounts."
+          }
+        ]
+      },
+      {
+        "type": "blanks",
+        "id": "rw_blanks",
+        "prompt": "Complete the rule",
+        "text": "A strong password is [[long]] above all — every extra character multiplies the [[combinations|possibilities]] a hacker must try.",
+        "distractors": [
+          "symbols",
+          "short"
+        ]
+      },
+      {
+        "type": "question",
+        "id": "rw_write",
+        "prompt": "Explain to a Year 7 why 'correct-horse-battery-42!' beats 'P@ss1'.",
+        "minWords": 15
+      }
+    ],
+    "encryption": [
+      {
+        "type": "quiz",
+        "id": "re_quiz",
+        "title": "Encryption drill",
+        "note": "Get both right — you'll get a hint if you slip.",
+        "questions": [
+          {
+            "q": "What does the key do in encryption?",
+            "options": [
+              "Locks and unlocks the message",
+              "Deletes the message",
+              "Speeds up the internet",
+              "Blocks viruses"
+            ],
+            "answer": 0,
+            "hint": "Think of a locked box.",
+            "why": "Without the key, the scrambled message stays unreadable."
+          },
+          {
+            "q": "In a Caesar cipher with shift 3, A becomes…",
+            "options": [
+              "D",
+              "C",
+              "B",
+              "Z"
+            ],
+            "answer": 0,
+            "hint": "Count three letters forward from A.",
+            "why": "A→B→C→D: each letter moves along by the shift."
+          }
+        ]
+      },
+      {
+        "type": "blanks",
+        "id": "re_blanks",
+        "prompt": "Complete the sentences",
+        "text": "In a Caesar cipher, moving letters by the [[shift|key]] scrambles the message; moving them back [[decrypts|unscrambles]] it.",
+        "distractors": [
+          "deletes",
+          "alphabet"
+        ]
+      },
+      {
+        "type": "question",
+        "id": "re_write",
+        "prompt": "Describe how you cracked the cipher in the escape lesson — what did you try first?",
+        "minWords": 12
+      }
+    ]
+  }
+}

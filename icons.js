@@ -27,6 +27,7 @@
   const ICONS = {
     lessons:  '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/>',
     classes:  '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.6c2.6.1 4.4 1.7 5 4.4"/>',
+    revise:   '<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>',
     practice: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10l-2.5 2L8 14M16 10l2.5 2L16 14M13.5 8.5l-3 7"/>',
     home:     '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
     lock:     '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
@@ -76,6 +77,19 @@
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
     signout:  '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 16l-4-4 4-4M5 12h11"/>',
     flag:     '<path d="M5 21V4"/><path d="M5 4.5c4-2 7 2 13 0v8c-6 2-9-2-13 0"/>',
+    flame:    '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.3 3.6-8.3.4 1.9 1.4 3 2.6 3.6.2-2.6 1.4-5 3.6-6.6-.3 2.7.7 4.6 2.2 6.5 1.1 1.4 1.5 2.9 1.5 4.6C19 18.3 16 21 12 21z"/><path d="M12 21c-1.6 0-2.7-1.1-2.7-2.6 0-1.6 1.3-2.4 1.8-3.9.9 1 2.1 1.6 2.6 2.8.6 1.6-.2 3.7-1.7 3.7z"/>',
+    target:   '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+    trophy:   '<path d="M8 4h8v6a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M10 17h4"/>',
+    /* for the games: drawn here so no game needs an emoji */
+    boat:     '<path d="M3 15h18l-2.6 4.5H5.6z"/><path d="M12 15V3.5l6.5 9.5H12"/>',
+    shark:    '<path d="M2 18.5c2.5-1.6 4.5-1.6 7 0s4.5 1.6 7 0 4-1.2 6 0"/><path d="M7 16c1.2-5.4 4.6-9.6 10-11-1.6 3.4-2 7-1.4 10.6"/>',
+    battery:  '<rect x="2.5" y="7" width="16.5" height="10" rx="2"/><path d="M21.5 10.5v3M6.5 10v4M10.5 10v4"/>',
+    chest:    '<rect x="3" y="10" width="18" height="10" rx="1.5"/><path d="M3 10.5a9 5.5 0 0 1 18 0M3 13.5h18M12 12.5v3"/>',
+    island:   '<path d="M2.5 19.5c3.5-2.4 15.5-2.4 19 0"/><path d="M12 18V8M12 8C10 5 7 4.5 4.5 6M12 8c2-3 5-3.5 7.5-2M12 8c-3 .3-5 2.3-5.5 5M12 8c3 .3 5 2.3 5.5 5"/>',
+    coin:     '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/>',
+    robot:    '<rect x="4.5" y="8" width="15" height="11" rx="2.5"/><path d="M12 8V5M9 12.5h.01M15 12.5h.01M9.5 16h5"/><circle cx="12" cy="4" r="1"/>',
+    speech:   '<path d="M4 5h16v11H10l-4.5 3.5V16H4z"/>',
+    counter:  '<circle cx="12" cy="12" r="7" fill="currentColor"/>',
     bell:     '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     open:     '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
   };
